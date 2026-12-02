@@ -2,7 +2,7 @@
 /*
 ## 核心功能
 
-校验插件启动依赖图：markdown-it 只能通过 dependency-loader 的动态导入进入产物，
+校验插件启动依赖图：五类重运行时依赖只能通过 dependency-loader 的动态导入进入产物，
 不得被卡片或入口模块静态带回启动路径。
 
 ## 输入
@@ -27,7 +27,7 @@
 - 断言针对“静态可达性”，动态按需加载不算启动路径。
 */
 
-import { describe, it, expect } from "vitest";
+import { beforeAll, describe, it, expect } from "vitest";
 import esbuild from "esbuild";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -49,8 +49,19 @@ const EXTERNALS = [
   "@lezer/lr",
 ];
 
+const LAZY_RUNTIME_TARGETS = [
+  ["markdown-it", "lib/markdown-it.min.js"],
+  ["highlight.js", "lib/highlight.min.js"],
+  ["MathJax 插件", "lib/mathjax-plugin.js"],
+  ["AppleTheme", "themes/apple-theme.js"],
+  ["converter", "converter.js"],
+];
+
 describe("启动依赖图", () => {
-  it("markdown-it 只经 dynamic-import 进入，不能从 input.js 静态可达", async () => {
+  /** @type {Record<string, { imports?: Array<{ path: string, kind: string }> }>} */
+  let inputs;
+
+  beforeAll(async () => {
     const result = await esbuild.build({
       absWorkingDir: ROOT,
       entryPoints: ["input.js"],
@@ -66,19 +77,22 @@ describe("启动依赖图", () => {
       legalComments: "eof",
       logLevel: "silent",
     });
+    inputs = result.metafile.inputs;
+  }, 30000);
 
-    const inputs = result.metafile.inputs;
-    const target = Object.keys(inputs).find((key) => key.endsWith("lib/markdown-it.min.js"));
-    expect(target).toBeDefined();
+  it.each(LAZY_RUNTIME_TARGETS)("%s 只经 dynamic-import 进入，不能从 input.js 静态可达", (_label, suffix) => {
+    const target = Object.keys(inputs).find((key) => key.endsWith(suffix));
+    expect(target, `未在启动 bundle 中找到 ${suffix}`).toBeDefined();
+    if (!target) return;
 
     const importers = [];
-    const staticParents = new Map();
+    const staticDependencies = new Map();
     for (const [from, meta] of Object.entries(inputs)) {
       for (const edge of meta.imports || []) {
         if (edge.path === target) importers.push({ from, kind: edge.kind });
         if (edge.kind === "dynamic-import") continue;
-        if (!staticParents.has(edge.path)) staticParents.set(edge.path, []);
-        staticParents.get(edge.path).push(from);
+        if (!staticDependencies.has(from)) staticDependencies.set(from, []);
+        staticDependencies.get(from).push(edge.path);
       }
     }
 
@@ -86,15 +100,15 @@ describe("启动依赖图", () => {
     expect(importers.every((entry) => entry.kind === "dynamic-import")).toBe(true);
 
     const queue = ["input.js"];
-    const seen = new Set(queue);
+    const reachable = new Set(queue);
     while (queue.length > 0) {
       const current = queue.shift();
-      expect(current).not.toBe(target);
-      for (const next of staticParents.get(current) || []) {
-        if (seen.has(next)) continue;
-        seen.add(next);
+      for (const next of staticDependencies.get(current) || []) {
+        if (reachable.has(next)) continue;
+        reachable.add(next);
         queue.push(next);
       }
     }
-  }, 20000);
+    expect(reachable.has(target)).toBe(false);
+  });
 });

@@ -44,7 +44,6 @@ import {
   applyCustomThemeCssToHtml,
 } from '../../services/custom-theme-adapter.js';
 import { decorateArticleHeadings } from '../../services/heading-style-renderer.js';
-import AppleTheme from '../../themes/apple-theme.js';
 import {
   generateCustomThemeWithAi,
   hasRunnableTextProvider,
@@ -63,14 +62,45 @@ const HEADING_STYLE_LABELS = {
   'double-line': '双细线',
 };
 
+/** @type {Promise<new (options: Record<string, unknown>) => { getStyle: (tagName: string) => string }> | null} */
+let appleThemeCtorPromise = null;
+
+/**
+ * 自定义主题弹窗可能在转换器视图首次打开前被命令直接唤起；此时按需加载主题类，
+ * 避免把 AppleTheme 静态带回插件启动路径。
+ * @returns {Promise<new (options: Record<string, unknown>) => { getStyle: (tagName: string) => string }>}
+ */
+async function getAppleThemeCtor() {
+  const loaded = typeof window !== 'undefined'
+    ? /** @type {Record<string, unknown>} */ (window).AppleTheme
+    : undefined;
+  if (typeof loaded === 'function') {
+    return /** @type {new (options: Record<string, unknown>) => { getStyle: (tagName: string) => string }} */ (loaded);
+  }
+
+  if (!appleThemeCtorPromise) {
+    appleThemeCtorPromise = import('../../themes/apple-theme.js')
+      .then((module) => {
+        if (typeof module.default !== 'function') throw new Error('AppleTheme failed to load');
+        return module.default;
+      })
+      .catch((error) => {
+        appleThemeCtorPromise = null;
+        throw error;
+      });
+  }
+  return appleThemeCtorPromise;
+}
+
 /**
  * 基于当前 Token 生成一段微型真实文章样张 HTML，供弹窗内即时预览排版质感
  * @param {any} token
- * @returns {string}
+ * @returns {Promise<string>}
  */
-export function buildCustomThemeSampleHtml(token) {
+export async function buildCustomThemeSampleHtml(token) {
   const normalized = normalizeCustomThemeToken(token || { name: '预览', colors: { accent: '#2563EB' } });
   const options = compileCustomThemeToAppleOptions(normalized);
+  const AppleTheme = await getAppleThemeCtor();
   const theme = new AppleTheme(options);
   const hasThemeCss = Boolean(getCustomThemeCss(normalized));
 
@@ -423,12 +453,15 @@ export function showCustomThemeModal({ app, plugin, onThemeApplied, onThemesChan
         }
 
         if (typeof samplePreviewEl.appendChild === 'function' && typeof document !== 'undefined') {
-          try {
-            const sampleHtml = buildCustomThemeSampleHtml(token);
-            setElementHtml(samplePreviewEl, sampleHtml);
-          } catch {
-            // 预览渲染失败时不中断编辑
-          }
+          const previewToken = token;
+          buildCustomThemeSampleHtml(previewToken)
+            .then((sampleHtml) => {
+              if (currentValidToken !== previewToken) return;
+              setElementHtml(samplePreviewEl, sampleHtml);
+            })
+            .catch(() => {
+              // 预览渲染失败时不中断编辑
+            });
         }
       } else {
         currentValidToken = null;

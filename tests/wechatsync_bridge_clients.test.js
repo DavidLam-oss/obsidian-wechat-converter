@@ -25,7 +25,7 @@
 - 保持职责边界清晰，跨文件共享逻辑优先维持轻量、可读的测试 helper。
 */
 
-import { describe, it, expect, afterEach } from 'vitest';
+import { describe, it, expect, afterEach, vi } from 'vitest';
 import http from 'node:http';
 import net from 'node:net';
 import { WebSocket, WebSocketServer } from 'ws';
@@ -170,6 +170,7 @@ describe('§17 Sub-sprint 4.1 — multi-client sessions', () => {
   const cleanup = [];
 
   afterEach(async () => {
+    vi.useRealTimers();
     while (cleanup.length) {
       const item = cleanup.pop();
       if (item?.stop) await item.stop();
@@ -341,6 +342,7 @@ describe('§16 Phase 1 — connected clients registry', () => {
   const cleanup = [];
 
   afterEach(async () => {
+    vi.useRealTimers();
     while (cleanup.length) {
       const item = cleanup.pop();
       if (item?.stop) await item.stop();
@@ -439,32 +441,53 @@ describe('§16 Phase 1 — connected clients registry', () => {
     const { port, service, received } = await makeService();
     const ws = await connectExtension(port, null, { token: 'secret-token' });
     cleanup.push(ws);
-    await new Promise((r) => setTimeout(r, 1200));
+    await vi.waitFor(() => {
+      expect(received.length).toBeGreaterThanOrEqual(1);
+    }, { timeout: 2500 });
     const before = (await service.getStatus()).connectedClients[0].lastSeenAt;
     const registryChangesBeforeHeartbeat = received.length;
 
-    await new Promise((r) => setTimeout(r, 50));
+    vi.useFakeTimers();
+    const ackPromise = new Promise((resolve) => {
+      const onMessage = (data) => {
+        let parsed;
+        try { parsed = JSON.parse(data.toString()); } catch { return; }
+        if (parsed?.type !== 'heartbeat_ack') return;
+        ws.off('message', onMessage);
+        resolve(parsed);
+      };
+      ws.on('message', onMessage);
+    });
     ws.send(JSON.stringify({ type: 'heartbeat', ts: Date.now() }));
-    await new Promise((r) => setTimeout(r, 1200));
+    await ackPromise;
 
     const after = (await service.getStatus()).connectedClients[0].lastSeenAt;
     expect(after).toBeGreaterThan(before);
+    await vi.advanceTimersByTimeAsync(1000);
     expect(received.length).toBe(registryChangesBeforeHeartbeat);
   });
 
-  it('marks entry as disconnected (but keeps it) when WebSocket closes', async () => {
-    const { port, service } = await makeService();
+  it('marks entry as disconnected and persists the registry when WebSocket closes', async () => {
+    const { port, service, received } = await makeService();
     const ws = await connectExtension(port, null, { token: 'secret-token' });
     cleanup.push(ws);
-    await new Promise((r) => setTimeout(r, 1200));
+    await vi.waitFor(() => {
+      expect(received.length).toBeGreaterThanOrEqual(1);
+    }, { timeout: 2500 });
 
     ws.close();
-    await new Promise((r) => setTimeout(r, 1200));
+    await vi.waitFor(() => {
+      expect(received.length).toBeGreaterThanOrEqual(2);
+    }, { timeout: 2500 });
 
     const status = await service.getStatus();
     expect(status.connectedClients).toHaveLength(1);
     expect(status.connectedClients[0].status).toBe('disconnected');
     expect(status.connectedClients[0].extensionInstanceId).toBe(DEFAULT_TEST_HELLO.extensionInstanceId);
+    expect(received.at(-1)?.[0]).toMatchObject({
+      extensionInstanceId: DEFAULT_TEST_HELLO.extensionInstanceId,
+      status: 'disconnected',
+    });
   });
 
   it('caps the persisted registry at 20 entries on construction, keeping the most recently seen disconnected clients', async () => {

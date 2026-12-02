@@ -279,8 +279,8 @@ describe('Custom Theme Modal View', () => {
     expect(allTextSecond).toContain('标题风格: 胶囊徽标');
   });
 
-  it('should escape HTML in theme.name when rendering sample preview HTML (XSS protection)', () => {
-    const html = buildCustomThemeSampleHtml({
+  it('should escape HTML in theme.name when rendering sample preview HTML (XSS protection)', async () => {
+    const html = await buildCustomThemeSampleHtml({
       name: '恶意主题 <img src=x onerror=alert(1)>',
       colors: { accent: '#2563EB' },
       css: 'h2 { color: #2563EB; }',

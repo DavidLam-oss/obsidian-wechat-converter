@@ -71,14 +71,6 @@ function asConstructor(value) {
   return typeof value === 'function' ? /** @type {ConstructorLike} */ (value) : null;
 }
 
-/**
- * @param {Promise<unknown>} modulePromise
- * @returns {Promise<Record<string, unknown>>}
- */
-async function resolveModuleNamespace(modulePromise) {
-  return /** @type {Record<string, unknown>} */ (await modulePromise);
-}
-
 /** @type {((markdownIt: unknown) => void) | null} */
 let cachedMathPlugin = null;
 
@@ -89,21 +81,21 @@ async function loadRuntimeDependencies() {
   }
 
   if (typeof getRuntimeValue(runtimeGlobal, 'markdownit') === 'undefined') {
-    const markdownModule = await resolveModuleNamespace(import('../lib/markdown-it.min.js'));
-    const markdownFactory = markdownModule.default
-      || getRuntimeValue(runtimeGlobal.window || null, 'markdownit');
-    if (typeof markdownFactory !== 'undefined') {
-      assignRuntimeGlobal('markdownit', markdownFactory);
-    }
+    const markdownModule = await import('../lib/markdown-it.min.js');
+    const markdownFactory = markdownModule.default ||
+      getRuntimeValue(runtimeGlobal.window || null, 'markdownit');
+    if (typeof markdownFactory !== 'function') throw new Error('markdown-it failed to load');
+    assignRuntimeGlobal('markdownit', markdownFactory);
   }
 
   if (typeof getRuntimeValue(runtimeGlobal, 'hljs') === 'undefined') {
-    const highlightModule = await resolveModuleNamespace(import('../lib/highlight.min.js'));
-    const highlightLibrary = highlightModule.default
-      || getRuntimeValue(runtimeGlobal.window || null, 'hljs');
-    if (typeof highlightLibrary !== 'undefined') {
-      assignRuntimeGlobal('hljs', highlightLibrary);
+    const highlightModule = await import('../lib/highlight.min.js');
+    const highlightLibrary = highlightModule.default ||
+      getRuntimeValue(runtimeGlobal.window || null, 'hljs');
+    if (highlightLibrary === undefined || highlightLibrary === null) {
+      throw new Error('highlight.js failed to load');
     }
+    assignRuntimeGlobal('hljs', highlightLibrary);
   }
 
   if (typeof getRuntimeValue(runtimeGlobal, 'ObsidianWechatMath') === 'undefined') {
@@ -118,30 +110,28 @@ async function loadRuntimeDependencies() {
   }
 
   if (typeof getRuntimeValue(runtimeGlobal, 'AppleTheme') === 'undefined') {
-    const themeModule = await resolveModuleNamespace(import('../themes/apple-theme.js'));
-    const themeCtor = getRuntimeValue(runtimeGlobal, 'AppleTheme')
-      || getRuntimeValue(runtimeGlobal.window || null, 'AppleTheme')
-      || themeModule.default;
-    if (typeof themeCtor !== 'undefined') {
-      assignRuntimeGlobal('AppleTheme', themeCtor);
-    }
+    const themeModule = await import('../themes/apple-theme.js');
+    const themeCtor = getRuntimeValue(runtimeGlobal, 'AppleTheme') ||
+      getRuntimeValue(runtimeGlobal.window || null, 'AppleTheme') ||
+      themeModule.default;
+    if (typeof themeCtor !== 'function') throw new Error('AppleTheme failed to load');
+    assignRuntimeGlobal('AppleTheme', themeCtor);
   }
 
   if (typeof getRuntimeValue(runtimeGlobal, 'AppleStyleConverter') === 'undefined') {
-    const converterModule = await resolveModuleNamespace(import('../converter.js'));
-    const converterCtor = getRuntimeValue(runtimeGlobal, 'AppleStyleConverter')
-      || getRuntimeValue(runtimeGlobal.window || null, 'AppleStyleConverter')
-      || converterModule.default;
-    if (typeof converterCtor !== 'undefined') {
-      assignRuntimeGlobal('AppleStyleConverter', converterCtor);
-    }
+    const converterModule = await import('../converter.js');
+    const converterCtor = getRuntimeValue(runtimeGlobal, 'AppleStyleConverter') ||
+      getRuntimeValue(runtimeGlobal.window || null, 'AppleStyleConverter') ||
+      converterModule.default;
+    if (typeof converterCtor !== 'function') throw new Error('AppleStyleConverter failed to load');
+    assignRuntimeGlobal('AppleStyleConverter', converterCtor);
   }
 
-  if (typeof getRuntimeValue(runtimeGlobal, 'markdownit') === 'undefined') throw new Error('markdown-it failed to load');
+  if (typeof getRuntimeValue(runtimeGlobal, 'markdownit') !== 'function') throw new Error('markdown-it failed to load');
   if (typeof getRuntimeValue(runtimeGlobal, 'hljs') === 'undefined') throw new Error('highlight.js failed to load');
-  if (typeof getRuntimeValue(runtimeGlobal, 'ObsidianWechatMath') === 'undefined') throw new Error('MathJax failed to load');
-  if (typeof getRuntimeValue(runtimeGlobal, 'AppleTheme') === 'undefined') throw new Error('AppleTheme failed to load');
-  if (typeof getRuntimeValue(runtimeGlobal, 'AppleStyleConverter') === 'undefined') throw new Error('AppleStyleConverter failed to load');
+  if (typeof getRuntimeValue(runtimeGlobal, 'ObsidianWechatMath') !== 'function') throw new Error('MathJax failed to load');
+  if (typeof getRuntimeValue(runtimeGlobal, 'AppleTheme') !== 'function') throw new Error('AppleTheme failed to load');
+  if (typeof getRuntimeValue(runtimeGlobal, 'AppleStyleConverter') !== 'function') throw new Error('AppleStyleConverter failed to load');
 }
 
 /**
