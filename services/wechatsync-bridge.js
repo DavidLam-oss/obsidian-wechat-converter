@@ -511,7 +511,7 @@ function createWechatSyncBridgeService(options = {}) {
     );
     if (idx < 0) return;
     connectedClients[idx] = { ...connectedClients[idx], lastSeenAt: Date.now() };
-    scheduleRegistryChange();
+    // Heartbeats are liveness signals, not registry changes; do not persist them.
   }
 
   /** @type {BridgeWebSocketServerLike | null} */

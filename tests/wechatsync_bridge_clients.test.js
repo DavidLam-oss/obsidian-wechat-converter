@@ -436,18 +436,20 @@ describe('§16 Phase 1 — connected clients registry', () => {
   });
 
   it('refreshes lastSeenAt when a heartbeat arrives', async () => {
-    const { port, service } = await makeService();
+    const { port, service, received } = await makeService();
     const ws = await connectExtension(port, null, { token: 'secret-token' });
     cleanup.push(ws);
     await new Promise((r) => setTimeout(r, 1200));
     const before = (await service.getStatus()).connectedClients[0].lastSeenAt;
+    const registryChangesBeforeHeartbeat = received.length;
 
     await new Promise((r) => setTimeout(r, 50));
     ws.send(JSON.stringify({ type: 'heartbeat', ts: Date.now() }));
     await new Promise((r) => setTimeout(r, 1200));
 
     const after = (await service.getStatus()).connectedClients[0].lastSeenAt;
-    expect(after).toBeGreaterThanOrEqual(before);
+    expect(after).toBeGreaterThan(before);
+    expect(received.length).toBe(registryChangesBeforeHeartbeat);
   });
 
   it('marks entry as disconnected (but keeps it) when WebSocket closes', async () => {
