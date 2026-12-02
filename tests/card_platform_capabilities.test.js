@@ -17,7 +17,7 @@
 */
 
 import { describe, it, expect, vi } from "vitest";
-import { isMobileClient } from "../views/apple-style-view-shared.js";
+import { getPluginSettings, isMobileClient } from "../views/apple-style-view-shared.js";
 
 const { loadInputModule } = require("./helpers/input-module.cjs");
 const { createObsidianLikeElement } = require("./helpers/obsidian-dom.js");
@@ -114,10 +114,13 @@ describe("C04 平台能力隔离与降级验证", () => {
   describe("插件完整生命周期无 Electron 依赖安全测试", () => {
     it("Plugin onload 与 onunload 在纯 node/移动端模拟环境下不依赖顶层 Electron 加载", async () => {
       const { AppleStylePlugin } = loadInputModule();
+      let layoutReadyCallback = null;
       const fakeApp = {
         workspace: {
           getLeavesOfType: () => [],
-          onLayoutReady: vi.fn(),
+          onLayoutReady: vi.fn((callback) => {
+            layoutReadyCallback = callback;
+          }),
         },
         vault: {
           on: vi.fn(),
@@ -134,12 +137,92 @@ describe("C04 平台能力隔离与降级验证", () => {
       plugin.registerView = vi.fn();
       plugin.registerEvent = vi.fn();
       plugin.addSettingTab = vi.fn();
+      plugin.startWechatSyncBridgeInBackground = vi.fn();
 
       // 执行 onload
       await expect(plugin.onload()).resolves.not.toThrow();
+      expect(plugin.startWechatSyncBridgeInBackground).not.toHaveBeenCalled();
+
+      expect(layoutReadyCallback).toBeTypeOf("function");
+      layoutReadyCallback();
+      expect(plugin.startWechatSyncBridgeInBackground).toHaveBeenCalledWith("layout-ready");
 
       // 执行 onunload
       await expect(plugin.onunload()).resolves.not.toThrow();
+    });
+
+    it("Plugin onunload 后，延迟到达的 layout-ready 回调不会启动 bridge", async () => {
+      const { AppleStylePlugin } = loadInputModule();
+      let layoutReadyCallback = null;
+      const fakeApp = {
+        workspace: {
+          getLeavesOfType: () => [],
+          onLayoutReady: vi.fn((callback) => {
+            layoutReadyCallback = callback;
+          }),
+        },
+        vault: {
+          on: vi.fn(),
+        },
+      };
+      const plugin = new AppleStylePlugin(fakeApp, {
+        id: "obsidian-wechat-converter",
+        version: "2.10.9",
+      });
+      plugin.app = fakeApp;
+      plugin.loadData = vi.fn().mockResolvedValue({});
+      plugin.saveData = vi.fn().mockResolvedValue(undefined);
+      plugin.addRibbonIcon = vi.fn();
+      plugin.addCommand = vi.fn();
+      plugin.registerView = vi.fn();
+      plugin.registerEvent = vi.fn();
+      plugin.addSettingTab = vi.fn();
+      plugin.startWechatSyncBridgeInBackground = vi.fn();
+
+      await plugin.onload();
+      await plugin.onunload();
+
+      expect(layoutReadyCallback).toBeTypeOf("function");
+      layoutReadyCallback();
+      expect(plugin.startWechatSyncBridgeInBackground).not.toHaveBeenCalled();
+    });
+
+    it("Plugin onunload 后，bridge 启动方法自身也会拒绝继续启动", async () => {
+      const { AppleStylePlugin } = loadInputModule();
+      const fakeApp = {
+        workspace: {
+          getLeavesOfType: () => [],
+          onLayoutReady: vi.fn(),
+        },
+        vault: {
+          on: vi.fn(),
+        },
+      };
+      const plugin = new AppleStylePlugin(fakeApp, {
+        id: "obsidian-wechat-converter",
+        version: "2.10.9",
+      });
+      plugin.app = fakeApp;
+      plugin.loadData = vi.fn().mockResolvedValue({});
+      plugin.saveData = vi.fn().mockResolvedValue(undefined);
+      plugin.addRibbonIcon = vi.fn();
+      plugin.addCommand = vi.fn();
+      plugin.registerView = vi.fn();
+      plugin.registerEvent = vi.fn();
+      plugin.addSettingTab = vi.fn();
+
+      await plugin.onload();
+      const settings = getPluginSettings(plugin);
+      settings.multiPlatformSync = {
+        ...settings.multiPlatformSync,
+        enabled: true,
+      };
+      plugin.getWechatSyncBridgeService = vi.fn();
+
+      await plugin.onunload();
+      plugin.startWechatSyncBridgeInBackground("layout-ready");
+
+      expect(plugin.getWechatSyncBridgeService).not.toHaveBeenCalled();
     });
   });
 });

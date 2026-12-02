@@ -24,22 +24,30 @@ CardDocument（services/card-document.js）；可选 `resolveImageSrc(ref)`（A0
 
 ## 依赖
 
-`markdown-it`（parseInline token 流）；浏览器 DOM API。
+`markdown-it`（parseInline token 流，由卡片运行时适配层按需取得）；浏览器 DOM API。
 
 ## 维护规则
 
 - 修改逻辑后同步更新本文件说明书，并检查 services 的文件夹 README 是否仍准确。
 */
 
-// 与转换器共用 lib 内同版本 markdown-it（由 node_modules/markdown-it/dist 拷贝），避免主 bundle 打包两份
-import MarkdownIt from "../lib/markdown-it.min.js";
+import { getCardMarkdownItFactory } from "./card-markdown-runtime.js";
 
 /* markdown-it 为无类型 JS 包（inline token children 按运行时形态处理），TS 服务器推断为 any；
    所有节点均通过安全 DOM API 构建并经 card_render_profile.test.js 断言，此处关闭 unsafe-* 检查 */
 /* eslint-disable @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-argument, @typescript-eslint/no-unsafe-return -- markdown-it 无类型定义 */
 
+/** @type {any} */
+let inlineMd = null;
+
 /** 行内解析实例：html:false 保证原始 HTML 被转义；breaks:false 保持行内语义 */
-const inlineMd = new MarkdownIt({ html: false, breaks: false, linkify: false });
+function getInlineMd() {
+  if (!inlineMd) {
+    const MarkdownIt = getCardMarkdownItFactory();
+    inlineMd = new MarkdownIt({ html: false, breaks: false, linkify: false });
+  }
+  return inlineMd;
+}
 
 const SAFE_HREF_REGEX = /^(https?:\/\/|mailto:|#|\.\/|\/)/i;
 
@@ -54,7 +62,7 @@ export function renderInlineMarkdown(text, options = {}) {
   const fragment = ownerDoc.createDocumentFragment();
   if (!text) return fragment;
 
-  const tokens = inlineMd.parseInline(text, {});
+  const tokens = getInlineMd().parseInline(text, {});
   const inline = tokens.find((t) => t.type === "inline");
   const children = (inline && inline.children) || [];
 

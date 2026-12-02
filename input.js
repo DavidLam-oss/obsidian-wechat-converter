@@ -83,6 +83,7 @@ class AppleStylePlugin extends Plugin {
     this._settingsSafeMode = false;
     this._committedSettings = null;
     this._lastSaveSettingsErrorAt = 0;
+    this._unloaded = false;
   }
   /* eslint-enable @typescript-eslint/no-unsafe-argument -- reason: close the scoped disable block above */
 
@@ -137,7 +138,9 @@ class AppleStylePlugin extends Plugin {
     this.addSettingTab(new AppleStyleSettingTab(this.app, this));
 
     this.app.workspace.onLayoutReady(() => {
+      if (this._unloaded) return;
       this.migrateLegacyConverterLeafTitles().catch((error) => console.warn('同步转换器标题失败:', error));
+      this.startWechatSyncBridgeInBackground('layout-ready');
     });
 
     if (typeof this.app.vault.on === 'function') {
@@ -172,8 +175,6 @@ class AppleStylePlugin extends Plugin {
         })
       );
     }
-
-    this.startWechatSyncBridgeInBackground('plugin-load');
 
     console.debug('✅ Obsidian 发布助手加载完成');
   }
@@ -408,6 +409,7 @@ class AppleStylePlugin extends Plugin {
   }
 
   startWechatSyncBridgeInBackground(reason = 'manual') {
+    if (this._unloaded) return;
     const pluginSettings = getPluginSettings(this);
     const settings = normalizeMultiPlatformSyncSettings(pluginSettings['multiPlatformSync']);
     if (!settings.enabled) return;
@@ -738,6 +740,7 @@ class AppleStylePlugin extends Plugin {
   /* eslint-enable @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-argument, @typescript-eslint/no-unsafe-return -- reason: close the scoped disable block above */
 
   async onunload() {
+    this._unloaded = true;
     if (this._customCssPreviewNoticeTimer && typeof window !== 'undefined') {
       window.clearTimeout(this._customCssPreviewNoticeTimer);
       this._customCssPreviewNoticeTimer = 0;

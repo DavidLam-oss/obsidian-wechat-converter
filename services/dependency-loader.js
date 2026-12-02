@@ -17,7 +17,7 @@
 
 ## 依赖
 
-关键依赖：`../lib/markdown-it.min.js`、`../lib/highlight.min.js`、`../lib/mathjax-plugin.js`、`../themes/apple-theme.js`、`../converter.js`。
+关键依赖：`../lib/markdown-it.min.js`、`../lib/highlight.min.js`、`../lib/mathjax-plugin.js`、`../themes/apple-theme.js`、`../converter.js`。本模块在首次渲染时加载这些依赖；实际启动图还受其它模块的静态引用影响。
 
 ## 维护规则
 
@@ -25,9 +25,6 @@
 - 保持职责边界清晰，跨层行为优先通过既有服务、视图或测试 helper 协作。
 */
 
-import markdownit from '../lib/markdown-it.min.js';
-import hljs from '../lib/highlight.min.js';
-import '../lib/mathjax-plugin.js';
 import { findCustomTheme, compileCustomThemeToAppleConfig } from './custom-theme-adapter.js';
 
 /**
@@ -74,6 +71,9 @@ function asConstructor(value) {
   return typeof value === 'function' ? /** @type {ConstructorLike} */ (value) : null;
 }
 
+/** @type {((markdownIt: unknown) => void) | null} */
+let cachedMathPlugin = null;
+
 async function loadRuntimeDependencies() {
   const runtimeGlobal = getRuntimeGlobal();
   if (!runtimeGlobal) {
@@ -81,17 +81,34 @@ async function loadRuntimeDependencies() {
   }
 
   if (typeof getRuntimeValue(runtimeGlobal, 'markdownit') === 'undefined') {
-    assignRuntimeGlobal('markdownit', markdownit);
+    const markdownModule = /** @type {{ default?: unknown }} */ (
+      await import('../lib/markdown-it.min.js')
+    );
+    const markdownFactory = markdownModule.default
+      || getRuntimeValue(runtimeGlobal.window || null, 'markdownit');
+    if (typeof markdownFactory !== 'undefined') {
+      assignRuntimeGlobal('markdownit', markdownFactory);
+    }
   }
 
   if (typeof getRuntimeValue(runtimeGlobal, 'hljs') === 'undefined') {
-    assignRuntimeGlobal('hljs', hljs);
+    // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment -- reason: bundled highlight.js has no type declarations
+    const highlightModule = await import('../lib/highlight.min.js');
+    // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-member-access -- reason: bundled highlight.js exports its API as default
+    const highlightLibrary = highlightModule.default
+      || getRuntimeValue(runtimeGlobal.window || null, 'hljs');
+    if (typeof highlightLibrary !== 'undefined') {
+      assignRuntimeGlobal('hljs', highlightLibrary);
+    }
   }
 
   if (typeof getRuntimeValue(runtimeGlobal, 'ObsidianWechatMath') === 'undefined') {
+    await import('../lib/mathjax-plugin.js');
     const mathPlugin = getRuntimeValue(runtimeGlobal, 'ObsidianWechatMath')
-      || getRuntimeValue(runtimeGlobal.window || null, 'ObsidianWechatMath');
-    if (typeof mathPlugin !== 'undefined') {
+      || getRuntimeValue(runtimeGlobal.window || null, 'ObsidianWechatMath')
+      || cachedMathPlugin;
+    if (typeof mathPlugin === 'function') {
+      cachedMathPlugin = mathPlugin;
       assignRuntimeGlobal('ObsidianWechatMath', mathPlugin);
     }
   }
@@ -116,6 +133,9 @@ async function loadRuntimeDependencies() {
     }
   }
 
+  if (typeof getRuntimeValue(runtimeGlobal, 'markdownit') === 'undefined') throw new Error('markdown-it failed to load');
+  if (typeof getRuntimeValue(runtimeGlobal, 'hljs') === 'undefined') throw new Error('highlight.js failed to load');
+  if (typeof getRuntimeValue(runtimeGlobal, 'ObsidianWechatMath') === 'undefined') throw new Error('MathJax failed to load');
   if (typeof getRuntimeValue(runtimeGlobal, 'AppleTheme') === 'undefined') throw new Error('AppleTheme failed to load');
   if (typeof getRuntimeValue(runtimeGlobal, 'AppleStyleConverter') === 'undefined') throw new Error('AppleStyleConverter failed to load');
 }
@@ -213,7 +233,7 @@ async function buildRenderRuntime({
   basePath,
 }) {
   if (adapter || basePath) {
-    // Keep the signature stable for existing callers, but runtime loading is now static.
+    // Keep the signature stable for existing callers; loading is lazy in loadRuntimeDependencies().
   }
   await loadRuntimeDependencies();
 

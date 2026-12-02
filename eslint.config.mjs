@@ -171,6 +171,7 @@ export default [
       "services/card-cover-pan-zoom.js",
       "services/card-cover-source.js",
       "services/card-document.js",
+      "services/card-markdown-runtime.js",
       "services/card-exporter.js",
       "services/card-export-job.js",
       "services/card-export-paths.js",
