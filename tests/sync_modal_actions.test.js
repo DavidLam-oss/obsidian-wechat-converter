@@ -134,6 +134,21 @@ describe('AppleStyleView - sync action modal flows', () => {
     expect(opened).toBe(false);
   });
 
+  it('openPluginSettings can target an internal settings tab', () => {
+    const settingApi = { open: vi.fn(), openTabById: vi.fn() };
+    const settingsTab = { containerEl: {}, display: vi.fn() };
+    view.app = { setting: settingApi };
+    view.plugin._settingsTab = settingsTab;
+
+    const opened = view.openPluginSettings({ tab: 'multi' });
+
+    expect(opened).toBe(true);
+    expect(settingsTab._activeSettingsTab).toBe('multi');
+    expect(settingApi.open).toHaveBeenCalledTimes(1);
+    expect(settingApi.openTabById).toHaveBeenCalledWith('wechat-converter');
+    expect(settingsTab.display).toHaveBeenCalledTimes(1);
+  });
+
   it('showAccountSetupEmptyState should fallback to notice when config action cannot open settings', () => {
     vi.spyOn(view, 'openPluginSettings').mockReturnValue(false);
 

@@ -175,6 +175,52 @@ describe('AppleStyleView - showMultiPlatformSyncModal platform rows', () => {
     expect(modal.contentEl.querySelector('.wechat-multiplatform-enable-panel')).toBeNull();
   });
 
+  it('explains missing platform selection and opens the multi-platform settings tab', async () => {
+    const settingApi = { open: vi.fn(), openTabById: vi.fn() };
+    const settingsTab = { containerEl: {}, display: vi.fn() };
+    const view = makeView({
+      selectedPlatforms: [],
+      app: { isMobile: false, setting: settingApi },
+    });
+    view.plugin._settingsTab = settingsTab;
+
+    await view.showMultiPlatformSyncModal();
+    const modal = modalCapture.getLastModal();
+    const empty = modal.contentEl.querySelector('.wechat-multiplatform-state');
+
+    expect(empty.textContent).toContain('未选择发布平台');
+    expect(empty.textContent).toContain('设置 → 多平台发布');
+    const settingsBtn = Array.from(empty.querySelectorAll('button'))
+      .find((button) => button.textContent === '去选择平台');
+    expect(settingsBtn).toBeDefined();
+
+    settingsBtn.click();
+
+    expect(modal.isOpen).toBe(false);
+    expect(settingApi.open).toHaveBeenCalledTimes(1);
+    expect(settingApi.openTabById).toHaveBeenCalledWith('wechat-converter');
+    expect(settingsTab._activeSettingsTab).toBe('multi');
+    expect(settingsTab.display).toHaveBeenCalledTimes(1);
+  });
+
+  it('distinguishes stale platform selections from an unconfigured empty state', async () => {
+    const view = makeView({ selectedPlatforms: ['juejin'] });
+    view.plugin.settings.multiPlatformSync.supportedPlatforms = [
+      { id: 'zhihu', name: '知乎' },
+    ];
+    view.plugin.settings.multiPlatformSync.connection.platforms = [
+      { id: 'zhihu', name: '知乎', authKnown: true, authenticated: true },
+    ];
+    await view.showMultiPlatformSyncModal();
+    const modal = modalCapture.getLastModal();
+    const empty = modal.contentEl.querySelector('.wechat-multiplatform-state');
+
+    expect(empty.textContent).toContain('所选平台暂不可用');
+    expect(empty.textContent).not.toContain('未选择发布平台');
+    expect(Array.from(empty.querySelectorAll('button')).map((button) => button.textContent))
+      .toContain('去重新选择');
+  });
+
   it('shows only the enable action when browser publishing is disabled, even with cached Pro identity', async () => {
     const view = makeView({ enabled: false });
     view.plugin.settings.multiPlatformSync.connection.capabilities = { proLicensed: true };

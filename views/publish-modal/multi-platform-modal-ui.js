@@ -186,6 +186,12 @@ function renderMultiPlatformModalUI({
   ));
   const isBridgeReady = cachedConnectionRecord.status === 'connected';
   const modalSelectedPlatforms = getModalSelectedPlatformIds(modal, defaultSelectedPlatforms);
+  const openPlatformSettings = () => {
+    modal.close();
+    if (!view.openPluginSettings({ tab: 'multi' })) {
+      new Notice('请在设置中打开 Obsidian 发布助手，进入「多平台发布」勾选要发布的平台');
+    }
+  };
 
   const description = describeWechatsyncConnectionState(cachedConnectionRecord, { variant: 'modal' });
   renderWechatsyncConnectionStatusBar(modal.contentEl, description);
@@ -229,8 +235,35 @@ function renderMultiPlatformModalUI({
 
     if (normalizedPlatforms.length === 0) {
       const empty = asElement(platformListEl.createDiv({ cls: 'wechat-multiplatform-state' }));
-      empty.createEl('div', { text: '还没有可分发的平台', cls: 'wechat-multiplatform-state-title' });
-      empty.createEl('p', { text: '请先连接浏览器插件，或稍后重试读取平台清单。' });
+      if (defaultSelectedPlatforms.size === 0) {
+        empty.createEl('div', {
+          text: '未选择发布平台',
+          cls: 'wechat-multiplatform-state-title',
+        });
+        empty.createEl('p', {
+          text: '请在「设置 → 多平台发布」中勾选至少一个平台。',
+        });
+        const actions = asElement(empty.createDiv({ cls: 'wechat-multiplatform-state-actions' }));
+        const settingsBtn = asElement(actions.createEl('button', {
+          text: '去选择平台',
+          cls: 'mod-cta',
+        }));
+        settingsBtn.onclick = openPlatformSettings;
+      } else {
+        empty.createEl('div', {
+          text: '所选平台暂不可用',
+          cls: 'wechat-multiplatform-state-title',
+        });
+        empty.createEl('p', {
+          text: '请到「设置 → 多平台发布」重新选择，或稍后重试。',
+        });
+        const actions = asElement(empty.createDiv({ cls: 'wechat-multiplatform-state-actions' }));
+        const settingsBtn = asElement(actions.createEl('button', {
+          text: '去重新选择',
+          cls: 'mod-cta',
+        }));
+        settingsBtn.onclick = openPlatformSettings;
+      }
       updateSyncButtonState();
       return;
     }

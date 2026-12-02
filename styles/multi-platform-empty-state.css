@@ -1,0 +1,15 @@
+/*
+ * 多平台发布空状态操作区。
+ * 独立 fragment，避免继续扩大已冻结的 multi-platform.css。
+ */
+
+.wechat-multiplatform-state-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.wechat-multiplatform-state-actions button {
+  margin: 0;
+}

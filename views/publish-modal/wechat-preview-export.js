@@ -38,6 +38,14 @@ import {
   OBSIDIAN_PUBLISHER_BRIDGE_GUIDE_URL,
 } from '../apple-style-view-shared.js';
 
+/**
+ * @typedef {{
+ *   _activeSettingsTab?: string,
+ *   containerEl?: unknown,
+ *   display?: () => void,
+ * }} InternalSettingsTabLike
+ */
+
 /** @type {WechatPreviewExportMethodsContract & ThisType<AppleStyleViewContract>} */
 const wechatPreviewExportMethods = {
 /**
@@ -126,14 +134,36 @@ syncPreviewPresentationMode() {
 }
 ,
 
-openPluginSettings() {
+/**
+ * @param {{ tab?: string } | string} [options]
+ */
+openPluginSettings(options = {}) {
   const settingApi = this.app?.setting;
   if (!settingApi || typeof settingApi.open !== 'function') return false;
+
+  const requestedTab = typeof options === 'string'
+    ? options
+    : (typeof options?.tab === 'string' ? options.tab : '');
+  const plugin = /** @type {{ _settingsTab?: InternalSettingsTabLike } | null | undefined} */ (
+    /** @type {unknown} */ (this.plugin)
+  );
+  const settingsTab = plugin?._settingsTab;
+  if (requestedTab && settingsTab && typeof settingsTab === 'object') {
+    settingsTab._activeSettingsTab = requestedTab;
+  }
 
   settingApi.open();
   const tabId = this.plugin?.manifest?.id || 'wechat-converter';
   if (typeof settingApi.openTabById === 'function') {
     settingApi.openTabById(tabId);
+  }
+  if (
+    requestedTab
+    && settingsTab
+    && typeof settingsTab.display === 'function'
+    && settingsTab.containerEl
+  ) {
+    settingsTab.display();
   }
   return true;
 }

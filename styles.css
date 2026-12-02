@@ -8457,6 +8457,21 @@ div.modal.wechat-sync-shell-mobile div.modal-content.wechat-sync-modal-mobile {
   font-weight: 500;
 }
 /*
+ * 多平台发布空状态操作区。
+ * 独立 fragment，避免继续扩大已冻结的 multi-platform.css。
+ */
+
+.wechat-multiplatform-state-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.wechat-multiplatform-state-actions button {
+  margin: 0;
+}
+/*
 ## 核心功能
 
 插件设置页的分组、标签和表单样式

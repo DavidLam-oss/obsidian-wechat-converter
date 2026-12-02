@@ -46,6 +46,9 @@ class AppleStyleSettingTab extends PluginSettingTab {
     super(app, plugin);
     /** @type {AppleStylePluginLike} */
     this.plugin = plugin;
+    /** @type {AppleStylePluginLike & { _settingsTab?: unknown }} */
+    const pluginWithSettingsTab = plugin;
+    pluginWithSettingsTab._settingsTab = this;
   }
 
   /**
