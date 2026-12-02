@@ -71,6 +71,14 @@ function asConstructor(value) {
   return typeof value === 'function' ? /** @type {ConstructorLike} */ (value) : null;
 }
 
+/**
+ * @param {Promise<unknown>} modulePromise
+ * @returns {Promise<Record<string, unknown>>}
+ */
+async function resolveModuleNamespace(modulePromise) {
+  return /** @type {Record<string, unknown>} */ (await modulePromise);
+}
+
 /** @type {((markdownIt: unknown) => void) | null} */
 let cachedMathPlugin = null;
 
@@ -81,9 +89,7 @@ async function loadRuntimeDependencies() {
   }
 
   if (typeof getRuntimeValue(runtimeGlobal, 'markdownit') === 'undefined') {
-    const markdownModule = /** @type {{ default?: unknown }} */ (
-      await import('../lib/markdown-it.min.js')
-    );
+    const markdownModule = await resolveModuleNamespace(import('../lib/markdown-it.min.js'));
     const markdownFactory = markdownModule.default
       || getRuntimeValue(runtimeGlobal.window || null, 'markdownit');
     if (typeof markdownFactory !== 'undefined') {
@@ -92,9 +98,7 @@ async function loadRuntimeDependencies() {
   }
 
   if (typeof getRuntimeValue(runtimeGlobal, 'hljs') === 'undefined') {
-    // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment -- reason: bundled highlight.js has no type declarations
-    const highlightModule = await import('../lib/highlight.min.js');
-    // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-member-access -- reason: bundled highlight.js exports its API as default
+    const highlightModule = await resolveModuleNamespace(import('../lib/highlight.min.js'));
     const highlightLibrary = highlightModule.default
       || getRuntimeValue(runtimeGlobal.window || null, 'hljs');
     if (typeof highlightLibrary !== 'undefined') {
@@ -114,7 +118,7 @@ async function loadRuntimeDependencies() {
   }
 
   if (typeof getRuntimeValue(runtimeGlobal, 'AppleTheme') === 'undefined') {
-    const themeModule = await import('../themes/apple-theme.js');
+    const themeModule = await resolveModuleNamespace(import('../themes/apple-theme.js'));
     const themeCtor = getRuntimeValue(runtimeGlobal, 'AppleTheme')
       || getRuntimeValue(runtimeGlobal.window || null, 'AppleTheme')
       || themeModule.default;
@@ -124,7 +128,7 @@ async function loadRuntimeDependencies() {
   }
 
   if (typeof getRuntimeValue(runtimeGlobal, 'AppleStyleConverter') === 'undefined') {
-    const converterModule = await import('../converter.js');
+    const converterModule = await resolveModuleNamespace(import('../converter.js'));
     const converterCtor = getRuntimeValue(runtimeGlobal, 'AppleStyleConverter')
       || getRuntimeValue(runtimeGlobal.window || null, 'AppleStyleConverter')
       || converterModule.default;
