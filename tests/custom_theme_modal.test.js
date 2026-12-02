@@ -4,6 +4,26 @@ import { showCustomThemeModal, buildCustomThemeSampleHtml } from '../views/conve
 import * as clipboardModule from '../views/shared/clipboard.js';
 import * as aiGeneratorModule from '../services/ai-theme-generator.js';
 
+function findByClass(root, className) {
+  if (!root) return null;
+  if (root.classList?.has?.(className)) return root;
+  for (const child of root.children || []) {
+    const match = findByClass(child, className);
+    if (match) return match;
+  }
+  return null;
+}
+
+function findByText(root, text) {
+  if (!root) return null;
+  if (root.textContent === text) return root;
+  for (const child of root.children || []) {
+    const match = findByText(child, text);
+    if (match) return match;
+  }
+  return null;
+}
+
 describe('Custom Theme Modal View', () => {
   let mockApp;
   let mockPlugin;
@@ -192,7 +212,7 @@ describe('Custom Theme Modal View', () => {
 
     // Step 2 textarea should be populated with generated JSON
     const step2 = body.children[1];
-    const textarea = step2.children[2];
+    const textarea = findByClass(step2, 'custom-theme-json-textarea');
     expect(textarea.value).toContain('"name": "秋日森林"');
 
     // Preview card should be updated
@@ -202,7 +222,7 @@ describe('Custom Theme Modal View', () => {
     // Refine button & CSS quick editor should become visible
     const aiRefineBtn = btnRow.children[2];
     expect(aiRefineBtn.hasClass('is-hidden')).toBe(false);
-    const cssPanel = step2.children[3];
+    const cssPanel = findByClass(step2, 'custom-theme-css-panel');
     expect(cssPanel.hasClass('is-hidden')).toBe(false);
 
     // Editing CSS textarea should sync back into JSON textarea (including recovery after half-typed CSS)
@@ -277,6 +297,77 @@ describe('Custom Theme Modal View', () => {
     const allTextSecond = JSON.stringify(secondCard);
     expect(allTextSecond).not.toContain('custom-modern-capsule');
     expect(allTextSecond).toContain('标题风格: 胶囊徽标');
+  });
+
+  it('should group CSS and JSON into one collapsed advanced section and anchor actions outside the scroll body', () => {
+    showCustomThemeModal({ app: mockApp, plugin: mockPlugin });
+
+    const header = modalInstance.contentEl.children[0];
+    const body = modalInstance.contentEl.children[1];
+    const footer = modalInstance.contentEl.children[2];
+
+    expect(footer.hasClass('is-hidden')).toBe(true);
+    expect(body.children.includes(footer)).toBe(false);
+
+    header.children[1].children[1].onclick();
+
+    const advanced = findByClass(body, 'custom-theme-advanced');
+    expect(advanced.tagName).toBe('DETAILS');
+    expect(Boolean(advanced.open)).toBe(false);
+    expect(findByClass(advanced, 'custom-theme-css-panel')).toBeTruthy();
+    expect(findByClass(advanced, 'custom-theme-json-textarea')).toBeTruthy();
+
+    expect(footer.hasClass('is-hidden')).toBe(false);
+    expect(findByClass(footer, 'custom-theme-ai-actions')).toBeTruthy();
+
+    header.children[1].children[0].onclick();
+    expect(footer.hasClass('is-hidden')).toBe(true);
+  });
+
+  it('should clearly edit an existing theme in place and force its original ID on save', async () => {
+    const originalTheme = {
+      schemaVersion: 1,
+      id: 'custom-editorial',
+      name: '刊物风',
+      description: '适合长文',
+      colors: {
+        accent: '#8C5A3C',
+      },
+    };
+    mockPlugin.settings.customThemes = [originalTheme];
+    const onThemeApplied = vi.fn();
+
+    showCustomThemeModal({
+      app: mockApp,
+      plugin: mockPlugin,
+      onThemeApplied,
+    });
+
+    const body = modalInstance.contentEl.children[1];
+    const footer = modalInstance.contentEl.children[2];
+    const editBtn = findByText(body, '调整此主题');
+
+    expect(editBtn).toBeTruthy();
+    editBtn.onclick();
+
+    const editBanner = findByClass(body, 'custom-theme-edit-banner');
+    expect(findByText(editBanner, '正在调整「刊物风」')).toBeTruthy();
+    const saveBtn = findByText(footer, '保存修改并应用');
+    expect(saveBtn).toBeTruthy();
+
+    const textarea = findByClass(body, 'custom-theme-json-textarea');
+    const editedJson = JSON.parse(textarea.value);
+    editedJson.id = 'custom-renamed';
+    editedJson.name = '刊物风新版';
+    textarea.value = JSON.stringify(editedJson, null, 2);
+    await saveBtn.onclick();
+
+    expect(mockPlugin.settings.customThemes).toHaveLength(1);
+    expect(mockPlugin.settings.customThemes[0].id).toBe('custom-editorial');
+    expect(mockPlugin.settings.customThemes[0].name).toBe('刊物风新版');
+    expect(mockPlugin.settings.theme).toBe('custom-editorial');
+    expect(onThemeApplied).toHaveBeenCalledWith('custom-editorial');
+    expect(footer.hasClass('is-hidden')).toBe(true);
   });
 
   it('should escape HTML in theme.name when rendering sample preview HTML (XSS protection)', async () => {

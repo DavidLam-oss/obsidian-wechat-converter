@@ -145,6 +145,52 @@ describe('AI Theme Generator Service', () => {
       expect(mockFetch).toHaveBeenCalledTimes(1);
     });
 
+    it('should preserve the current theme ID when refining even if AI returns another ID', async () => {
+      const aiSettings = {
+        providers: [
+          {
+            id: 'p1',
+            kind: 'openai-compatible',
+            enabled: true,
+            baseUrl: 'https://api.example.com/v1',
+            apiKey: 'sk-123',
+            supportsText: true,
+            textModel: 'deepseek-chat',
+          },
+        ],
+      };
+
+      const mockFetch = vi.fn().mockResolvedValue({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          choices: [
+            {
+              message: {
+                content: `\`\`\`json\n${mockValidTokenJson}\n\`\`\``,
+              },
+            },
+          ],
+        }),
+      });
+
+      const result = await generateCustomThemeWithAi({
+        aiSettings,
+        currentTheme: {
+          schemaVersion: 1,
+          id: 'custom-editorial',
+          name: '刊物风',
+          colors: { accent: '#8C5A3C' },
+        },
+        refineInstruction: '标题改成细下划线',
+        fetchImpl: mockFetch,
+      });
+
+      expect(result.success).toBe(true);
+      expect(result.token?.id).toBe('custom-editorial');
+      expect(result.json).toContain('"id": "custom-editorial"');
+    });
+
     it('should omit temperature for reasoning models and retry without temperature if rejected', async () => {
       const aiSettings = {
         providers: [

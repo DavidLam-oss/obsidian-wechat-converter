@@ -127,7 +127,7 @@ export function buildAiThemeUserMessage(options = {}) {
       ...(t.heading ? { heading: t.heading } : {}),
       ...(t.footer ? { footer: t.footer } : {}),
     }, null, 2);
-    return `【当前主题配置】：\n${compactCurrent}\n\n【用户微调诉求】：\n${refine}\n\n请基于当前主题配置做精准的局部修改（保留原有 id，除非用户要求重命名），输出修改后的完整合法纯 JSON。`;
+    return `【当前主题配置】：\n${compactCurrent}\n\n【用户微调诉求】：\n${refine}\n\n请基于当前主题配置做精准的局部修改，必须原样保留 currentTheme 的 id（用于覆盖当前主题），输出修改后的完整合法纯 JSON。`;
   }
 
   const req = String(options.userRequirement || '').trim();
@@ -378,6 +378,15 @@ export async function generateCustomThemeWithAi({
     }
 
     const normalized = normalizeCustomThemeToken(validation.token);
+    const refineInstructionText = String(refineInstruction || '').trim();
+    if (
+      currentTheme
+      && refineInstructionText
+      && typeof currentTheme.id === 'string'
+      && currentTheme.id.trim()
+    ) {
+      normalized.id = currentTheme.id;
+    }
     // 彻底移除 AI 生成链路产出的图标/手写 SVG 路径，确保新版主题保持纯净纯 CSS 排版装饰
     if (normalized.heading && typeof normalized.heading === 'object') {
       delete normalized.heading.ornament;

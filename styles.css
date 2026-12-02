@@ -10567,11 +10567,23 @@ div.modal.wechat-material-picker-modal-mobile {
 
 .custom-theme-body {
   flex: 1;
+  min-height: 0;
   overflow-y: auto;
   padding: 18px 20px;
   display: flex;
   flex-direction: column;
   gap: 14px;
+}
+
+.custom-theme-footer {
+  flex-shrink: 0;
+  padding: 12px 20px;
+  border-top: 1px solid var(--background-modifier-border);
+  background: var(--background-primary);
+}
+
+.custom-theme-footer.is-hidden {
+  display: none;
 }
 
 /* 列表 Tab */
@@ -10686,6 +10698,27 @@ div.modal.wechat-material-picker-modal-mobile {
   gap: 8px;
 }
 
+.custom-theme-edit-banner {
+  padding: 10px 12px;
+  border: 1px solid var(--background-modifier-border);
+  border-left: 3px solid var(--interactive-accent);
+  border-radius: 8px;
+  background: var(--background-secondary);
+}
+
+.custom-theme-edit-banner strong {
+  display: block;
+  font-size: 12.5px;
+  color: var(--text-normal);
+}
+
+.custom-theme-edit-banner div {
+  margin-top: 3px;
+  font-size: 11.5px;
+  color: var(--text-muted);
+  line-height: 1.4;
+}
+
 .custom-theme-step-title {
   font-size: 13px;
   font-weight: 600;
@@ -10725,6 +10758,68 @@ div.modal.wechat-material-picker-modal-mobile {
   resize: vertical;
 }
 
+.custom-theme-advanced {
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 8px;
+  background: var(--background-primary);
+}
+
+.custom-theme-advanced-summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 12px;
+  cursor: pointer;
+  list-style: none;
+  user-select: none;
+}
+
+.custom-theme-advanced-summary::-webkit-details-marker {
+  display: none;
+}
+
+.custom-theme-advanced-summary::before {
+  content: "▸";
+  color: var(--text-muted);
+  font-size: 11px;
+  transition: transform 0.15s ease;
+}
+
+.custom-theme-advanced[open] > .custom-theme-advanced-summary::before {
+  transform: rotate(90deg);
+}
+
+.custom-theme-advanced-summary-title {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-normal);
+}
+
+.custom-theme-advanced-summary-hint {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.custom-theme-advanced-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 0 12px 12px;
+}
+
+.custom-theme-json-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.custom-theme-json-label,
+.custom-theme-css-label {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
 .custom-theme-json-textarea:focus {
   border-color: var(--interactive-accent);
   outline: none;
@@ -10753,7 +10848,6 @@ div.modal.wechat-material-picker-modal-mobile {
   display: flex;
   justify-content: flex-end;
   gap: 8px;
-  margin-top: 4px;
 }
 
 .custom-theme-req-textarea {
@@ -10889,12 +10983,6 @@ div.modal.wechat-material-picker-modal-mobile {
 
 .custom-theme-css-panel.is-hidden {
   display: none;
-}
-
-.custom-theme-css-label {
-  font-size: 11.5px;
-  font-weight: 600;
-  color: var(--text-muted);
 }
 
 .custom-theme-css-textarea {

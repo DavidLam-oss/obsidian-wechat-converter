@@ -147,6 +147,8 @@ export function showCustomThemeModal({ app, plugin, onThemeApplied, onThemesChan
 
   /** @type {string} */
   let editingInitialJson = '';
+  let editingThemeId = '';
+  let editingThemeName = '';
 
   const header = modal.contentEl.createDiv({ cls: 'custom-theme-header' });
   header.createDiv({ cls: 'custom-theme-title', text: '自定义排版主题' });
@@ -162,6 +164,15 @@ export function showCustomThemeModal({ app, plugin, onThemeApplied, onThemesChan
   });
 
   const bodyEl = modal.contentEl.createDiv({ cls: 'custom-theme-body' });
+  const footerEl = modal.contentEl.createDiv({
+    cls: 'custom-theme-footer is-hidden',
+  });
+
+  const clearEditingState = () => {
+    editingInitialJson = '';
+    editingThemeId = '';
+    editingThemeName = '';
+  };
 
   /**
    * 切换 Tab
@@ -169,6 +180,7 @@ export function showCustomThemeModal({ app, plugin, onThemeApplied, onThemesChan
    */
   const switchTab = (tab) => {
     if (tab === 'list') {
+      clearEditingState();
       listTabBtn.addClass('is-active');
       importTabBtn.removeClass('is-active');
       renderListView();
@@ -180,13 +192,18 @@ export function showCustomThemeModal({ app, plugin, onThemeApplied, onThemesChan
   };
 
   listTabBtn.onclick = () => switchTab('list');
-  importTabBtn.onclick = () => switchTab('import');
+  importTabBtn.onclick = () => {
+    clearEditingState();
+    switchTab('import');
+  };
 
   /**
    * 渲染已保存主题列表
    */
   function renderListView() {
     bodyEl.empty();
+    footerEl.empty();
+    footerEl.addClass('is-hidden');
     const customThemes = Array.isArray(plugin.settings?.customThemes)
       ? plugin.settings.customThemes
       : [];
@@ -247,9 +264,11 @@ export function showCustomThemeModal({ app, plugin, onThemeApplied, onThemesChan
         }
       };
 
-      // 编辑
-      const editBtn = actions.createEl('button', { text: '编辑' });
+      // 调整已有主题
+      const editBtn = actions.createEl('button', { text: '调整此主题' });
       editBtn.onclick = () => {
+        editingThemeId = theme.id;
+        editingThemeName = theme.name || theme.id;
         editingInitialJson = JSON.stringify(theme, null, 2);
         switchTab('import');
       };
@@ -322,6 +341,18 @@ export function showCustomThemeModal({ app, plugin, onThemeApplied, onThemesChan
    */
   function renderImportView() {
     bodyEl.empty();
+    footerEl.empty();
+    footerEl.removeClass('is-hidden');
+
+    const editContext = editingThemeId
+      ? { id: editingThemeId, name: editingThemeName || editingThemeId }
+      : null;
+
+    if (editContext) {
+      const banner = bodyEl.createDiv({ cls: 'custom-theme-edit-banner' });
+      banner.createEl('strong', { text: `正在调整「${editContext.name}」` });
+      banner.createDiv({ text: '保存后会覆盖原主题，不会新建。' });
+    }
 
     // 步骤 1：排版风格诉求与 AI 智能设计
     const step1 = bodyEl.createDiv({ cls: 'custom-theme-ai-step' });
@@ -391,7 +422,7 @@ export function showCustomThemeModal({ app, plugin, onThemeApplied, onThemesChan
 
     // 调试与微调提示信息
     const tipEl = step1.createDiv({ cls: 'custom-theme-debug-tip' });
-    tipEl.setText('提示：AI 会生成基于微信安全 CSS 的主题配置并在下方实时渲染样张；不满意可直接在上方输入修改意见点击「基于当前样式微调」，或在下方直接修改 CSS。');
+    tipEl.setText('提示：AI 会生成基于微信安全 CSS 的主题配置并在下方实时渲染样张；不满意可直接在上方输入修改意见，或展开下方「高级设置」微调 CSS / JSON。');
 
     // 步骤 2：主题样张预览与配置微调
     const step2 = bodyEl.createDiv({ cls: 'custom-theme-ai-step' });
@@ -406,17 +437,37 @@ export function showCustomThemeModal({ app, plugin, onThemeApplied, onThemesChan
     const previewHeadingTag = previewInfo.createEl('span', { cls: 'custom-theme-preview-tag is-hidden' });
     const samplePreviewEl = previewCard.createDiv({ cls: 'custom-theme-sample-preview' });
 
-    const textarea = step2.createEl('textarea', {
-      cls: 'custom-theme-json-textarea',
-      placeholder: '{\n  "id": "my-brand",\n  "name": "品牌专属风",\n  "colors": {\n    "accent": "#007AFF"\n  },\n  "css": "h2 { border-left: 4px solid #007AFF; padding-left: 10px; }"\n}',
+    const advanced = step2.createEl('details', { cls: 'custom-theme-advanced' });
+    const advancedSummary = advanced.createEl('summary', {
+      cls: 'custom-theme-advanced-summary',
     });
+    advancedSummary.createEl('span', {
+      cls: 'custom-theme-advanced-summary-title',
+      text: '高级设置',
+    });
+    advancedSummary.createEl('span', {
+      cls: 'custom-theme-advanced-summary-hint',
+      text: 'CSS / JSON，通常无需修改',
+    });
+    const advancedBody = advanced.createDiv({ cls: 'custom-theme-advanced-body' });
 
     // CSS 快捷微调区（与 JSON 中的 css / rawCssOverrides 双向同步）
-    const cssPanel = step2.createDiv({ cls: 'custom-theme-css-panel is-hidden' });
-    cssPanel.createDiv({ cls: 'custom-theme-css-label', text: '样式 CSS 快捷编辑（修改后上方样张实时更新）' });
+    const cssPanel = advancedBody.createDiv({ cls: 'custom-theme-css-panel is-hidden' });
+    cssPanel.createDiv({ cls: 'custom-theme-css-label', text: 'CSS 微调（修改后样张实时更新）' });
     const cssTextarea = cssPanel.createEl('textarea', {
       cls: 'custom-theme-css-textarea',
       placeholder: '在此直接微调主题 CSS（例如 h2、blockquote、p 的字号、颜色与间距）...',
+    });
+
+    // JSON 配置区（导入 / 外部 AI 回填）
+    const jsonPanel = advancedBody.createDiv({ cls: 'custom-theme-json-panel' });
+    jsonPanel.createDiv({
+      cls: 'custom-theme-json-label',
+      text: 'JSON 配置（导入 / 外部 AI 回填，通常无需修改）',
+    });
+    const textarea = jsonPanel.createEl('textarea', {
+      cls: 'custom-theme-json-textarea',
+      placeholder: '{\n  "id": "my-brand",\n  "name": "品牌专属风",\n  "colors": {\n    "accent": "#007AFF"\n  },\n  "css": "h2 { border-left: 4px solid #007AFF; padding-left: 10px; }"\n}',
     });
 
     /** @type {any} */
@@ -576,15 +627,15 @@ export function showCustomThemeModal({ app, plugin, onThemeApplied, onThemesChan
     aiGenBtn.onclick = () => runAiThemeGeneration({ refine: false });
     aiRefineBtn.onclick = () => runAiThemeGeneration({ refine: true });
 
-    // 底部操作按钮
-    const actions = step2.createDiv({ cls: 'custom-theme-ai-actions' });
+    // 固定底部操作区
+    const actions = footerEl.createDiv({ cls: 'custom-theme-ai-actions' });
 
     const cancelBtn = actions.createEl('button', { text: '返回列表' });
     cancelBtn.onclick = () => switchTab('list');
 
     const saveBtn = actions.createEl('button', {
       cls: 'mod-cta',
-      text: '校验并保存主题',
+      text: editContext ? '保存修改并应用' : '校验并保存主题',
     });
 
     saveBtn.onclick = async () => {
@@ -603,6 +654,9 @@ export function showCustomThemeModal({ app, plugin, onThemeApplied, onThemesChan
       }
 
       const normalized = normalizeCustomThemeToken(validation.token);
+      if (editContext?.id) {
+        normalized.id = editContext.id;
+      }
       const existingThemes = Array.isArray(plugin.settings?.customThemes)
         ? [...plugin.settings.customThemes]
         : [];
@@ -626,7 +680,11 @@ export function showCustomThemeModal({ app, plugin, onThemeApplied, onThemesChan
         onThemeApplied(normalized.id);
       }
 
-      new Notice(`自定义主题「${normalized.name}」已成功保存并应用！`);
+      new Notice(
+        editContext
+          ? `已更新并应用自定义主题「${normalized.name}」！`
+          : `自定义主题「${normalized.name}」已成功保存并应用！`
+      );
       switchTab('list');
     };
   }
