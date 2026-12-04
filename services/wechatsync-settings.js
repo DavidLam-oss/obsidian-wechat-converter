@@ -9,7 +9,7 @@
 
 ## 输出
 
-输出 `createDefaultMultiPlatformSyncSettings`、`normalizeConnectedClient`、`normalizeConnectedClients`、`normalizeWechatsyncPlatformId`、`parseWechatsyncPlatformIds`、`mergeWechatsyncPlatformLists`、`normalizeWechatSyncCapabilities`、`hasWechatSyncCapability`、`resolveWechatSyncProLicense`、`hasWechatSyncProLicense`、`normalizeWechatSyncRecentTasks`，用于桥接调用、结果归一化和平台状态展示。其中 `resolveWechatSyncProLicense` 在浏览器扩展离线时按 `PRO_LICENSE_STALENESS_MS` 窗口回退到本地 license 缓存，区分 live/cached/none 供 UI 精确展示。
+输出 `createDefaultMultiPlatformSyncSettings`、`normalizeConnectedClient`、`normalizeConnectedClients`、`normalizeWechatsyncPlatformId`、`parseWechatsyncPlatformIds`、`mergeWechatsyncPlatformLists`、`normalizeWechatSyncCapabilities`、`hasWechatSyncCapability`、`resolveWechatSyncProLicense`、`hasWechatSyncProLicense`、`normalizeWechatSyncRecentTasks`、`shouldPersistWechatSyncClientRegistry`，用于桥接调用、结果归一化、持久化边界判断和平台状态展示。其中 `resolveWechatSyncProLicense` 在浏览器扩展离线时按 `PRO_LICENSE_STALENESS_MS` 窗口回退到本地 license 缓存，区分 live/cached/none 供 UI 精确展示。
 
 ## 定位
 
@@ -40,6 +40,9 @@ import {
   getFallbackWechatsyncPlatforms,
   normalizeWechatsyncPlatform,
 } from './wechatsync-results.js';
+import { canonicalJsonEqual } from './settings-guard.js';
+
+const CLIENT_REGISTRY_LICENSE_REFRESH_MS = 24 * 60 * 60 * 1000;
 
 /**
  * @typedef {Record<string, unknown>} UnknownRecord
@@ -361,6 +364,95 @@ export function applyClientRegistryToMultiPlatformSettings(settings = {}, client
       }
       : {}),
   });
+}
+
+/**
+ * 运行态客户端登记中，状态、心跳时间和连接时间都只是当前进程的瞬时信号，
+ * 会在 Obsidian 下次启动时重置。只有客户端身份、浏览器元信息、能力或许可状态
+ * 发生实质变化时才值得写入 data.json；Pro 许可缓存最多每天刷新一次，避免
+ * 浏览器重连造成 Obsidian Sync 持续产生写入记录。
+ *
+ * @param {UnknownRecord} [previousSettings={}]
+ * @param {UnknownRecord} [nextSettings={}]
+ * @param {{ licenseRefreshMs?: number }} [options={}]
+ * @returns {boolean}
+ */
+export function shouldPersistWechatSyncClientRegistry(
+  previousSettings = {},
+  nextSettings = {},
+  options = {}
+) {
+  const previous = normalizeMultiPlatformSyncSettings(previousSettings);
+  const next = normalizeMultiPlatformSyncSettings(nextSettings);
+  /**
+   * @typedef {{
+   *   extensionInstanceId: string,
+   *   browserName: string,
+   *   profileLabel: string,
+   *   extensionVersion: string,
+   *   capabilities: UnknownRecord,
+   *   license?: { state?: string, observedAt?: number },
+   * }} PersistedClientSnapshotSource
+   */
+  const previousClients = /** @type {PersistedClientSnapshotSource[]} */ (
+    previous.connectedClients
+  );
+  const nextClients = /** @type {PersistedClientSnapshotSource[]} */ (next.connectedClients);
+  /** @param {PersistedClientSnapshotSource[]} clients */
+  const stableSnapshot = (clients) => clients
+    .map((client) => ({
+      extensionInstanceId: client.extensionInstanceId,
+      browserName: client.browserName,
+      profileLabel: client.profileLabel,
+      extensionVersion: client.extensionVersion,
+      capabilities: client.capabilities,
+      licenseState: client.license?.state || 'unknown',
+    }))
+    .sort((left, right) => left.extensionInstanceId.localeCompare(right.extensionInstanceId));
+
+  if (!canonicalJsonEqual(
+    stableSnapshot(previousClients),
+    stableSnapshot(nextClients)
+  )) {
+    return true;
+  }
+
+  const refreshMs = Number.isFinite(Number(options.licenseRefreshMs))
+    ? Math.max(0, Number(options.licenseRefreshMs))
+    : CLIENT_REGISTRY_LICENSE_REFRESH_MS;
+  const previousById = new Map(
+    previousClients.map((client) => [client.extensionInstanceId, client])
+  );
+  return nextClients.some((client) => {
+    if (client.license?.state !== 'pro') return false;
+    const previousClient = previousById.get(client.extensionInstanceId);
+    if (!previousClient) return true;
+    const observedAt = Number(client.license.observedAt);
+    const previousObservedAt = Number(previousClient.license?.observedAt);
+    return Number.isFinite(observedAt)
+      && Number.isFinite(previousObservedAt)
+      && observedAt - previousObservedAt >= refreshMs;
+  });
+}
+
+/**
+ * 生成下一次多平台设置，并判断这次运行态登记变化是否需要落盘。
+ * 调用方始终应更新内存设置，仅在 `shouldPersist` 为 true 时调用 saveSettings。
+ *
+ * @param {UnknownRecord} [settings={}]
+ * @param {unknown} [clients=[]]
+ * @param {{ persistedSettings?: UnknownRecord, now?: number }} [options={}]
+ * @returns {{ settings: ReturnType<typeof normalizeMultiPlatformSyncSettings>, shouldPersist: boolean }}
+ */
+export function applyWechatSyncClientRegistryUpdate(settings = {}, clients = [], options = {}) {
+  const now = Number.isFinite(Number(options.now)) ? Number(options.now) : Date.now();
+  const previous = normalizeMultiPlatformSyncSettings(settings);
+  const next = applyClientRegistryToMultiPlatformSettings(previous, clients, now);
+  const persisted = isRecord(options.persistedSettings) ? options.persistedSettings : previous;
+  return {
+    settings: next,
+    shouldPersist: shouldPersistWechatSyncClientRegistry(persisted, next),
+  };
 }
 
 export function normalizeWechatSyncRecentTasks(value = []) {

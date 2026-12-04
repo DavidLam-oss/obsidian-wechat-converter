@@ -38,7 +38,7 @@ import {
   createWechatSyncBridgeService,
   stripMarkdownFrontmatter,
   normalizeMultiPlatformSyncSettings,
-  applyClientRegistryToMultiPlatformSettings,
+  applyWechatSyncClientRegistryUpdate,
   formatWechatsyncCheckedAt,
   describeWechatsyncConnectionState,
   renderWechatsyncConnectionStatusBar,
@@ -377,14 +377,14 @@ class AppleStylePlugin extends Plugin {
         initialPendingClients: settings.pendingClients || [],
         onClientRegistryChange: async (clients) => {
           const currentSettings = getPluginSettings(this);
-          // A live hello also promotes connection.status to 'connected' so
-          // platform badges / publish modal recover after a plugin reload
-          // without requiring a manual 「测试连接」 (see service JSDoc).
-          currentSettings['multiPlatformSync'] = applyClientRegistryToMultiPlatformSettings(
+          // A live hello promotes connection.status so the UI recovers after reload.
+          const registryUpdate = applyWechatSyncClientRegistryUpdate(
             toRecord(currentSettings['multiPlatformSync']),
-            Array.isArray(clients) ? clients : []
+            Array.isArray(clients) ? clients : [],
+            { persistedSettings: toRecord(toRecord(this._committedSettings)['multiPlatformSync']) }
           );
-          await this.saveSettings();
+          currentSettings['multiPlatformSync'] = registryUpdate.settings;
+          if (registryUpdate.shouldPersist) await this.saveSettings();
           refreshSettingTabCompat(/** @type {SettingTabCompatLike | null | undefined} */ ((/** @type {AppLike} */ (this.app)).setting?.activeTab));
         },
         onPairingRegistryChange: async (registry) => {

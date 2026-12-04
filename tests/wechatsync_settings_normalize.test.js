@@ -49,6 +49,8 @@ const {
   normalizeMultiPlatformSyncSettings,
   normalizeWechatSyncCapabilities,
   applyClientRegistryToMultiPlatformSettings,
+  shouldPersistWechatSyncClientRegistry,
+  applyWechatSyncClientRegistryUpdate,
 } = require('../services/wechatsync-settings');
 const { PRO_LICENSE_STALENESS_MS } = require('../services/wechatsync-constants');
 
@@ -506,5 +508,155 @@ describe('applyClientRegistryToMultiPlatformSettings — hello promotes connecti
     // No live client in the (empty) registry — the last check result stays.
     expect(next.connection.status).toBe('connected');
     expect(next.connection.checkedAt).toBe(42);
+  });
+});
+
+describe('shouldPersistWechatSyncClientRegistry — runtime state is memory-only', () => {
+  const BASE_CLIENT = {
+    extensionInstanceId: 'client-1',
+    browserName: 'chrome',
+    profileLabel: 'Chrome - Comet',
+    extensionVersion: '0.3.2',
+    capabilities: { enqueueSyncArticle: true },
+    license: { state: 'free', observedAt: 1000 },
+    status: 'disconnected',
+    lastSeenAt: 1000,
+    firstConnectedAt: 1000,
+    lastConnectedAt: 1000,
+  };
+
+  it('does not persist connect/disconnect or last-seen timestamp churn', () => {
+    expect(shouldPersistWechatSyncClientRegistry(
+      { connectedClients: [BASE_CLIENT] },
+      {
+        connectedClients: [{
+          ...BASE_CLIENT,
+          status: 'connected',
+          lastSeenAt: 5000,
+          lastConnectedAt: 5000,
+        }],
+        connection: { status: 'connected', checkedAt: 5000 },
+      }
+    )).toBe(false);
+  });
+
+  it('persists durable browser and capability metadata changes', () => {
+    expect(shouldPersistWechatSyncClientRegistry(
+      { connectedClients: [BASE_CLIENT] },
+      {
+        connectedClients: [{
+          ...BASE_CLIENT,
+          extensionVersion: '0.3.3',
+          capabilities: { enqueueSyncArticle: true, quotaPolicy: true },
+        }],
+      }
+    )).toBe(true);
+  });
+
+  it('persists a license state transition immediately', () => {
+    expect(shouldPersistWechatSyncClientRegistry(
+      { connectedClients: [BASE_CLIENT] },
+      {
+        connectedClients: [{
+          ...BASE_CLIENT,
+          license: { state: 'pro', observedAt: 2000 },
+        }],
+      }
+    )).toBe(true);
+  });
+
+  it('refreshes an unchanged Pro cache at most once per day', () => {
+    const proClient = {
+      ...BASE_CLIENT,
+      license: { state: 'pro', observedAt: 1000 },
+    };
+    const dayMs = 24 * 60 * 60 * 1000;
+
+    expect(shouldPersistWechatSyncClientRegistry(
+      { connectedClients: [proClient] },
+      {
+        connectedClients: [{
+          ...proClient,
+          license: { state: 'pro', observedAt: 1000 + dayMs - 1 },
+        }],
+      }
+    )).toBe(false);
+
+    expect(shouldPersistWechatSyncClientRegistry(
+      { connectedClients: [proClient] },
+      {
+        connectedClients: [{
+          ...proClient,
+          license: { state: 'pro', observedAt: 1000 + dayMs },
+        }],
+      }
+    )).toBe(true);
+  });
+
+  it('persists additions and removals of client identities', () => {
+    expect(shouldPersistWechatSyncClientRegistry(
+      { connectedClients: [BASE_CLIENT] },
+      {
+        connectedClients: [
+          BASE_CLIENT,
+          { ...BASE_CLIENT, extensionInstanceId: 'client-2' },
+        ],
+      }
+    )).toBe(true);
+
+    expect(shouldPersistWechatSyncClientRegistry(
+      { connectedClients: [BASE_CLIENT] },
+      { connectedClients: [] }
+    )).toBe(true);
+  });
+
+  it('updates runtime state in memory while skipping a redundant disk write', () => {
+    const update = applyWechatSyncClientRegistryUpdate(
+      { connectedClients: [BASE_CLIENT] },
+      [{
+        ...BASE_CLIENT,
+        status: 'connected',
+        lastSeenAt: 5000,
+        lastConnectedAt: 5000,
+      }]
+    );
+
+    expect(update.settings.connectedClients[0].status).toBe('connected');
+    expect(update.shouldPersist).toBe(false);
+  });
+
+  it('keeps a committed client through connect, disconnect, and reconnect without disk writes', () => {
+    const persistedSettings = { connectedClients: [BASE_CLIENT] };
+    const connected = {
+      ...BASE_CLIENT,
+      status: 'connected',
+      lastSeenAt: 5000,
+      lastConnectedAt: 5000,
+    };
+    const disconnected = {
+      ...connected,
+      status: 'disconnected',
+      lastSeenAt: 6000,
+    };
+
+    const first = applyWechatSyncClientRegistryUpdate(
+      persistedSettings,
+      [connected],
+      { persistedSettings, now: 5000 }
+    );
+    const second = applyWechatSyncClientRegistryUpdate(
+      first.settings,
+      [disconnected],
+      { persistedSettings, now: 6000 }
+    );
+    const third = applyWechatSyncClientRegistryUpdate(
+      second.settings,
+      [{ ...connected, lastSeenAt: 7000, lastConnectedAt: 7000 }],
+      { persistedSettings, now: 7000 }
+    );
+
+    expect(first.shouldPersist).toBe(false);
+    expect(second.shouldPersist).toBe(false);
+    expect(third.shouldPersist).toBe(false);
   });
 });
