@@ -36,6 +36,7 @@ import {
 } from '../apple-style-view-shared.js';
 import { showCustomThemeModal } from './custom-theme-modal.js';
 import { buildHeadingStyleSection } from './heading-style-controls.js';
+import { buildImageBorderSection } from './image-border-controls.js';
 import { buildThemeColorSection } from './theme-color-controls.js';
 import { mountPromoBanner } from './promo-banner.js';
 import {
@@ -267,6 +268,9 @@ createSettingsPanel(container) {
 
   // === 分节标题 ===
   buildHeadingStyleSection(this, targetArea);
+
+  // === 图片边框 ===
+  buildImageBorderSection(this, targetArea);
 
   // === 页面两侧留白 ===
   this.createSection(targetArea, '页面两侧留白', (section) => {

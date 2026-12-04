@@ -65,6 +65,7 @@ describe('Dependency Loader Service', () => {
       codeLineNumber: true,
       sidePadding: 24,
       coloredHeader: true,
+      imageBorderEnabled: true,
     });
 
     expect(opts).toEqual({
@@ -80,6 +81,7 @@ describe('Dependency Loader Service', () => {
       lineHeight: undefined,
       paragraphGap: undefined,
       letterSpacing: undefined,
+      imageBorderEnabled: true,
       justifyText: undefined,
       coloredHeader: true,
       customThemeConfig: null,
@@ -125,6 +127,7 @@ describe('Dependency Loader Service', () => {
       avatarBase64: 'data:image/png;base64,abc',
       avatarUrl: 'https://example.com/avatar.png',
       showImageCaption: true,
+      imageBorderEnabled: true,
     };
 
     const runtime = await buildRenderRuntime({
@@ -139,6 +142,7 @@ describe('Dependency Loader Service', () => {
     expect(runtime.theme.themeName).toBe('wechat');
     expect(runtime.converter.avatarSrc).toBe('data:image/png;base64,abc');
     expect(runtime.converter.showImageCaption).toBe(true);
+    expect(runtime.theme.imageBorderEnabled).toBe(true);
     expect(runtime.converter.md).toBeTruthy();
     expect(read).not.toHaveBeenCalled();
     expect(exists).not.toHaveBeenCalled();

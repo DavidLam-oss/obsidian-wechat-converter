@@ -641,8 +641,8 @@ class AppleStyleConverter {
         return `<figure style="${figureStyle}"><div style="${avatarHeaderStyle}"><img src="${this.avatarUrl}" alt="logo" style="${this.getInlineStyle('avatar')}"><span style="${this.getInlineStyle('avatar-caption')}">${caption}</span></div><section style="${spacerStyle}">&nbsp;</section><img src="${src}" alt="${alt}" style="${this.getInlineStyle('img')}"></figure>`;
       }
 
-      // 非水印模式：无边框样式
-      const simpleFigureStyle = 'display:block;margin:16px 0;text-align:center;';
+      // 非水印模式：普通图片边框由主题按开关状态解析。
+      const simpleFigureStyle = this.getInlineStyle('image-figure') || 'display:block;margin:16px 0;text-align:center;';
       if (this.showImageCaption && caption) {
         return `<figure style="${simpleFigureStyle}"><img src="${src}" alt="${alt}" style="${this.getInlineStyle('img')}"><figcaption style="${this.getInlineStyle('figcaption')}">${caption}</figcaption></figure>`;
       } else {

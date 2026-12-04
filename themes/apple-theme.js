@@ -90,6 +90,7 @@
  *   letterSpacing?: number | null,
  *   justifyText?: boolean,
  *   coloredHeader?: boolean,
+ *   imageBorderEnabled?: boolean,
  *   customThemeConfig?: AppleThemeConfig | null,
  * }} AppleThemeOptions
  */
@@ -114,6 +115,10 @@ import {
   buildH5Style,
   buildH6Style,
 } from './apple-theme-headings.js';
+import {
+  normalizeImageBorderEnabled,
+  resolveImageFigureStyle,
+} from '../services/image-border-settings.js';
 
 // Use assignment expression to avoid "Identifier has already been declared" errors if re-eval'd
 const APPLE_THEME_GLOBAL = /** @type {Record<string, unknown>} */ (typeof window !== 'undefined' ? window : {});
@@ -169,6 +174,8 @@ class AppleTheme {
     // 标题染色设置
     /** @type {boolean} */
     this.coloredHeader = Boolean(options.coloredHeader);
+    /** @type {boolean} */
+    this.imageBorderEnabled = normalizeImageBorderEnabled(options.imageBorderEnabled);
     /** @type {AppleThemeConfig | null} */
     this.customThemeConfig = options.customThemeConfig && typeof options.customThemeConfig === 'object'
       ? /** @type {AppleThemeConfig} */ (options.customThemeConfig)
@@ -472,6 +479,9 @@ class AppleTheme {
         // No shadow for cleaner look
         return `display: block; margin: 20px 0; text-align: center; border: 1px solid ${config.figureBorderColor || '#e1e4e8'}; border-radius: ${r.md}px; padding: ${config.figurePadding || 10}px;`;
 
+      case 'image-figure':
+        return resolveImageFigureStyle(this.imageBorderEnabled, this.getStyle('figure'));
+
       case 'figcaption':
         return `font-size: ${sizes.caption}px; color: #999; text-align: center; margin-top: ${s.sm}px;`;
 
@@ -671,6 +681,9 @@ class AppleTheme {
     // 两端对齐：独立于主题，切换主题时不会被重置（只有显式传入才改）
     if (options.justifyText !== undefined) this.justifyText = options.justifyText !== false;
     if (options.coloredHeader !== undefined) this.coloredHeader = Boolean(options.coloredHeader);
+    if (options.imageBorderEnabled !== undefined) {
+      this.imageBorderEnabled = normalizeImageBorderEnabled(options.imageBorderEnabled);
+    }
     if (options.customThemeConfig !== undefined) {
       this.customThemeConfig = options.customThemeConfig && typeof options.customThemeConfig === 'object'
         ? /** @type {AppleThemeConfig} */ (options.customThemeConfig)

@@ -165,6 +165,7 @@ function toThemeOptions(settings = {}) {
     lineHeight: settings.lineHeight,
     paragraphGap: settings.paragraphGap,
     letterSpacing: settings.letterSpacing,
+    imageBorderEnabled: settings.imageBorderEnabled,
     justifyText: settings.justifyText,
     coloredHeader: settings.coloredHeader,
   };

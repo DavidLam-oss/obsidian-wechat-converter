@@ -56,6 +56,28 @@ describe('Obsidian Triplet Serializer images', () => {
     expect(figure.getAttribute('style')).toBe('display:block;margin:16px 0;text-align:center;');
   });
 
+  it('should apply the converter image border switch to standalone figures', () => {
+    const root = document.createElement('div');
+    root.innerHTML = '<p><img src="https://example.com/pic.png" alt="示例图"></p>';
+
+    const originalEnabled = converter.theme.imageBorderEnabled;
+    converter.theme.update({ imageBorderEnabled: true });
+    try {
+      const html = serializeObsidianRenderedHtml({ root, converter });
+      const container = document.createElement('div');
+      container.innerHTML = html;
+
+      expect(container.querySelector('figure')?.getAttribute('style')).toContain(
+        'border: 1px solid',
+      );
+      expect(container.querySelector('figure img')?.getAttribute('style')).toBe(
+        'display: block; margin: 0 auto; max-width: 100%; border-radius: 4px;',
+      );
+    } finally {
+      converter.theme.update({ imageBorderEnabled: originalEnabled });
+    }
+  });
+
   it('should convert marked image-swipe sections into a horizontal gallery', () => {
     const root = document.createElement('div');
     root.innerHTML = [

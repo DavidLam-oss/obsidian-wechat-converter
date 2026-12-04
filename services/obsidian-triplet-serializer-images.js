@@ -608,7 +608,8 @@ function convertStandaloneImages(container, converter) {
       continue;
     }
 
-    const standaloneFigureStyle = 'display:block;margin:16px 0;text-align:center;';
+    const standaloneFigureStyle =
+      getTagStyle(converter, 'image-figure') || 'display:block;margin:16px 0;text-align:center;';
     figure.setAttribute('style', standaloneFigureStyle);
     const bodyImg = activeDocument.createElement('img');
     bodyImg.setAttribute('src', src);

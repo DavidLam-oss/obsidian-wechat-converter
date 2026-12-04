@@ -9,8 +9,8 @@
 
 ## 输出
 
-输出 `createDefaultSettings`、`normalizeLoadedSettings`（含图片卡片全局默认 `cardDefaults` 的
-归一化与迁移标记），供入口、设置页和同步服务共享。
+输出 `createDefaultSettings`、`normalizeLoadedSettings`（含图片卡片全局默认 `cardDefaults`
+与文章图片边框开关的归一化、迁移标记），供入口、设置页和同步服务共享。
 
 ## 定位
 
@@ -47,6 +47,10 @@ import {
 } from './ai-layout.js';
 import { normalizeCustomThemesList } from './theme-token-validator.js';
 import { VALID_HEADING_STYLES } from './heading-style-renderer.js';
+import {
+  DEFAULT_IMAGE_BORDER_ENABLED,
+  normalizeImageBorderEnabled,
+} from './image-border-settings.js';
 
 /** @param {unknown} value @returns {value is Record<string, unknown>} */
 function isRecord(value) {
@@ -121,6 +125,7 @@ export function createDefaultSettings() {
     avatarBase64: '',
     enableWatermark: false,
     showImageCaption: true,
+    imageBorderEnabled: DEFAULT_IMAGE_BORDER_ENABLED,
     normalizeChinesePunctuation: true,
     wechatAccounts: [],
     defaultAccountId: '',
@@ -299,6 +304,16 @@ export function normalizeLoadedSettings(loadedData, options = {}) {
     ? settings.headingStyle
     : 'default';
   settings.enableFrontmatterInterpolation = settings.enableFrontmatterInterpolation !== false;
+
+  // 图片边框默认关闭；只有显式 true 才开启，避免旧配置阻断文章渲染。
+  const normalizedImageBorderEnabled = normalizeImageBorderEnabled(settings.imageBorderEnabled);
+  if (
+    settings.imageBorderEnabled !== undefined
+    && settings.imageBorderEnabled !== normalizedImageBorderEnabled
+  ) {
+    didMigrate = true;
+  }
+  settings.imageBorderEnabled = normalizedImageBorderEnabled;
 
   // Unsplash Access Key：去除多余空白字符
   const rawUnsplashKey = settings.unsplashAccessKey;
