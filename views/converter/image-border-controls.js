@@ -95,7 +95,7 @@ export function buildImageBorderSection(view, parent) {
     });
 
     sectionBody.createEl('span', {
-      text: '仅普通单图；AI 编排、横滑与水印图除外；自定义主题可用 CSS 调整',
+      text: '自定义主题可通过 CSS 调整',
       cls: 'apple-settings-inline-tip',
     });
   });

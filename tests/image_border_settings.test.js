@@ -159,9 +159,7 @@ describe('文章图片边框设置', () => {
       parent.querySelector('input[type="checkbox"]')
     );
     expect(checkbox.checked).toBe(false);
-    expect(parent.textContent).toContain('仅普通单图');
-    expect(parent.textContent).toContain('AI 编排、横滑与水印图除外');
-    expect(parent.textContent).toContain('自定义主题可用 CSS 调整');
+    expect(parent.textContent).toContain('自定义主题可通过 CSS 调整');
 
     checkbox.checked = true;
     checkbox.dispatchEvent(new Event('change', { bubbles: true }));
