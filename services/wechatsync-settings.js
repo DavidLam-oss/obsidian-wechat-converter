@@ -9,7 +9,7 @@
 
 ## 输出
 
-输出 `createDefaultMultiPlatformSyncSettings`、`normalizeConnectedClient`、`normalizeConnectedClients`、`normalizeWechatsyncPlatformId`、`parseWechatsyncPlatformIds`、`mergeWechatsyncPlatformLists`、`normalizeWechatSyncCapabilities`、`hasWechatSyncCapability`、`resolveWechatSyncProLicense`、`hasWechatSyncProLicense`、`normalizeWechatSyncRecentTasks`、`shouldPersistWechatSyncClientRegistry`，用于桥接调用、结果归一化、持久化边界判断和平台状态展示。其中 `resolveWechatSyncProLicense` 在浏览器扩展离线时按 `PRO_LICENSE_STALENESS_MS` 窗口回退到本地 license 缓存，区分 live/cached/none 供 UI 精确展示。
+输出 `createDefaultMultiPlatformSyncSettings`、`normalizeConnectedClient`、`normalizeConnectedClients`、`normalizeWechatsyncPlatformId`、`parseWechatsyncPlatformIds`、`mergeWechatsyncPlatformLists`、`normalizeWechatSyncCapabilities`、`hasWechatSyncCapability`、`resolveWechatSyncProLicense`、`hasWechatSyncProLicense`、`normalizeWechatSyncRecentTasks`、`shouldPersistWechatSyncClientRegistry`、`applyWechatSyncClientRegistryUpdate`、`shouldPersistWechatSyncPairingRegistry`、`applyWechatSyncPairingRegistryUpdate`，用于桥接调用、结果归一化、持久化边界判断和平台状态展示。其中 `resolveWechatSyncProLicense` 在浏览器扩展离线时按 `PRO_LICENSE_STALENESS_MS` 窗口回退到本地 license 缓存，区分 live/cached/none 供 UI 精确展示。
 
 ## 定位
 
@@ -452,6 +452,97 @@ export function applyWechatSyncClientRegistryUpdate(settings = {}, clients = [],
   return {
     settings: next,
     shouldPersist: shouldPersistWechatSyncClientRegistry(persisted, next),
+  };
+}
+
+/**
+ * 配对登记中只有身份、凭据指纹、浏览器元信息和批准时间属于持久数据；
+ * `detectedAt` 是待配对浏览器每次重试的瞬时时间，不应单独触发写盘。
+ *
+ * @param {UnknownRecord} [previousSettings={}]
+ * @param {UnknownRecord} [nextSettings={}]
+ * @returns {boolean}
+ */
+export function shouldPersistWechatSyncPairingRegistry(
+  previousSettings = {},
+  nextSettings = {}
+) {
+  const previous = normalizeMultiPlatformSyncSettings(previousSettings);
+  const next = normalizeMultiPlatformSyncSettings(nextSettings);
+
+  /**
+   * @typedef {{
+   *   extensionInstanceId: string,
+   *   credentialHash: string,
+   *   pairedAt: number,
+   *   browserName: string,
+   *   profileLabel: string,
+   * }} PairedSnapshotSource
+   * @typedef {{
+   *   extensionInstanceId: string,
+   *   credentialHash: string,
+   *   browserName: string,
+   *   profileLabel: string,
+   *   extensionVersion: string,
+   *   reason: string,
+   * }} PendingSnapshotSource
+   */
+  /** @param {PairedSnapshotSource[]} clients */
+  const pairedSnapshot = (clients) => clients
+    .map((client) => ({
+      extensionInstanceId: client.extensionInstanceId,
+      credentialHash: client.credentialHash,
+      pairedAt: client.pairedAt,
+      browserName: client.browserName,
+      profileLabel: client.profileLabel,
+    }))
+    .sort((left, right) => left.extensionInstanceId.localeCompare(right.extensionInstanceId));
+
+  /** @param {PendingSnapshotSource[]} clients */
+  const pendingSnapshot = (clients) => clients
+    .map((client) => ({
+      extensionInstanceId: client.extensionInstanceId,
+      credentialHash: client.credentialHash,
+      browserName: client.browserName,
+      profileLabel: client.profileLabel,
+      extensionVersion: client.extensionVersion,
+      reason: client.reason,
+    }))
+    .sort((left, right) => left.extensionInstanceId.localeCompare(right.extensionInstanceId));
+
+  return !canonicalJsonEqual(
+    pairedSnapshot(/** @type {PairedSnapshotSource[]} */ (previous.pairedClients)),
+    pairedSnapshot(/** @type {PairedSnapshotSource[]} */ (next.pairedClients))
+  ) || !canonicalJsonEqual(
+    pendingSnapshot(/** @type {PendingSnapshotSource[]} */ (previous.pendingClients)),
+    pendingSnapshot(/** @type {PendingSnapshotSource[]} */ (next.pendingClients))
+  );
+}
+
+/**
+ * 将桥接层配对登记更新到内存设置，并判断是否需要落盘。
+ *
+ * @param {UnknownRecord} [settings={}]
+ * @param {unknown} [registry={}]
+ * @param {{ persistedSettings?: UnknownRecord }} [options={}]
+ * @returns {{ settings: ReturnType<typeof normalizeMultiPlatformSyncSettings>, shouldPersist: boolean }}
+ */
+export function applyWechatSyncPairingRegistryUpdate(settings = {}, registry = {}, options = {}) {
+  const previous = normalizeMultiPlatformSyncSettings(settings);
+  const source = isRecord(registry) ? registry : {};
+  const next = normalizeMultiPlatformSyncSettings({
+    ...previous,
+    pairedClients: Array.isArray(source.pairedClients)
+      ? source.pairedClients
+      : previous.pairedClients,
+    pendingClients: Array.isArray(source.pendingClients)
+      ? source.pendingClients
+      : previous.pendingClients,
+  });
+  const persisted = isRecord(options.persistedSettings) ? options.persistedSettings : previous;
+  return {
+    settings: next,
+    shouldPersist: shouldPersistWechatSyncPairingRegistry(persisted, next),
   };
 }
 

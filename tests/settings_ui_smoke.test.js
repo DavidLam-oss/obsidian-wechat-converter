@@ -918,6 +918,7 @@ describe('AppleStyleSettingTab settings rendering - smoke test', () => {
     expect(body.textContent).toContain('主号');
     // Plan B: profileLabel 存在时不再显示 'Chrome'
     expect(body.textContent).not.toContain('Chrome');
+    expect(body.textContent).toContain('在线');
     expect(body.querySelector('.wechat-bridge-status-id')).toBeNull();
   });
 
@@ -987,6 +988,7 @@ describe('AppleStyleSettingTab settings rendering - smoke test', () => {
     expect(info).not.toBeNull();
     expect(info.textContent).toContain('写作号');
     expect(info.textContent).toContain('已就绪');
+    expect(info.textContent).toContain('在线');
     expect(info.querySelector('.wechat-multiplatform-token-status-dot.is-ok')).not.toBeNull();
 
     // 验证底部独立 Setting 不包含测试连接

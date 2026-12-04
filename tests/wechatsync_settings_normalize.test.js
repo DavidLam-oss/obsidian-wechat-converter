@@ -51,6 +51,8 @@ const {
   applyClientRegistryToMultiPlatformSettings,
   shouldPersistWechatSyncClientRegistry,
   applyWechatSyncClientRegistryUpdate,
+  shouldPersistWechatSyncPairingRegistry,
+  applyWechatSyncPairingRegistryUpdate,
 } = require('../services/wechatsync-settings');
 const { PRO_LICENSE_STALENESS_MS } = require('../services/wechatsync-constants');
 
@@ -658,5 +660,92 @@ describe('shouldPersistWechatSyncClientRegistry — runtime state is memory-only
     expect(first.shouldPersist).toBe(false);
     expect(second.shouldPersist).toBe(false);
     expect(third.shouldPersist).toBe(false);
+  });
+});
+
+describe('shouldPersistWechatSyncPairingRegistry — pairing retries are memory-only', () => {
+  const PENDING_CLIENT = {
+    extensionInstanceId: 'pending-1',
+    credentialHash: 'a'.repeat(64),
+    detectedAt: 1000,
+    browserName: 'chrome',
+    profileLabel: '写作号',
+    extensionVersion: '0.3.2',
+    reason: 'pairing_required',
+  };
+  const PAIRED_CLIENT = {
+    extensionInstanceId: 'paired-1',
+    credentialHash: 'b'.repeat(64),
+    pairedAt: 2000,
+    browserName: 'chrome',
+    profileLabel: '主号',
+  };
+
+  it('ignores detectedAt-only changes while updating the in-memory timestamp', () => {
+    const persistedSettings = { pendingClients: [PENDING_CLIENT] };
+    const update = applyWechatSyncPairingRegistryUpdate(
+      persistedSettings,
+      {
+        pairedClients: [],
+        pendingClients: [{ ...PENDING_CLIENT, detectedAt: 9000 }],
+      },
+      { persistedSettings }
+    );
+
+    expect(update.settings.pendingClients[0].detectedAt).toBe(9000);
+    expect(update.shouldPersist).toBe(false);
+  });
+
+  it('persists pending identity, metadata, and reason changes', () => {
+    expect(shouldPersistWechatSyncPairingRegistry(
+      { pendingClients: [PENDING_CLIENT] },
+      { pendingClients: [{ ...PENDING_CLIENT, extensionVersion: '0.3.3' }] }
+    )).toBe(true);
+
+    expect(shouldPersistWechatSyncPairingRegistry(
+      { pendingClients: [PENDING_CLIENT] },
+      { pendingClients: [{ ...PENDING_CLIENT, reason: 'credential_mismatch' }] }
+    )).toBe(true);
+  });
+
+  it('persists additions, removals, approvals, and unpairs', () => {
+    expect(shouldPersistWechatSyncPairingRegistry(
+      {},
+      { pendingClients: [PENDING_CLIENT] }
+    )).toBe(true);
+
+    expect(shouldPersistWechatSyncPairingRegistry(
+      { pendingClients: [PENDING_CLIENT] },
+      {}
+    )).toBe(true);
+
+    expect(shouldPersistWechatSyncPairingRegistry(
+      { pendingClients: [PENDING_CLIENT] },
+      {
+        pairedClients: [{
+          ...PAIRED_CLIENT,
+          extensionInstanceId: PENDING_CLIENT.extensionInstanceId,
+          credentialHash: PENDING_CLIENT.credentialHash,
+        }],
+      }
+    )).toBe(true);
+
+    expect(shouldPersistWechatSyncPairingRegistry(
+      { pairedClients: [PAIRED_CLIENT] },
+      {}
+    )).toBe(true);
+  });
+
+  it('skips redundant rewrites when pairing state is unchanged', () => {
+    expect(shouldPersistWechatSyncPairingRegistry(
+      {
+        pairedClients: [PAIRED_CLIENT],
+        pendingClients: [PENDING_CLIENT],
+      },
+      {
+        pairedClients: [{ ...PAIRED_CLIENT }],
+        pendingClients: [{ ...PENDING_CLIENT, detectedAt: 8000 }],
+      }
+    )).toBe(false);
   });
 });

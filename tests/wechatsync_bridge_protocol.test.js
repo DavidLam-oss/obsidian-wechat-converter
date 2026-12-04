@@ -395,6 +395,54 @@ describe('§3.1 / §3.2 extension_hello handshake', () => {
     expect(changedAck).toMatchObject({ ok: false, error: HELLO_ERROR_CREDENTIAL_MISMATCH });
   });
 
+  it('does not re-persist unchanged pending clients on repeated hello retries', async () => {
+    const port = await getFreePort();
+    const pairingRegistries = [];
+    const service = createWechatSyncBridgeService({
+      WebSocketServer,
+      http,
+      port,
+      token: 'secret-token',
+      helloTimeoutMs: 1000,
+      onPairingRegistryChange(registry) {
+        pairingRegistries.push(registry);
+      },
+    });
+    cleanup.push(service);
+    await service.start();
+
+    const sendPendingHello = async (version = DEFAULT_TEST_HELLO.version) => {
+      const ws = await openSocket(port);
+      cleanup.push(ws);
+      const ackPromise = waitForAck(ws);
+      ws.send(JSON.stringify({
+        type: 'extension_hello',
+        token: 'wrong-token',
+        ...DEFAULT_TEST_HELLO,
+        extensionInstanceId: 'retry-profile',
+        version,
+      }));
+      expect(await ackPromise).toMatchObject({
+        ok: false,
+        error: HELLO_ERROR_PAIRING_REQUIRED,
+      });
+      await waitForSocketClose(ws, 1000);
+    };
+
+    await sendPendingHello();
+    expect(pairingRegistries).toHaveLength(1);
+    const firstDetectedAt = pairingRegistries[0].pendingClients[0].detectedAt;
+
+    await sendPendingHello();
+    expect(pairingRegistries).toHaveLength(1);
+    const afterRetry = await service.getStatus();
+    expect(afterRetry.pendingClients[0].detectedAt).toBeGreaterThanOrEqual(firstDetectedAt);
+
+    await sendPendingHello('0.1.1');
+    expect(pairingRegistries).toHaveLength(2);
+    expect(pairingRegistries[1].pendingClients[0].extensionVersion).toBe('0.1.1');
+  });
+
   it('dismissPendingClient removes a pending client and updates registry', async () => {
     const port = await getFreePort();
     const service = createWechatSyncBridgeService({

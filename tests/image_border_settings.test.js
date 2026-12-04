@@ -125,6 +125,22 @@ describe('文章图片边框设置', () => {
       .toContain('border-color: #123456 !important');
   });
 
+  it('水印图保持水印模式画框，不纳入普通单图开关', async () => {
+    const converter = await createLegacyConverter({
+      themeOptions: { imageBorderEnabled: false },
+    });
+    converter.avatarUrl = 'data:image/png;base64,avatar';
+
+    const html = await converter.convert('![示例](https://example.com/a.png)');
+    const container = document.createElement('div');
+    container.innerHTML = html;
+    const figure = container.querySelector('figure');
+
+    expect(figure?.querySelector('img[alt="logo"]')).not.toBeNull();
+    expect(figure?.getAttribute('style')).toContain('border: 1px solid');
+    expect(figure?.getAttribute('style')).toContain('text-align: left');
+  });
+
   it('设置面板提供单一开关，并即时持久化与重渲染', async () => {
     const { AppleStyleView } = loadInputModule();
     const view = new AppleStyleView(null, {
@@ -143,7 +159,9 @@ describe('文章图片边框设置', () => {
       parent.querySelector('input[type="checkbox"]')
     );
     expect(checkbox.checked).toBe(false);
-    expect(parent.textContent).toContain('自定义主题可通过 CSS 调整');
+    expect(parent.textContent).toContain('仅普通单图');
+    expect(parent.textContent).toContain('AI 编排、横滑与水印图除外');
+    expect(parent.textContent).toContain('自定义主题可用 CSS 调整');
 
     checkbox.checked = true;
     checkbox.dispatchEvent(new Event('change', { bubbles: true }));

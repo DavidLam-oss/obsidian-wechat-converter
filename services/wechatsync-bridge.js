@@ -56,6 +56,7 @@ import {
   parseWebSocketFrames,
   readRequestBody,
 } from './wechatsync-bridge-runtime.js';
+import { mergePendingClientRegistry } from './wechatsync-pairing-registry.js';
 // Cap on the persisted connected-clients registry (distinct from the
 // concurrent-session cap above). A misbehaving extension that mints a
 // fresh extensionInstanceId on every reconnect would otherwise grow the
@@ -369,22 +370,17 @@ function createWechatSyncBridgeService(options = {}) {
    * @param {string} reason
    */
   function upsertPendingClient(hello, credentialHash, reason) {
-    const next = {
-      extensionInstanceId: hello.extensionInstanceId,
+    const update = mergePendingClientRegistry(
+      pendingClients,
+      hello,
       credentialHash,
-      detectedAt: Date.now(),
-      browserName: hello.browserName || '',
-      profileLabel: hello.profileLabel || '',
-      extensionVersion: hello.version || '',
       reason,
-    };
-    const index = pendingClients.findIndex((client) => client.extensionInstanceId === hello.extensionInstanceId);
-    if (index >= 0) pendingClients[index] = next;
-    else pendingClients.push(next);
-    pendingClients = pendingClients
-      .sort((a, b) => Number(b.detectedAt || 0) - Number(a.detectedAt || 0))
-      .slice(0, MAX_CONNECTED_CLIENT_REGISTRY);
-    persistPairingRegistry();
+      MAX_CONNECTED_CLIENT_REGISTRY
+    );
+    pendingClients = update.pendingClients;
+    // Repeated hello retries only refresh the in-memory timestamp. Persisting
+    // them would turn an unpaired browser into a periodic data.json/.bak write.
+    if (update.changed) persistPairingRegistry();
   }
 
   /** @param {string} extensionInstanceId */

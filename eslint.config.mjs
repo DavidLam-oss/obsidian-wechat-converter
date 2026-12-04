@@ -260,6 +260,7 @@ export default [
       "services/wechatsync-bridge.js",
       "services/wechatsync-bridge-runtime.js",
       "services/wechatsync-constants.js",
+      "services/wechatsync-pairing-registry.js",
       "services/wechatsync-results.js",
       "services/wechatsync-settings.js",
       "views/connection-status-bar.js",

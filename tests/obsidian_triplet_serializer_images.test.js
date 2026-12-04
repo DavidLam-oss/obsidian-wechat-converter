@@ -78,6 +78,56 @@ describe('Obsidian Triplet Serializer images', () => {
     }
   });
 
+  it('should keep watermark figure framing independent from the ordinary image border switch', () => {
+    const root = document.createElement('div');
+    root.innerHTML = '<p><img src="https://example.com/pic.png" alt="示例图"></p>';
+
+    const originalAvatar = converter.avatarUrl;
+    const originalEnabled = converter.theme.imageBorderEnabled;
+    converter.avatarUrl = 'data:image/png;base64,avatar';
+    converter.theme.update({ imageBorderEnabled: false });
+    try {
+      const html = serializeObsidianRenderedHtml({ root, converter });
+      const container = document.createElement('div');
+      container.innerHTML = html;
+      const figure = container.querySelector('figure');
+
+      expect(figure?.querySelector('img[alt="logo"]')).not.toBeNull();
+      expect(figure?.getAttribute('style')).toContain('border: 1px solid');
+      expect(figure?.getAttribute('style')).toContain('text-align: left');
+    } finally {
+      converter.avatarUrl = originalAvatar;
+      converter.theme.update({ imageBorderEnabled: originalEnabled });
+    }
+  });
+
+  it('should not apply the ordinary image border switch to image-swipe panels', () => {
+    const root = document.createElement('div');
+    root.innerHTML = [
+      '<section data-owc-image-swipe="1" data-owc-image-swipe-type="image-swipe">',
+      '<img src="images/a.png" alt="第一张">',
+      '<img src="images/b.png" alt="第二张">',
+      '</section>',
+    ].join('');
+
+    const originalEnabled = converter.theme.imageBorderEnabled;
+    converter.theme.update({ imageBorderEnabled: true });
+    try {
+      const html = serializeObsidianRenderedHtml({ root, converter });
+      const container = document.createElement('div');
+      container.innerHTML = html;
+      const images = Array.from(container.querySelectorAll('img'));
+
+      expect(container.querySelectorAll('figure')).toHaveLength(0);
+      expect(images).toHaveLength(2);
+      for (const image of images) {
+        expect(image.getAttribute('style')).not.toContain('border:');
+      }
+    } finally {
+      converter.theme.update({ imageBorderEnabled: originalEnabled });
+    }
+  });
+
   it('should convert marked image-swipe sections into a horizontal gallery', () => {
     const root = document.createElement('div');
     root.innerHTML = [

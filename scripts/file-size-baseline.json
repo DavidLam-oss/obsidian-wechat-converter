@@ -12,7 +12,7 @@
     "services/obsidian-triplet-renderer-images.js": 813,
     "services/obsidian-triplet-renderer.js": 1017,
     "services/wechat-html-cleaner.js": 799,
-    "services/wechatsync-bridge.js": 1524,
+    "services/wechatsync-bridge.js": 1520,
     "styles/ai-layout.css": 835,
     "styles/multi-platform.css": 810,
     "styles/wechat-settings.css": 797,
@@ -22,10 +22,10 @@
     "views/settings/multi-platform-tab.js": 904
   },
   "generatedBytes": {
-    "main.js": 4100000,
-    "services/ai-layout-runtime/generated-skills.js": 52200,
-    "services/generated-embedded-deps.js": 2350000,
-    "styles.css": 290000
+    "main.js": 3999275,
+    "services/ai-layout-runtime/generated-skills.js": 47423,
+    "services/generated-embedded-deps.js": 2159044,
+    "styles.css": 287438
   },
   "waivers": {
     "main.js": {

@@ -600,7 +600,7 @@ function renderMultiPlatformSettingsTab(tab, containerEl, options = {}) {
         dot.textContent = '已就绪';
         renderBrowserIcon(body, liveClient.browserName);
         renderBrowserLabel(body, liveClient.browserName, liveClient.profileLabel);
-        body.createEl('span', { cls: 'wechat-bridge-status-time', text: fmtRelativeTime(liveClient.lastSeenAt) });
+        body.createEl('span', { cls: 'wechat-bridge-status-time', text: '在线' });
       } else if (lastClient) {
         dot.classList?.add?.('is-unknown');
         dot.textContent = '已断开';
@@ -670,7 +670,7 @@ function renderMultiPlatformSettingsTab(tab, containerEl, options = {}) {
           statusText = '连接失败'; statusCls = 'is-error'; timeText = '';
         } else if (client?.status === 'connected' || (multiPlatformSettings.connection?.status === 'connected' && (!client || client.status !== 'disconnected'))) {
           statusText = '已就绪'; statusCls = 'is-ok';
-          timeText = fmtRelativeTime(client?.lastSeenAt || multiPlatformSettings.connection?.checkedAt || paired.pairedAt);
+          timeText = '在线';
         } else if (client?.status === 'disconnected') {
           statusText = '已断开'; statusCls = 'is-unknown';
           timeText = fmtRelativeTime(client?.lastSeenAt || paired.pairedAt);

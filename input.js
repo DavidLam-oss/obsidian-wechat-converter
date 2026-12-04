@@ -38,8 +38,7 @@ import {
   createWechatSyncBridgeService,
   stripMarkdownFrontmatter,
   normalizeMultiPlatformSyncSettings,
-  applyWechatSyncClientRegistryUpdate,
-  formatWechatsyncCheckedAt,
+  applyWechatSyncClientRegistryUpdate, applyWechatSyncPairingRegistryUpdate, formatWechatsyncCheckedAt,
   describeWechatsyncConnectionState,
   renderWechatsyncConnectionStatusBar,
   updateFeishuHistoryPath,
@@ -389,12 +388,13 @@ class AppleStylePlugin extends Plugin {
         },
         onPairingRegistryChange: async (registry) => {
           const currentSettings = getPluginSettings(this);
-          currentSettings['multiPlatformSync'] = normalizeMultiPlatformSyncSettings({
-            ...toRecord(currentSettings['multiPlatformSync']),
-            pairedClients: Array.isArray(registry?.pairedClients) ? registry.pairedClients : [],
-            pendingClients: Array.isArray(registry?.pendingClients) ? registry.pendingClients : [],
-          });
-          await this.saveSettings();
+          const pairingUpdate = applyWechatSyncPairingRegistryUpdate(
+            toRecord(currentSettings['multiPlatformSync']),
+            registry,
+            { persistedSettings: toRecord(toRecord(this._committedSettings)['multiPlatformSync']) }
+          );
+          currentSettings['multiPlatformSync'] = pairingUpdate.settings;
+          if (pairingUpdate.shouldPersist) await this.saveSettings();
           refreshSettingTabCompat(/** @type {SettingTabCompatLike | null | undefined} */ ((/** @type {AppLike} */ (this.app)).setting?.activeTab));
         },
     });

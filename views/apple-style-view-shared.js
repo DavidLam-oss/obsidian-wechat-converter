@@ -146,6 +146,7 @@ export {
   normalizeMultiPlatformSyncSettings,
   applyClientRegistryToMultiPlatformSettings,
   applyWechatSyncClientRegistryUpdate,
+  applyWechatSyncPairingRegistryUpdate,
   getAvailableWechatsyncPlatforms,
 } from '../services/wechatsync-settings.js';
 export {

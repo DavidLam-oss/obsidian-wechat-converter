@@ -1,7 +1,7 @@
 /*
 ## 核心功能
 
-构建文章设置面板中的「图片边框」开关，开启后复用当前主题的插图边框。
+构建文章设置面板中的「图片边框」开关，仅作用于普通无水印单图，开启后复用当前主题的插图边框。
 
 ## 输入
 
@@ -25,6 +25,7 @@
 
 - 开关状态必须同步 services/image-border-settings.js 与 themes/apple-theme.js。
 - 默认值必须保持关闭，避免升级后改变既有文章图片观感。
+- AI 编排、横滑图和水印图沿用各自既有样式，不纳入此开关。
 */
 
 import {
@@ -94,7 +95,7 @@ export function buildImageBorderSection(view, parent) {
     });
 
     sectionBody.createEl('span', {
-      text: '自定义主题可通过 CSS 调整',
+      text: '仅普通单图；AI 编排、横滑与水印图除外；自定义主题可用 CSS 调整',
       cls: 'apple-settings-inline-tip',
     });
   });
