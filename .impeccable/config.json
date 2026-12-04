@@ -1,0 +1,35 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "design-system-color",
+        "value": "#333333",
+        "files": [
+          "services/rendered-mermaid.js"
+        ],
+        "createdAt": "2026-12-04T16:05:23.365Z",
+        "reason": "Agent: #333333 is the documented Mermaid/WeChat export text color in CLAUDE.md and is protected by rendered-mermaid regression tests."
+      },
+      {
+        "rule": "design-system-color",
+        "value": "*",
+        "files": [
+          "tests/obsidian_triplet_serializer.test.js"
+        ],
+        "createdAt": "2026-12-04T16:09:18.700Z",
+        "reason": "Agent: serializer regression fixtures intentionally retain legacy theme colors to verify output fidelity."
+      },
+      {
+        "rule": "design-system-font-size",
+        "value": "*",
+        "files": [
+          "tests/obsidian_triplet_serializer.test.js"
+        ],
+        "createdAt": "2026-12-04T16:09:18.769Z",
+        "reason": "Agent: serializer regression fixtures intentionally retain legacy font sizes to verify output fidelity."
+      }
+    ]
+  }
+}

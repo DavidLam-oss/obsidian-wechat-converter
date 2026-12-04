@@ -33,6 +33,13 @@ import { materializePastedExcalidrawSvg, normalizeAdjacentMarkdownBlockHeadings 
 import { getImageCaptionFromPath, materializeLocalMarkdownImages, preprocessImageSwipeCallouts } from './obsidian-triplet-renderer-images.js';
 import { preProcessVideoEmbeds } from './obsidian-triplet-renderer-videos.js';
 import { mountTripletRenderHost, releaseTripletRenderHost } from './triplet-render-host.js';
+import {
+  countMermaidFencesInMarkdown,
+  countPendingMermaidHosts,
+  countRenderedMermaidDiagrams,
+  markUnrenderedMermaidDiagrams,
+  shouldObserveMermaidRenderWindow,
+} from './mermaid-render-state.js';
 
 /**
  * @typedef {{ marker: '`' | '~', length: number }} FenceState
@@ -655,86 +662,6 @@ function countUnresolvedImageEmbeds(root) {
   return unresolved;
 }
 
-/** @param {string} markdown */
-function shouldObserveMermaidRenderWindow(markdown) {
-  const lines = String(markdown || '').split('\n');
-  let fenceState = null;
-
-  for (const line of lines) {
-    const delimiter = parseFencedBlockDelimiter(line);
-    if (!delimiter) continue;
-
-    if (!fenceState) {
-      const infoString = String(line || '').replace(/^\s{0,3}(?:`{3,}|~{3,})/, '').trim().toLowerCase();
-      if (infoString === 'mermaid' || infoString.startsWith('mermaid ')) {
-        return true;
-      }
-      fenceState = delimiter;
-      continue;
-    }
-
-    if (delimiter.marker === fenceState.marker && delimiter.length >= fenceState.length) {
-      fenceState = null;
-    }
-  }
-
-  return false;
-}
-
-/**
- * @param {Element | null | undefined} root
- * @returns {Element[]}
- */
-function collectMermaidHostElements(root) {
-  if (!root) return [];
-  const elements = findAllElements(root, '*').filter((el) => {
-    const values = [
-      el.getAttribute?.('class'),
-      el.getAttribute?.('id'),
-      el.getAttribute?.('data-type'),
-      el.getAttribute?.('aria-label'),
-      el.getAttribute?.('aria-roledescription'),
-    ].filter(Boolean).join(' ').toLowerCase();
-    return values.includes('mermaid');
-  });
-  return elements.filter((el) => {
-    if (el.closest('mjx-container')) return false;
-    const tagName = el.tagName?.toLowerCase?.();
-    if (tagName === 'pre' || tagName === 'code') return false;
-    return true;
-  });
-}
-
-/** @param {Element | null | undefined} root */
-function countRenderedMermaidDiagrams(root) {
-  if (!root) return 0;
-  const svgCount = findAllElements(root, 'svg').filter((svg) => {
-    if (svg.closest?.('mjx-container,mjx-math,.MathJax')) return false;
-    return !!svg.closest?.('.mermaid,[data-obsidian-wechat-mermaid="true"]');
-  }).length;
-  const imageCount = findAllElements(root, 'img.mermaid-diagram-image').length;
-  return svgCount + imageCount;
-}
-
-/** @param {Element | null | undefined} root */
-function countPendingMermaidHosts(root) {
-  const hosts = collectMermaidHostElements(root);
-  let pending = 0;
-  for (const host of hosts) {
-    if (host.tagName?.toLowerCase?.() === 'svg') continue;
-    if (host.tagName?.toLowerCase?.() === 'img' && host.classList.contains('mermaid-diagram-image')) continue;
-    const hasRenderedSvg = findAllElements(host, 'svg').some((svg) => {
-      if (svg.closest?.('mjx-container,mjx-math,.MathJax')) return false;
-      return !!svg.closest?.('.mermaid,[data-obsidian-wechat-mermaid="true"]');
-    });
-    const hasRenderedImage = !!host.querySelector('img.mermaid-diagram-image');
-    if (!hasRenderedSvg && !hasRenderedImage) {
-      pending += 1;
-    }
-  }
-  return pending;
-}
-
 /** @param {string} label */
 function normalizeReferenceLabel(label) {
   return String(label || '').trim().replace(/\s+/g, ' ').toLowerCase();
@@ -960,7 +887,8 @@ async function renderObsidianTripletMarkdown({
   const { markdown: preparedMarkdown, mathFormulas, videos } = preprocessMarkdownForTriplet(markdown, converter);
 
   const shouldObserveWindow = shouldObserveAsyncEmbedWindow(markdown) || shouldObserveAsyncEmbedWindow(preparedMarkdown);
-  const shouldObserveMermaid = shouldObserveMermaidRenderWindow(preparedMarkdown);
+  const expectedMermaidCount = countMermaidFencesInMarkdown(preparedMarkdown);
+  const shouldObserveMermaid = expectedMermaidCount > 0;
   const renderHost = shouldObserveMermaid ? mountTripletRenderHost(container) : null;
   try {
     await renderByObsidianMarkdownRenderer({
@@ -982,6 +910,12 @@ async function renderObsidianTripletMarkdown({
     }
     if (rasterizeMermaid !== false && typeof mermaidRasterizer === 'function') {
       await mermaidRasterizer(container);
+    }
+    if (expectedMermaidCount > 0) {
+      markUnrenderedMermaidDiagrams(container, {
+        expectedCount: expectedMermaidCount,
+        sourcePath,
+      });
     }
 
     normalizeRenderedDomPunctuation(container, {

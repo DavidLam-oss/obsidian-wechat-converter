@@ -31,6 +31,7 @@ import path from 'path';
 const {
   serializeObsidianRenderedHtml,
 } = require('../services/obsidian-triplet-serializer');
+const { markUnrenderedMermaidDiagrams } = require('../services/mermaid-render-state');
 const { cleanHtmlForDraft } = require('../services/wechat-html-cleaner');
 const { createLegacyConverter } = require('./helpers/render-runtime');
 const tripletFixtureRoot = path.resolve(__dirname, 'fixtures', 'triplet');
@@ -84,6 +85,22 @@ describe('Obsidian Triplet Serializer core', () => {
     expect(accentSpan?.getAttribute('style')).not.toContain('light-dark(');
     expect(accentSpan?.getAttribute('style')).toContain('color:#20c997');
     expect(code?.getAttribute('style')).not.toContain('light-dark(');
+  });
+
+  it('should preserve the visible Mermaid fallback through serialization', () => {
+    const root = document.createElement('div');
+    root.innerHTML = '<pre><code class="language-mermaid">graph TD\nA-->B</code></pre>';
+    markUnrenderedMermaidDiagrams(root, {
+      expectedCount: 1,
+      warn: () => {},
+    });
+
+    const html = serializeObsidianRenderedHtml({ root, converter });
+
+    expect(html).toContain('Mermaid 图表未能渲染');
+    expect(html).toContain('border: 1px solid rgb(255, 149, 0)');
+    expect(html).toContain('background: rgb(255, 255, 255)');
+    expect(html).not.toContain('language-mermaid');
   });
 
   it('should inline a stable warm highlight style without overriding text color', () => {

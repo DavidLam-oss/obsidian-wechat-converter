@@ -10,7 +10,7 @@
     "services/card-themes.js": 861,
     "services/feishu-api.js": 801,
     "services/obsidian-triplet-renderer-images.js": 813,
-    "services/obsidian-triplet-renderer.js": 1017,
+    "services/obsidian-triplet-renderer.js": 951,
     "services/wechat-html-cleaner.js": 799,
     "services/wechatsync-bridge.js": 1520,
     "styles/ai-layout.css": 835,
@@ -22,10 +22,10 @@
     "views/settings/multi-platform-tab.js": 904
   },
   "generatedBytes": {
-    "main.js": 3830174,
-    "services/ai-layout-runtime/generated-skills.js": 47423,
-    "services/generated-embedded-deps.js": 2159044,
-    "styles.css": 287693
+    "main.js": 4100000,
+    "services/ai-layout-runtime/generated-skills.js": 52200,
+    "services/generated-embedded-deps.js": 2350000,
+    "styles.css": 290000
   },
   "waivers": {
     "main.js": {

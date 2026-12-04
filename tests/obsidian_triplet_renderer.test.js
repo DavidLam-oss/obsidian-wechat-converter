@@ -495,7 +495,7 @@ describe('Obsidian Triplet Renderer runtime', () => {
     let connectedDuringRender = false;
     const renderMarkdown = vi.fn(async (_markdown, el) => {
       connectedDuringRender = el.isConnected;
-      el.innerHTML = '<p>connected-render</p>';
+      el.innerHTML = '<p>connected-render</p><div class="mermaid"><svg id="connected-mermaid"></svg></div>';
     });
 
     const html = await renderObsidianTripletMarkdown({
@@ -509,7 +509,42 @@ describe('Obsidian Triplet Renderer runtime', () => {
 
     expect(connectedDuringRender).toBe(true);
     expect(html).toContain('connected-render');
+    expect(html).toContain('connected-mermaid');
+    expect(html).not.toContain('data-owc-mermaid-fallback');
     expect(document.querySelector('[data-owc-triplet-render-host]')).toBeNull();
+  });
+
+  it('should surface an unrendered Mermaid block instead of silently serializing its source', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      const renderMarkdown = vi.fn(async (_markdown, el) => {
+        el.innerHTML = '<pre><code class="language-mermaid">graph TD\nA-->B</code></pre>';
+      });
+
+      const html = await renderObsidianTripletMarkdown({
+        app: {},
+        converter: {},
+        markdown: '```mermaid\ngraph TD\nA-->B\n```',
+        sourcePath: 'notes/mermaid.md',
+        markdownRenderer: { renderMarkdown },
+        serializer: ({ root }) => root.innerHTML,
+      });
+
+      expect(html).toContain('data-owc-mermaid-fallback="true"');
+      expect(html).toContain('Mermaid 图表未能渲染');
+      expect(html).not.toContain('language-mermaid');
+      expect(warn).toHaveBeenCalledWith(
+        '[Mermaid] 检测到未完成渲染的图表，已替换为可见降级提示。',
+        expect.objectContaining({
+          sourcePath: 'notes/mermaid.md',
+          expectedCount: 1,
+          renderedCount: 0,
+          fallbackCount: 1,
+        })
+      );
+    } finally {
+      warn.mockRestore();
+    }
   });
 
   it('should keep observe window for reference-style local image and wait delayed embed injection', async () => {

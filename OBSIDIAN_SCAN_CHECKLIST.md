@@ -67,10 +67,22 @@ Low-risk compatibility cleanups are acceptable when behavior is covered by tests
 ## Tests To Add For Common Changes
 
 - Rendering/sanitization changes: add converter, cleaner, or renderer tests and run manual visual checks from `TEST.md`.
+- Mermaid/Obsidian compatibility changes: add focused tests under `tests/mermaid_render_state.test.js` and `tests/rendered_mermaid.test.js`, then run the upgrade smoke test below.
 - Math changes: add or update math tests and run `TEST_MATH.md`.
 - Settings UI changes: add settings smoke tests for visible controls and destructive confirmation paths.
 - Bridge changes: add tests in `tests/wechatsync_bridge.test.js` and manually test extension connect/reconnect.
 - Copy/sync changes: add focused tests under `tests/copy_html.test.js`, `tests/wechat_sync.test.js`, or modal tests as appropriate.
+
+## Obsidian Upgrade Smoke Test
+
+Run this in a real Obsidian profile after every Obsidian major/minor upgrade and before shipping a release candidate built for that version:
+
+1. Open `TEST.md` and render it in the converter sidebar. Confirm the Mermaid diagram appears as a diagram, not raw code or the visible fallback notice.
+2. In developer tools, confirm `document.querySelectorAll('code.language-mermaid').length` is `0`.
+3. Confirm the console has no `[Mermaid] ...已替换为可见降级提示` warning.
+4. Render `TEST_MATH.md` and confirm formulas still render as images.
+5. Check one local image, one remote image, and one code block through preview, copy, and draft sync.
+6. If any Mermaid check fails, block release, record the Obsidian version, screenshot, and console log, then fix the shared adapter in `services/mermaid-render-state.js` or `services/rendered-mermaid.js` rather than patching one caller.
 
 ## Release Readiness
 

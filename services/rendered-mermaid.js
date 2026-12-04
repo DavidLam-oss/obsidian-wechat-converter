@@ -25,8 +25,19 @@
 - 保持职责边界清晰，跨层行为优先通过既有服务、视图或测试 helper 协作。
 */
 
-import { isMathJaxSvg, rasterizeSvgToPngDataUrl } from './svg-rasterizer.js';
+import { rasterizeSvgToPngDataUrl } from './svg-rasterizer.js';
 import { findAllElements, getActiveDocument, setElementHtml } from './dom-utils.js';
+import {
+  hasMermaidMarker,
+  isMermaidCodeBlock,
+  looksLikeMermaidSvg,
+} from './mermaid-render-state.js';
+
+export {
+  hasMermaidMarker,
+  isMermaidCodeBlock,
+  looksLikeMermaidSvg,
+};
 
 /**
  * @typedef {{ dataUrl?: string, width?: number, height?: number, style?: string }} MermaidRasterizeResult
@@ -576,57 +587,6 @@ export async function convertRenderedMermaidDiagramsToImages(root, options = {})
   }
 
   return convertedCount;
-}
-
-/**
- * @param {Element | null | undefined} el
- * @returns {boolean}
- */
-export function hasMermaidMarker(el) {
-  if (!el || el.nodeType !== Node.ELEMENT_NODE) return false;
-  const values = [
-    el.getAttribute('class'),
-    el.getAttribute('id'),
-    el.getAttribute('data-type'),
-    el.getAttribute('aria-label'),
-    el.getAttribute('aria-roledescription'),
-  ]
-    .filter(Boolean)
-    .join(' ')
-    .toLowerCase();
-  return values.includes('mermaid');
-}
-
-/**
- * @param {Element | null | undefined} svg
- * @returns {svg is SVGElement}
- */
-export function looksLikeMermaidSvg(svg) {
-  if (!svg || svg.tagName?.toLowerCase?.() !== 'svg') return false;
-  if (isMathJaxSvg(svg)) return false;
-  if (svg.closest('.callout-icon')) return false;
-  if (hasMermaidMarker(svg)) return true;
-
-  let cursor = svg.parentElement;
-  let depth = 0;
-  while (cursor && depth < 5) {
-    if (hasMermaidMarker(cursor)) return true;
-    cursor = cursor.parentElement;
-    depth += 1;
-  }
-
-  return !!svg.querySelector(
-    'g.node,g.edgePath,g.cluster,g.edgeLabel,g.messageText,g.actor,.node,.edgePath,.cluster,.edgeLabel'
-  );
-}
-
-/** @param {Element | null | undefined} codeEl */
-export function isMermaidCodeBlock(codeEl) {
-  if (!codeEl || codeEl.tagName?.toLowerCase?.() !== 'code') return false;
-  const className = String(codeEl.getAttribute('class') || '').toLowerCase();
-  if (className.split(/\s+/).includes('language-mermaid')) return true;
-  if (className.includes('language-mermaid')) return true;
-  return !!codeEl.closest('.block-language-mermaid');
 }
 
 /**
