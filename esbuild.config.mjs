@@ -23,6 +23,7 @@
 
 - 修改逻辑后同步更新本文件说明书，并检查 根目录 的文件夹 README 是否仍准确。
 - 保持职责边界清晰，跨层行为优先通过既有服务、视图或测试 helper 协作。
+- 生产构建保留 `charset: "utf8"`，避免中文被转义为 `\uXXXX` 后无谓增大 `main.js`。
 */
 
 import esbuild from "esbuild";
@@ -60,6 +61,7 @@ const context = await esbuild.context({
     format: "cjs",
     platform: "browser",
     target: "es2018",
+    charset: "utf8",
     supported: prod ? { "template-literal": false } : {},
     logLevel: "info",
     sourcemap: prod ? false : "inline",

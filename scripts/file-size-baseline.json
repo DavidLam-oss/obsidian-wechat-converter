@@ -22,7 +22,7 @@
     "views/settings/multi-platform-tab.js": 904
   },
   "generatedBytes": {
-    "main.js": 3999275,
+    "main.js": 3829836,
     "services/ai-layout-runtime/generated-skills.js": 47423,
     "services/generated-embedded-deps.js": 2159044,
     "styles.css": 287438
