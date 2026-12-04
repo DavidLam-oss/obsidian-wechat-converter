@@ -79,6 +79,17 @@
   --apple-font-code: 'SF Mono', Menlo, Monaco, Consolas, monospace;
 }
 
+/* 渲染沙箱：让 Obsidian 的异步后处理器（如 Mermaid）认为节点已可见。 */
+.owc-triplet-render-host {
+  position: fixed;
+  left: -100000px;
+  top: 0;
+  width: 720px;
+  pointer-events: none;
+  z-index: -1;
+  contain: layout style;
+}
+
 /* ========================================
    深色模式适配 (Dark Mode)
    ======================================== */

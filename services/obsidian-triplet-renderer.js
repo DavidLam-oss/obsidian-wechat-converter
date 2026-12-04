@@ -32,6 +32,7 @@ import { parseFencedBlockDelimiter, splitMarkdownCodeSegments } from './markdown
 import { materializePastedExcalidrawSvg, normalizeAdjacentMarkdownBlockHeadings } from './native-renderer.js';
 import { getImageCaptionFromPath, materializeLocalMarkdownImages, preprocessImageSwipeCallouts } from './obsidian-triplet-renderer-images.js';
 import { preProcessVideoEmbeds } from './obsidian-triplet-renderer-videos.js';
+import { mountTripletRenderHost, releaseTripletRenderHost } from './triplet-render-host.js';
 
 /**
  * @typedef {{ marker: '`' | '~', length: number }} FenceState
@@ -952,54 +953,53 @@ async function renderObsidianTripletMarkdown({
   preserveSvgStyleTags = false,
 }) {
   const activeDocument = getActiveDocument();
-  if (!activeDocument) {
-    throw new Error('Triplet renderer requires DOM environment');
-  }
-  if (!converter) {
-    throw new Error('Triplet renderer requires converter runtime');
-  }
+  if (!activeDocument) throw new Error('Triplet renderer requires DOM environment');
+  if (!converter) throw new Error('Triplet renderer requires converter runtime');
 
   const container = activeDocument.createElement('div');
   const { markdown: preparedMarkdown, mathFormulas, videos } = preprocessMarkdownForTriplet(markdown, converter);
 
   const shouldObserveWindow = shouldObserveAsyncEmbedWindow(markdown) || shouldObserveAsyncEmbedWindow(preparedMarkdown);
   const shouldObserveMermaid = shouldObserveMermaidRenderWindow(preparedMarkdown);
-  await renderByObsidianMarkdownRenderer({
-    app,
-    markdown: preparedMarkdown,
-    sourcePath,
-    targetEl: container,
-    component,
-    markdownRenderer,
-  });
+  const renderHost = shouldObserveMermaid ? mountTripletRenderHost(container) : null;
+  try {
+    await renderByObsidianMarkdownRenderer({
+      app,
+      markdown: preparedMarkdown,
+      sourcePath,
+      targetEl: container,
+      component,
+      markdownRenderer,
+    });
 
-  // Wait for image embeds to settle; MarkdownRenderer may resolve embeds asynchronously.
-  await waitForTripletDomToSettle(container, {
-    minObserveMs: shouldObserveWindow ? void 0 : 0,
-    observeMermaid: shouldObserveMermaid,
-  });
-  if (typeof mermaidCodeRenderer === 'function') {
-    await mermaidCodeRenderer(container, { mermaidApi });
+    // Wait for image embeds to settle; MarkdownRenderer may resolve embeds asynchronously.
+    await waitForTripletDomToSettle(container, {
+      minObserveMs: shouldObserveWindow ? void 0 : 0,
+      observeMermaid: shouldObserveMermaid,
+    });
+    if (typeof mermaidCodeRenderer === 'function') {
+      await mermaidCodeRenderer(container, { mermaidApi });
+    }
+    if (rasterizeMermaid !== false && typeof mermaidRasterizer === 'function') {
+      await mermaidRasterizer(container);
+    }
+
+    normalizeRenderedDomPunctuation(container, {
+      enabled: settings.normalizeChinesePunctuation === true,
+    });
+
+    return serializer({
+      root: container,
+      converter,
+      sourcePath,
+      app,
+      preRenderedMath: mathFormulas,
+      videos,
+      preserveSvgStyleTags,
+    });
+  } finally {
+    releaseTripletRenderHost(renderHost, container);
   }
-  if (rasterizeMermaid !== false && typeof mermaidRasterizer === 'function') {
-    await mermaidRasterizer(container);
-  }
-
-  normalizeRenderedDomPunctuation(container, {
-    enabled: settings.normalizeChinesePunctuation === true,
-  });
-
-  const serializedHtml = serializer({
-    root: container,
-    converter,
-    sourcePath,
-    app,
-    preRenderedMath: mathFormulas,
-    videos,
-    preserveSvgStyleTags,
-  });
-
-  return serializedHtml;
 }
 
 export {

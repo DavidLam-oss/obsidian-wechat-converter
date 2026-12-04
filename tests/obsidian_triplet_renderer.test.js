@@ -491,6 +491,27 @@ describe('Obsidian Triplet Renderer runtime', () => {
     expect(html).not.toContain('placeholder');
   });
 
+  it('should mount the render container in the document while MarkdownRenderer runs', async () => {
+    let connectedDuringRender = false;
+    const renderMarkdown = vi.fn(async (_markdown, el) => {
+      connectedDuringRender = el.isConnected;
+      el.innerHTML = '<p>connected-render</p>';
+    });
+
+    const html = await renderObsidianTripletMarkdown({
+      app: {},
+      converter: {},
+      markdown: '```mermaid\ngraph TD\nA-->B\n```',
+      sourcePath: 'note.md',
+      markdownRenderer: { renderMarkdown },
+      serializer: ({ root }) => root.innerHTML,
+    });
+
+    expect(connectedDuringRender).toBe(true);
+    expect(html).toContain('connected-render');
+    expect(document.querySelector('[data-owc-triplet-render-host]')).toBeNull();
+  });
+
   it('should keep observe window for reference-style local image and wait delayed embed injection', async () => {
     const renderMarkdown = vi.fn(async (_markdown, el) => {
       el.innerHTML = '<p>start</p>';
