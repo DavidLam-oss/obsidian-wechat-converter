@@ -181,8 +181,6 @@ describe('文章图片边框设置', () => {
       parent.querySelector('input[type="checkbox"]')
     );
     expect(checkbox.checked).toBe(false);
-    expect(parent.textContent).toContain('使用当前主题色');
-    expect(parent.textContent).toContain('自定义主题可通过 CSS 调整');
 
     checkbox.checked = true;
     checkbox.dispatchEvent(new Event('change', { bubbles: true }));

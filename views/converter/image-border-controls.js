@@ -93,11 +93,6 @@ export function buildImageBorderSection(view, parent) {
     checkbox.addEventListener('change', () => {
       void onImageBorderEnabledChange(view, checkbox.checked);
     });
-
-    sectionBody.createEl('span', {
-      text: '使用当前主题色；自定义主题可通过 CSS 调整',
-      cls: 'apple-settings-inline-tip',
-    });
   });
   section.classList.add('apple-settings-inline-toggle');
   return section;
