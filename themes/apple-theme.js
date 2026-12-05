@@ -480,7 +480,11 @@ class AppleTheme {
         return `display: block; margin: 20px 0; text-align: center; border: 1px solid ${config.figureBorderColor || '#e1e4e8'}; border-radius: ${r.md}px; padding: ${config.figurePadding || 10}px;`;
 
       case 'image-figure':
-        return resolveImageFigureStyle(this.imageBorderEnabled, this.getStyle('figure'));
+        return resolveImageFigureStyle(
+          this.imageBorderEnabled,
+          this.getStyle('figure'),
+          this.getThemeColorValue(),
+        );
 
       case 'figcaption':
         return `font-size: ${sizes.caption}px; color: #999; text-align: center; margin-top: ${s.sm}px;`;

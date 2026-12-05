@@ -21,7 +21,7 @@
 
 ## 维护规则
 
-- 开启时必须复用当前主题的 Figure 样式，不再维护独立细线分支。
+- 开启时必须复用当前主题的 Figure 几何属性，并使用主题强调色作为单线边框。
 - 关闭时必须继续生成升级前的原始 figure 样式。
 */
 
@@ -38,7 +38,7 @@ import {
 import { buildImageBorderSection } from '../views/converter/image-border-controls.js';
 import {
   applyCustomThemeCssToHtml,
-  compileCustomThemeToAppleConfig,
+  compileCustomThemeToAppleOptions,
 } from '../services/custom-theme-adapter.js';
 
 const { createLegacyConverter } = require('./helpers/render-runtime');
@@ -58,8 +58,10 @@ describe('文章图片边框设置', () => {
     expect(normalizeImageBorderEnabled(true)).toBe(true);
     expect(normalizeImageBorderEnabled('true')).toBe(false);
     expect(normalizeImageBorderEnabled(1)).toBe(false);
-    expect(resolveImageFigureStyle(true, 'display:block;padding:8px;'))
-      .toContain('box-sizing:border-box');
+    expect(resolveImageFigureStyle(true, 'display:block;padding:8px;', '#0366d6'))
+      .toContain('border: 1px solid #0366d6');
+    expect(resolveImageFigureStyle(false, 'display:block;padding:8px;', '#0366d6'))
+      .not.toContain('border:');
 
     const normalized = normalizeLoadedSettings(
       { imageBorderEnabled: 'yes', clientId: 'test-client' },
@@ -75,36 +77,52 @@ describe('文章图片边框设置', () => {
     expect(html).toContain('style="display:block;margin:16px 0;text-align:center;"');
   });
 
-  it('开启时复用当前主题的 figure 画框', async () => {
+  it('主题色变化时边框颜色同步变化', async () => {
+    const converter = await createLegacyConverter({
+      themeOptions: { imageBorderEnabled: true },
+    });
+    const originalThemeColor = converter.theme.themeColor;
+
+    converter.theme.update({ themeColor: 'green' });
+    try {
+      expect(converter.theme.getStyle('image-figure'))
+        .toContain('border: 1px solid #28a745');
+    } finally {
+      converter.theme.update({ themeColor: originalThemeColor });
+    }
+  });
+
+  it('开启时复用当前主题的 figure 画框并改用主题强调色', async () => {
     const converter = await createLegacyConverter({
       themeOptions: { imageBorderEnabled: true },
     });
     const figureStyle = converter.theme.getStyle('image-figure');
+    const accentColor = converter.theme.getThemeColorValue();
     const html = await converter.convert('![示例](https://example.com/a.png)');
     const container = document.createElement('div');
     container.innerHTML = html;
 
     expect(figureStyle).toContain('margin: 20px 0');
-    expect(figureStyle).toContain('border: 1px solid');
+    expect(figureStyle).toContain(`border: 1px solid ${accentColor}`);
     expect(figureStyle).toContain('padding: 10px');
     expect(container.querySelector('figure')?.getAttribute('style')).toBe(figureStyle);
     expect(container.querySelector('figure img')?.getAttribute('style'))
       .not.toContain('box-shadow');
-    expect(cleanHtmlForDraft(html)).toContain('border: 1px solid');
+    expect(cleanHtmlForDraft(html)).toContain(`border: 1px solid ${accentColor}`);
   });
 
-  it('自定义主题没有 figure CSS 时仍使用主题边框色和内边距', async () => {
+  it('自定义主题使用自己的默认 accent 作为边框色', async () => {
     const token = {
       schemaVersion: 1,
       id: 'custom-image-border',
       name: '自定义图片边框',
-      colors: { accent: '#8C5A3C', border: '#8C5A3C' },
+      colors: { accent: '#8C5A3C', border: '#D1D5DB' },
     };
-    const customThemeConfig = compileCustomThemeToAppleConfig(token);
+    const customThemeOptions = compileCustomThemeToAppleOptions(token);
     const converter = await createLegacyConverter({
       themeOptions: {
+        ...customThemeOptions,
         imageBorderEnabled: true,
-        customThemeConfig,
       },
     });
     const html = await converter.convert('![示例](https://example.com/a.png)');
@@ -112,7 +130,11 @@ describe('文章图片边框设置', () => {
     container.innerHTML = html;
     const figureStyle = container.querySelector('figure')?.getAttribute('style') || '';
 
-    expect(figureStyle).toContain('border: 1px solid #8C5A3C');
+    const borderDeclarations = Array.from(
+      figureStyle.matchAll(/border:\s*1px solid ([^;]+)/g),
+      (match) => match[1],
+    );
+    expect(borderDeclarations).toEqual(['#8C5A3C']);
     expect(figureStyle).toContain('padding: 8px');
 
     const customizedHtml = applyCustomThemeCssToHtml(html, {
@@ -159,6 +181,7 @@ describe('文章图片边框设置', () => {
       parent.querySelector('input[type="checkbox"]')
     );
     expect(checkbox.checked).toBe(false);
+    expect(parent.textContent).toContain('使用当前主题色');
     expect(parent.textContent).toContain('自定义主题可通过 CSS 调整');
 
     checkbox.checked = true;

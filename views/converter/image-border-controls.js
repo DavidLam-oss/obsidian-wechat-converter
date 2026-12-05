@@ -1,7 +1,7 @@
 /*
 ## 核心功能
 
-构建文章设置面板中的「图片边框」开关，仅作用于普通无水印单图，开启后复用当前主题的插图边框。
+构建文章设置面板中的「图片边框」开关，仅作用于普通无水印单图，开启后使用当前主题的强调色绘制单线边框。
 
 ## 输入
 
@@ -95,7 +95,7 @@ export function buildImageBorderSection(view, parent) {
     });
 
     sectionBody.createEl('span', {
-      text: '自定义主题可通过 CSS 调整',
+      text: '使用当前主题色；自定义主题可通过 CSS 调整',
       cls: 'apple-settings-inline-tip',
     });
   });
