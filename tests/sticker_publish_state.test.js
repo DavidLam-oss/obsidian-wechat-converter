@@ -33,8 +33,8 @@ import {
 
 describe('sticker publish state', () => {
   it.each([
-    [18, 900],
-    [20, 1000],
+    [30, 900],
+    [32, 1000],
   ])('keeps title %i and content %i neutral while they remain within the limit', (titleLength, contentLength) => {
     const state = getStickerPublishState({
       title: '标'.repeat(titleLength),
@@ -50,7 +50,7 @@ describe('sticker publish state', () => {
 
   it('marks text counters as errors only after their limits are exceeded', () => {
     const state = getStickerPublishState({
-      title: '标'.repeat(21),
+      title: '标'.repeat(33),
       content: '文'.repeat(1001),
       imageCount: 1,
     });
@@ -75,7 +75,7 @@ describe('sticker publish state', () => {
 
   it('returns specific copy for title, content, and account blockers', () => {
     expect(getStickerPublishState({
-      title: '标'.repeat(21),
+      title: '标'.repeat(33),
       imageCount: 1,
     }).buttonText).toBe('标题超长，无法同步');
 
@@ -98,5 +98,17 @@ describe('sticker publish state', () => {
       { kind: 'tables', count: 2 },
       { kind: 'unknown', count: 0 },
     ])).toEqual(['代码块 1 处', '表格 2 处']);
+  });
+
+  it('counts emoji by unicode code points instead of string length', () => {
+    const state = getStickerPublishState({
+      title: '😀'.repeat(32),
+      content: '😀'.repeat(1000),
+      imageCount: 1,
+    });
+
+    expect(state.canSync).toBe(true);
+    expect(state.counters.title.value).toBe(32);
+    expect(state.counters.content.value).toBe(1000);
   });
 });

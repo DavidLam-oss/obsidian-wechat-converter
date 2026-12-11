@@ -7660,8 +7660,8 @@ div.modal.wechat-sync-shell-mobile div.modal-content.wechat-sync-modal-mobile {
 /*
 ## 核心功能
 
-卡片模式「发到公众号草稿」弹窗样式：账号、标题/配文、局部页选择、输出摘要、
-进度、错误、uncertain 确认与移动端单列布局。
+卡片模式「发到公众号草稿」弹窗样式：账号、标题/配文、封面裁切预览、局部页选择、
+输出摘要、进度、错误、uncertain 确认与移动端单列布局。
 
 ## 输入
 
@@ -7682,6 +7682,7 @@ div.modal.wechat-sync-shell-mobile div.modal-content.wechat-sync-modal-mobile {
 ## 维护规则
 
 - 状态区默认隐藏，只有带 .is-visible 才显示；不确定态使用 warning 色。
+- 封面预览按 data-ratio 切换画框比例，图片用 background-size/position 表达裁切区域。
 - 页列表内部滚动，底部操作区 sticky；移动端单列且按钮占满宽度。
 - 不依赖全局 .hidden，本弹窗自己的 .is-hidden 明确隐藏。
 */
@@ -7797,6 +7798,114 @@ div.modal.wechat-sync-shell-mobile div.modal-content.wechat-sync-modal-mobile {
   color: var(--text-muted);
   font-size: 11px;
   line-height: 1.45;
+}
+
+.icard-publish-cover-note {
+  margin-left: auto;
+  color: var(--text-faint);
+  font-size: 10.5px;
+  line-height: 1.4;
+  text-align: right;
+}
+
+.icard-publish-cover-preview-frame {
+  position: relative;
+  width: min(100%, 320px);
+  margin: 0 auto;
+  overflow: hidden;
+  background: var(--background-secondary);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--apple-radius-md, 8px);
+  aspect-ratio: 16 / 9;
+}
+
+.icard-publish-cover-preview-frame[data-ratio="1_1"] {
+  width: min(100%, 260px);
+  aspect-ratio: 1 / 1;
+}
+
+.icard-publish-cover-preview-frame[data-ratio="2.35_1"] {
+  width: min(100%, 360px);
+  aspect-ratio: 2.35 / 1;
+}
+
+.icard-publish-cover-preview-image {
+  position: absolute;
+  inset: 0;
+  background-color: var(--background-secondary);
+  background-repeat: no-repeat;
+  opacity: 0;
+  transition: opacity 120ms ease;
+}
+
+.icard-publish-cover-preview-image.is-visible {
+  opacity: 1;
+}
+
+.icard-publish-cover-preview-empty {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 18px;
+  color: var(--text-muted);
+  font-size: 11.5px;
+  line-height: 1.5;
+  text-align: center;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.icard-publish-cover-preview-empty.is-visible {
+  opacity: 1;
+}
+
+.icard-publish-cover-ratios,
+.icard-publish-cover-anchors {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+}
+
+.icard-publish-cover-ratio,
+.icard-publish-cover-anchor {
+  min-height: 28px;
+  padding: 0 10px;
+  color: var(--text-muted);
+  font-size: 11.5px;
+  background: var(--background-secondary);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.icard-publish-cover-ratio:hover:not(:disabled),
+.icard-publish-cover-anchor:hover:not(:disabled) {
+  color: var(--text-normal);
+  background: var(--background-modifier-hover);
+}
+
+.icard-publish-cover-ratio.is-on,
+.icard-publish-cover-anchor.is-on {
+  color: var(--text-on-accent);
+  background: var(--interactive-accent);
+  border-color: var(--interactive-accent);
+}
+
+.icard-publish-cover-ratio:disabled,
+.icard-publish-cover-anchor:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+.icard-publish-cover-meta {
+  min-height: 14px;
+  color: var(--text-faint);
+  font-size: 10.5px;
+  line-height: 1.4;
+  text-align: center;
 }
 
 .icard-publish-field-error {

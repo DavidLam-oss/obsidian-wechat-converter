@@ -11,7 +11,8 @@ Markdown、源路径、可选 CardDocument，以及用户在发布弹窗中编�
 ## 输出
 
 `buildCardPublishDefaults`、`validateCardPublishInput`、`normalizeSelectedPageIds`、
-`countCodePoints` 等纯函数；不依赖 DOM、Obsidian 或网络。
+`buildCardPublishCoverCropList`、`buildCardPublishCoverInfo`、`countCodePoints`
+等纯函数；不依赖 DOM、Obsidian 或网络。
 
 ## 定位
 
@@ -24,7 +25,7 @@ Markdown、源路径、可选 CardDocument，以及用户在发布弹窗中编�
 
 ## 维护规则
 
-- 标题官方上限 32、贴图产品上限 20 的差异由调用方通过常量区分。
+- 标题统一使用微信 newspic 的 32 字官方上限。
 - 只对自动填充值做省略截断；用户手动输入交给 `validateCardPublishInput` 阻断。
 - 页选择只过滤/排序，不静默截断到 20 张。
 */
@@ -33,6 +34,7 @@ Markdown、源路径、可选 CardDocument，以及用户在发布弹窗中编�
 
 import { createCardDocument } from './card-document.js';
 import { normalizeVaultPath } from './path-utils.js';
+import { countCodePoints } from './text-utils.js';
 import {
   STICKER_MAX_CONTENT_LENGTH,
   STICKER_MAX_IMAGES,
@@ -43,17 +45,93 @@ export const CARD_PUBLISH_MAX_TITLE_LENGTH = WECHAT_NEWSPIC_MAX_TITLE_LENGTH;
 export const CARD_PUBLISH_MAX_CONTENT_LENGTH = STICKER_MAX_CONTENT_LENGTH;
 export const CARD_PUBLISH_MAX_IMAGES = STICKER_MAX_IMAGES;
 export const CARD_PUBLISH_DEFAULT_CONTENT_LENGTH = 300;
+export const CARD_PUBLISH_MAX_IMAGE_BYTES = 10 * 1024 * 1024;
+export const CARD_PUBLISH_DEFAULT_COVER_CROP_ANCHOR = 'center';
+export const CARD_PUBLISH_DEFAULT_COVER_CROP_RATIO = '16_9';
+
+export const CARD_PUBLISH_COVER_CROP_RATIOS = Object.freeze([
+  Object.freeze({ id: '1_1', label: '1:1', width: 1, height: 1 }),
+  Object.freeze({ id: '16_9', label: '16:9', width: 16, height: 9 }),
+  Object.freeze({ id: '2.35_1', label: '2.35:1', width: 2.35, height: 1 }),
+]);
+
+export const CARD_PUBLISH_COVER_CROP_ANCHORS = Object.freeze(['top', 'center', 'bottom']);
 
 const CONTENT_SENTENCE_ENDINGS = ['。', '！', '？', '!', '?', '；', ';', '\n'];
 
 /**
- * 按 Unicode 码点计数，避免 emoji 被 String.length 算成两个字符。
- * @param {unknown} value
- * @returns {number}
+ * 把裁切锚点归一成微信 cover_info 支持的三档纵向取景。
+ * @param {unknown} anchor
+ * @returns {'top'|'center'|'bottom'}
  */
-export function countCodePoints(value) {
-  return Array.from(String(value == null ? '' : value)).length;
+export function normalizeCardPublishCoverCropAnchor(anchor) {
+  return CARD_PUBLISH_COVER_CROP_ANCHORS.includes(String(anchor))
+    ? /** @type {'top'|'center'|'bottom'} */ (String(anchor))
+    : CARD_PUBLISH_DEFAULT_COVER_CROP_ANCHOR;
 }
+
+/**
+ * 计算一张图片在三种公众号封面比例下的归一化裁切框。
+ * 横向裁切始终居中；`top` / `center` / `bottom` 只控制纵向取景。
+ * @param {{ width?: number, height?: number, anchor?: string }} [input]
+ * @returns {Array<{ ratio:string, x1:string, y1:string, x2:string, y2:string }>}
+ */
+export function buildCardPublishCoverCropList(input = {}) {
+  const sourceWidth = Number(input.width);
+  const sourceHeight = Number(input.height);
+  if (!Number.isFinite(sourceWidth) || !Number.isFinite(sourceHeight) || sourceWidth <= 0 || sourceHeight <= 0) {
+    return [];
+  }
+
+  const anchor = normalizeCardPublishCoverCropAnchor(input.anchor);
+  const sourceAspect = sourceWidth / sourceHeight;
+  const fixed = (value) => {
+    const clamped = Math.min(1, Math.max(0, Number(value)));
+    return clamped.toFixed(6).replace(/\.?0+$/, '') || '0';
+  };
+
+  return CARD_PUBLISH_COVER_CROP_RATIOS.map((target) => {
+    const targetAspect = target.width / target.height;
+    let x1 = 0;
+    let y1 = 0;
+    let x2 = 1;
+    let y2 = 1;
+
+    if (sourceAspect > targetAspect) {
+      const cropWidthRatio = targetAspect / sourceAspect;
+      x1 = (1 - cropWidthRatio) / 2;
+      x2 = x1 + cropWidthRatio;
+    } else if (sourceAspect < targetAspect) {
+      const cropHeightRatio = sourceAspect / targetAspect;
+      y1 = anchor === 'top'
+        ? 0
+        : anchor === 'bottom'
+          ? 1 - cropHeightRatio
+          : (1 - cropHeightRatio) / 2;
+      y2 = y1 + cropHeightRatio;
+    }
+
+    return {
+      ratio: target.id,
+      x1: fixed(x1),
+      y1: fixed(y1),
+      x2: fixed(x2),
+      y2: fixed(y2),
+    };
+  });
+}
+
+/**
+ * 生成微信 draft/add 的 `cover_info` 载荷；尺寸无效时返回 null。
+ * @param {{ width?: number, height?: number, anchor?: string }} [input]
+ * @returns {{ crop_percent_list: Array<{ ratio:string, x1:string, y1:string, x2:string, y2:string }> } | null}
+ */
+export function buildCardPublishCoverInfo(input = {}) {
+  const cropList = buildCardPublishCoverCropList(input);
+  return cropList.length > 0 ? { crop_percent_list: cropList } : null;
+}
+
+export { countCodePoints };
 
 /**
  * 按码点截断并补省略号；省略号计入上限。

@@ -32,11 +32,14 @@ import {
   CARD_PUBLISH_MAX_CONTENT_LENGTH,
   CARD_PUBLISH_MAX_IMAGES,
   CARD_PUBLISH_MAX_TITLE_LENGTH,
+  buildCardPublishCoverCropList,
+  buildCardPublishCoverInfo,
   buildCardPublishDefaults,
   countCodePoints,
   getCardPublishCoverPageId,
   getCardPublishPageLabel,
   markdownInlineToPlainText,
+  normalizeCardPublishCoverCropAnchor,
   normalizeSelectedPageIds,
   truncateAutoContent,
   truncateWithEllipsis,
@@ -277,5 +280,50 @@ describe('card-publish-model - validation', () => {
     expect(getCardPublishCoverPageId([])).toBe('');
     expect(getCardPublishPageLabel('cover')).toBe('封面');
     expect(getCardPublishPageLabel('page-3')).toBe('第 3 页');
+  });
+
+  it('builds three official cover ratios with center horizontal cropping and vertical anchors', () => {
+    const center = buildCardPublishCoverCropList({ width: 1125, height: 1500, anchor: 'center' });
+    expect(center).toEqual([
+      { ratio: '1_1', x1: '0', y1: '0.125', x2: '1', y2: '0.875' },
+      { ratio: '16_9', x1: '0', y1: '0.289063', x2: '1', y2: '0.710938' },
+      { ratio: '2.35_1', x1: '0', y1: '0.340426', x2: '1', y2: '0.659574' },
+    ]);
+
+    const top = buildCardPublishCoverCropList({ width: 1125, height: 1500, anchor: 'top' });
+    expect(top[0]).toMatchObject({ y1: '0', y2: '0.75' });
+    expect(top[1]).toMatchObject({ y1: '0', y2: '0.421875' });
+
+    const bottom = buildCardPublishCoverCropList({ width: 1125, height: 1500, anchor: 'bottom' });
+    expect(bottom[0]).toMatchObject({ y1: '0.25', y2: '1' });
+    expect(bottom[1]).toMatchObject({ y1: '0.578125', y2: '1' });
+  });
+
+  it('centers horizontal crops and handles landscape sources', () => {
+    const square = buildCardPublishCoverCropList({ width: 2000, height: 1000, anchor: 'center' });
+    expect(square[0]).toMatchObject({ x1: '0.25', y1: '0', x2: '0.75', y2: '1' });
+    expect(square[1]).toMatchObject({ x1: '0.055556', y1: '0', x2: '0.944444', y2: '1' });
+    expect(square[2]).toMatchObject({
+      x1: '0',
+      y1: '0.074468',
+      x2: '1',
+      y2: '0.925532',
+    });
+  });
+
+  it('normalizes cover anchors and omits cover_info for invalid dimensions', () => {
+    expect(normalizeCardPublishCoverCropAnchor('top')).toBe('top');
+    expect(normalizeCardPublishCoverCropAnchor('bottom')).toBe('bottom');
+    expect(normalizeCardPublishCoverCropAnchor('left')).toBe('center');
+    expect(normalizeCardPublishCoverCropAnchor('')).toBe('center');
+    expect(buildCardPublishCoverCropList({ width: 0, height: 1500 })).toEqual([]);
+    expect(buildCardPublishCoverInfo({ width: 1125, height: 1500 })).toEqual({
+      crop_percent_list: [
+        { ratio: '1_1', x1: '0', y1: '0.125', x2: '1', y2: '0.875' },
+        { ratio: '16_9', x1: '0', y1: '0.289063', x2: '1', y2: '0.710938' },
+        { ratio: '2.35_1', x1: '0', y1: '0.340426', x2: '1', y2: '0.659574' },
+      ],
+    });
+    expect(buildCardPublishCoverInfo({ width: -1, height: 0 })).toBeNull();
   });
 });

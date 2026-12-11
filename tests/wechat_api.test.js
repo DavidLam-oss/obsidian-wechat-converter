@@ -551,6 +551,44 @@ describe('WechatAPI - Upload & MIME Logic', () => {
     await expect(api.createImageDraft({ title: '有标题', imageMediaIds: [] })).rejects.toThrow('微信贴图要求至少包含 1 张图片素材');
   });
 
+  it('should include normalized cover_info for newspic drafts', async () => {
+    const api = new WechatAPI('appid', 'secret');
+    api.createDraft = vi.fn().mockResolvedValue({ media_id: 'draft-cover' });
+
+    await api.createImageDraft({
+      title: '封面标题',
+      imageMediaIds: ['img-1'],
+      coverInfo: {
+        crop_percent_list: [
+          { ratio: '16_9', x1: '0', y1: '0.2890625', x2: '1', y2: '0.7109375' },
+          { ratio: '9_16', x1: '0', y1: '0', x2: '1', y2: '1' },
+          { ratio: '1_1', x1: '-0.2', y1: '0.125', x2: '1.2', y2: '0.875' },
+        ],
+      },
+    });
+
+    const article = api.createDraft.mock.calls[0][0];
+    expect(article.cover_info).toEqual({
+      crop_percent_list: [
+        { ratio: '16_9', x1: '0', y1: '0.289063', x2: '1', y2: '0.710938' },
+        { ratio: '1_1', x1: '0', y1: '0.125', x2: '1', y2: '0.875' },
+      ],
+    });
+  });
+
+  it('should omit empty or invalid cover_info without blocking the draft', async () => {
+    const api = new WechatAPI('appid', 'secret');
+    api.createDraft = vi.fn().mockResolvedValue({ media_id: 'draft-no-cover' });
+
+    await api.createImageDraft({
+      title: '无裁切',
+      imageMediaIds: ['img-1'],
+      coverInfo: { crop_percent_list: [{ ratio: '9_16', x1: '0', y1: '0', x2: '1', y2: '1' }] },
+    });
+
+    expect(api.createDraft.mock.calls[0][0]).not.toHaveProperty('cover_info');
+  });
+
   it('should accept 20 newspic images and reject the 21st without truncating', async () => {
     const api = new WechatAPI('appid', 'secret');
     vi.spyOn(api, 'createDraft').mockResolvedValue({ media_id: 'draft-20' });

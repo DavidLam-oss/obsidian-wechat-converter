@@ -2,7 +2,7 @@
 ## 核心功能
 
 卡片发布桥接：冻结发布上下文，一次 renderCardPages、按页序 capturePage，
-为每页生成 CardPublishImageItem，并在结束时统一释放 DOM 样式与资源。
+为每页生成 CardPublishImageItem；另提供弹窗内复用的封面预览会话。
 
 ## 输入
 
@@ -12,7 +12,7 @@ AppleStyleView 的卡片预览 outcome / 会话 / 排版设置，以及发布选
 ## 输出
 
 `createCardPublishBridge()` 纯生命周期工厂；`cardPublishBridgeMethods` 供 AppleStyleView 组装：
-`createCardPublishContext()`、`runCardPublishBridge()`。
+`createCardPublishContext()`、`runCardPublishBridge()`、`openCardPublishCoverPreview()`。
 
 ## 定位
 
@@ -28,6 +28,7 @@ AppleStyleView 的卡片预览 outcome / 会话 / 排版设置，以及发布选
 - 不调用 `createCardCaptureCallback`、`collectCardExportInput` 或 `createCardExporter`。
 - `renderCardPages` 只调用一次；`result.detach()` / `releasePageStyle` 只在 finally 执行。
 - 每页 capture 后立即交给 onPage；返回后把 Blob 引用置空，不积攒全量 Blob 数组。
+- 封面预览会话只排版一次，切换首图时复用同一 render result 重新捕获。
 */
 
 /* eslint-disable @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-return, @typescript-eslint/no-unsafe-argument -- reason: 视图方法组跨模块组合，预览 outcome/会话字段以动态结构持有 */
@@ -113,6 +114,7 @@ function buildFingerprint(sourcePath, layoutKey, pageId, contentHash) {
  * }} [options]
  */
 export function createCardPublishBridge(options = {}) {
+  const bridgeOptions = options;
   const deps = options.deps || {};
   const renderPages = deps.renderCardPages || renderCardPages;
   const capture = deps.capturePage || capturePage;
@@ -129,23 +131,33 @@ export function createCardPublishBridge(options = {}) {
   const computeSize = deps.computeCardPixelSize || computeCardPixelSize;
 
   /**
-   * @param {Record<string, any>} context
-   * @param {{
-   *   pageIds: string[],
-   *   signal?: AbortSignal,
-   *   onPage: (item: any) => Promise<void>|void,
-   *   onProgress?: (event: Record<string, any>) => void,
-   * }} runOptions
+   * @returns {Error & { name: string }}
    */
-  async function run(context, runOptions) {
-    const pageIds = Array.isArray(runOptions?.pageIds) ? runOptions.pageIds.map(String) : [];
-    if (pageIds.length === 0) throw new Error('没有选择要发布的卡片页');
-    const signal = runOptions?.signal;
-    const onPage = runOptions?.onPage;
-    if (typeof onPage !== 'function') throw new Error('卡片发布缺少逐页上传回调');
-    if (signal?.aborted) throw Object.assign(new Error('publish canceled'), { name: 'AbortError' });
+  function abortError() {
+    return Object.assign(new Error('publish canceled'), { name: 'AbortError' });
+  }
 
-    runOptions.onProgress?.({ stage: 'preparing', current: 0, total: pageIds.length });
+  /**
+   * @param {Record<string, any>} result
+   * @param {string} pageId
+   * @returns {HTMLElement | null}
+   */
+  function getPageTarget(result, pageId) {
+    if (pageId === 'cover') return result?.coverPage || null;
+    const match = /^page-(\d+)$/.exec(pageId);
+    return match ? result?.pages?.[Number(match[1]) - 1] || null : null;
+  }
+
+  /**
+   * 一次资源准备 + 一次 renderCardPages。调用方负责最终 dispose。
+   * @param {Record<string, any>} context
+   * @param {{ signal?: AbortSignal, total?: number, onProgress?: (event: Record<string, any>) => void }} [options]
+   */
+  async function prepare(context, options = {}) {
+    const signal = options.signal;
+    if (signal?.aborted) throw abortError();
+    options.onProgress?.({ stage: 'preparing', current: 0, total: Number(options.total) || 0 });
+
     const cardDoc = createDocument(String(context.markdown || ''));
     const imageRefs = [];
     for (const block of cardDoc.blocks || []) {
@@ -164,21 +176,47 @@ export function createCardPublishBridge(options = {}) {
 
     const resourceSession = createResourceSession();
     const pool = createResourcePool({
-      app: options.app,
+      app: bridgeOptions.app,
       sourcePath: String(context.sourcePath || ''),
       session: resourceSession,
     });
     let resources = null;
     let result = null;
-    const ownerDoc = options.document || (typeof window !== 'undefined' ? window.document : undefined);
+    let disposed = false;
+    const ownerDoc = bridgeOptions.document || (typeof window !== 'undefined' ? window.document : undefined);
     const styleConsumer = {};
     const styleId = `icard-theme-style-publish-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
 
+    const dispose = () => {
+      if (disposed) return;
+      disposed = true;
+      try {
+        result?.detach?.();
+      } catch {
+        // 已 detach 或节点已释放：保持 dispose 幂等
+      }
+      try {
+        releaseStyle(ownerDoc, styleConsumer, styleId);
+      } catch {
+        // 样式节点可能已被宿主清理
+      }
+      try {
+        resources?.release?.();
+      } catch {
+        // 资源快照可能已最终释放
+      }
+      try {
+        resourceSession.reset?.();
+      } catch {
+        // 预算重置失败不影响发布结果
+      }
+    };
+
     try {
       resources = await pool.prepare(imageRefs, { mode: 'export', signal });
-      if (signal?.aborted) throw Object.assign(new Error('publish canceled'), { name: 'AbortError' });
+      if (signal?.aborted) throw abortError();
       await pool.waitForFonts(ownerDoc, { signal });
-      if (signal?.aborted) throw Object.assign(new Error('publish canceled'), { name: 'AbortError' });
+      if (signal?.aborted) throw abortError();
       if (resources.hasBlockingFailures) {
         const failed = (resources.diagnostics || [])
           .filter((diagnostic) => diagnostic.status !== 'filtered')
@@ -211,10 +249,62 @@ export function createCardPublishBridge(options = {}) {
       if (!result || !result.ok || !Array.isArray(result.pages)) {
         throw new Error('卡片排版失败，无法创建发布图片');
       }
-      const pixelSize = computeSize(size, CARD_PUBLISH_CAPTURE_SCALE);
+
+      return {
+        result,
+        size,
+        pixelSize: computeSize(size, CARD_PUBLISH_CAPTURE_SCALE),
+        dispose,
+      };
+    } catch (error) {
+      dispose();
+      if (signal?.aborted && !isAbortError(error)) throw abortError();
+      throw error;
+    }
+  }
+
+  /**
+   * @param {HTMLElement} target
+   * @param {number} pixelRatio
+   * @param {AbortSignal | undefined} signal
+   * @returns {Promise<Blob>}
+   */
+  async function captureTarget(target, pixelRatio, signal) {
+    const blob = await capture(target, {
+      library: captureLibraries[0],
+      pixelRatio,
+      signal,
+    });
+    if (signal?.aborted) throw abortError();
+    return blob;
+  }
+
+  /**
+   * @param {Record<string, any>} context
+   * @param {{
+   *   pageIds: string[],
+   *   signal?: AbortSignal,
+   *   onPage: (item: any) => Promise<void>|void,
+   *   onProgress?: (event: Record<string, any>) => void,
+   * }} runOptions
+   */
+  async function run(context, runOptions) {
+    const pageIds = Array.isArray(runOptions?.pageIds) ? runOptions.pageIds.map(String) : [];
+    if (pageIds.length === 0) throw new Error('没有选择要发布的卡片页');
+    const signal = runOptions?.signal;
+    const onPage = runOptions?.onPage;
+    if (typeof onPage !== 'function') throw new Error('卡片发布缺少逐页上传回调');
+    if (signal?.aborted) throw abortError();
+
+    const renderSession = await prepare(context, {
+      signal,
+      total: pageIds.length,
+      onProgress: runOptions.onProgress,
+    });
+    try {
       let count = 0;
       for (let index = 0; index < pageIds.length; index += 1) {
-        if (signal?.aborted) throw Object.assign(new Error('publish canceled'), { name: 'AbortError' });
+        if (signal?.aborted) throw abortError();
         const pageId = pageIds[index];
         runOptions.onProgress?.({
           stage: 'capturing',
@@ -222,32 +312,21 @@ export function createCardPublishBridge(options = {}) {
           total: pageIds.length,
           pageId,
         });
-        const coverPage = pageId === 'cover';
-        const match = /^page-(\d+)$/.exec(pageId);
-        const target = coverPage
-          ? result.coverPage
-          : match
-            ? result.pages[Number(match[1]) - 1]
-            : null;
+        const target = getPageTarget(renderSession.result, pageId);
         if (!(target instanceof HTMLElement)) {
-          throw new Error(coverPage ? '封面页未渲染，无法发布' : `第 ${pageId} 页未渲染，无法发布`);
+          throw new Error(pageId === 'cover'
+            ? '封面页未渲染，无法发布'
+            : `第 ${pageId} 页未渲染，无法发布`);
         }
-        const blob = await capture(target, {
-          library: captureLibraries[0],
-          pixelRatio: CARD_PUBLISH_CAPTURE_SCALE,
-          signal,
-        });
-        if (signal?.aborted) {
-          throw Object.assign(new Error('publish canceled'), { name: 'AbortError' });
-        }
+        const blob = await captureTarget(target, CARD_PUBLISH_CAPTURE_SCALE, signal);
         const contentHash = await hashBlob(blob);
         const item = {
           pageId,
           ordinal: index + 1,
           blob,
           bytes: blob.size,
-          width: pixelSize.width,
-          height: pixelSize.height,
+          width: renderSession.pixelSize.width,
+          height: renderSession.pixelSize.height,
           fingerprint: buildFingerprint(context.sourcePath, context.layoutKey, pageId, contentHash),
           isCover: index === 0,
         };
@@ -261,35 +340,54 @@ export function createCardPublishBridge(options = {}) {
       }
       return { ok: true, count };
     } catch (error) {
-      if (signal?.aborted && !isAbortError(error)) {
-        throw Object.assign(new Error('publish canceled'), { name: 'AbortError' });
-      }
+      if (signal?.aborted && !isAbortError(error)) throw abortError();
       throw error;
     } finally {
-      try {
-        result?.detach?.();
-      } catch {
-        // 已 detach 或节点已释放：保持 finally 幂等
-      }
-      try {
-        releaseStyle(ownerDoc, styleConsumer, styleId);
-      } catch {
-        // 样式节点可能已被宿主清理
-      }
-      try {
-        resources?.release?.();
-      } catch {
-        // 资源快照可能已最终释放
-      }
-      try {
-        resourceSession.reset?.();
-      } catch {
-        // 预算重置失败不影响发布结果
-      }
+      renderSession.dispose();
     }
   }
 
-  return { run };
+  /**
+   * 打开一次可复用的封面预览渲染会话：只排版一次，按需捕获任意已选页。
+   * 调用方必须在弹窗关闭或提交时 dispose。
+   * @param {Record<string, any>} context
+   * @param {{ signal?: AbortSignal }} [openOptions]
+   */
+  async function openPreview(context, openOptions = {}) {
+    const signal = openOptions.signal;
+    const pageCount = Array.isArray(context.allPageIds) ? context.allPageIds.length : 0;
+    const renderSession = await prepare(context, { signal, total: pageCount });
+    let disposed = false;
+
+    return {
+      pixelSize: renderSession.pixelSize,
+      /**
+       * @param {string} pageId
+       * @param {{ pixelRatio?: number, signal?: AbortSignal }} [captureOptions]
+       * @returns {Promise<{ blob: Blob, width: number, height: number, pageId: string }>}
+       */
+      async capturePage(pageId, captureOptions = {}) {
+        if (disposed) throw new Error('封面预览已释放');
+        const target = getPageTarget(renderSession.result, pageId);
+        if (!(target instanceof HTMLElement)) {
+          throw new Error(pageId === 'cover' ? '封面页未渲染' : `第 ${pageId} 页未渲染`);
+        }
+        const pixelRatio = Number(captureOptions.pixelRatio) > 0
+          ? Number(captureOptions.pixelRatio)
+          : 1;
+        const blob = await captureTarget(target, pixelRatio, captureOptions.signal || signal);
+        const size = computeSize(renderSession.size, pixelRatio);
+        return { blob, width: size.width, height: size.height, pageId };
+      },
+      dispose() {
+        if (disposed) return;
+        disposed = true;
+        renderSession.dispose();
+      },
+    };
+  }
+
+  return { run, openPreview };
 }
 
 /** @type {CardPublishBridgeMethodsContract & ThisType<AppleStyleViewContract>} */
@@ -359,6 +457,20 @@ export const cardPublishBridgeMethods = {
       document: state.containerEl?.ownerDocument || (typeof window !== 'undefined' ? window.document : undefined),
     });
     return bridge.run(context, options);
+  },
+
+  /**
+   * 打开一次封面预览会话，只排版一次；弹窗关闭或提交时由 action 释放。
+   * @param {Record<string, any>} context
+   * @param {{ signal?: AbortSignal }} [options]
+   */
+  async openCardPublishCoverPreview(context, options = {}) {
+    const state = viewState(this);
+    const bridge = createCardPublishBridge({
+      app: state.app,
+      document: state.containerEl?.ownerDocument || (typeof window !== 'undefined' ? window.document : undefined),
+    });
+    return bridge.openPreview(context, options);
   },
 };
 

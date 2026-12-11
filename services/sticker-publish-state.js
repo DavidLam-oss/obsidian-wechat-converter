@@ -31,6 +31,7 @@ import {
   STICKER_MAX_IMAGES,
   STICKER_MAX_TITLE_LENGTH,
 } from './sticker-constants.js';
+import { countCodePoints } from './text-utils.js';
 
 const STICKER_TRANSFORM_LABELS = {
   codeBlocks: '代码块',
@@ -83,14 +84,16 @@ function getStickerPublishState({
   const titleValue = String(title);
   const contentValue = String(content);
   const normalizedImageCount = Number.isFinite(imageCount) ? Math.max(0, Number(imageCount)) : 0;
+  const titleLength = countCodePoints(titleValue);
+  const contentLength = countCodePoints(contentValue);
   const titleCounter = getStickerCounterState(
-    titleValue.length,
+    titleLength,
     STICKER_MAX_TITLE_LENGTH
   );
   const counters = {
     title: titleCounter,
     content: getStickerCounterState(
-      contentValue.length,
+      contentLength,
       STICKER_MAX_CONTENT_LENGTH
     ),
     images: getStickerCounterState(
@@ -112,17 +115,17 @@ function getStickerPublishState({
     issueCode = 'images-exceeded';
     issueMessage = `当前有 ${normalizedImageCount} 张图片，超过 ${STICKER_MAX_IMAGES} 张上限`;
     buttonText = '图片超限，无法同步';
-  } else if (titleValue.trim().length === 0) {
+  } else if (countCodePoints(titleValue.trim()) === 0) {
     issueCode = 'title-required';
     issueMessage = '请输入贴图标题';
     buttonText = '请输入贴图标题';
-  } else if (titleValue.length > STICKER_MAX_TITLE_LENGTH) {
+  } else if (titleLength > STICKER_MAX_TITLE_LENGTH) {
     issueCode = 'title-exceeded';
-    issueMessage = `当前标题 ${titleValue.length} 字，超过 ${STICKER_MAX_TITLE_LENGTH} 字上限`;
+    issueMessage = `当前标题 ${titleLength} 字，超过 ${STICKER_MAX_TITLE_LENGTH} 字上限`;
     buttonText = '标题超长，无法同步';
-  } else if (contentValue.length > STICKER_MAX_CONTENT_LENGTH) {
+  } else if (contentLength > STICKER_MAX_CONTENT_LENGTH) {
     issueCode = 'content-exceeded';
-    issueMessage = `当前文案 ${contentValue.length} 字，超过 ${STICKER_MAX_CONTENT_LENGTH} 字上限`;
+    issueMessage = `当前文案 ${contentLength} 字，超过 ${STICKER_MAX_CONTENT_LENGTH} 字上限`;
     buttonText = '文案超长，无法同步';
   } else if (foreignMaterialCount > 0) {
     issueCode = 'foreign-material';

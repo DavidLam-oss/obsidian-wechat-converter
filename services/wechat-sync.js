@@ -535,6 +535,7 @@ export function createWechatSyncService(deps) {
  * @param {string} options.title - 贴图标题
  * @param {string} [options.content=''] - 贴图纯文本描述
  * @param {string[]} options.imageMediaIds - 图片素材 media_id 列表
+ * @param {{ crop_percent_list: Array<{ratio:string,x1:string,y1:string,x2:string,y2:string}> } | null} [options.coverInfo] - 可选封面裁切元数据（仅卡片发布传入）
  * @param {number} [options.maxTitleLength=STICKER_MAX_TITLE_LENGTH] - 标题产品上限
  * @param {string} [options.titleLabel='微信贴图标题'] - 标题错误文案前缀
  * @param {string} [options.contentLabel='微信贴图文案'] - 文案错误文案前缀
@@ -546,6 +547,7 @@ export async function syncStickerDraft({
   title,
   content = '',
   imageMediaIds,
+  coverInfo = null,
   maxTitleLength = STICKER_MAX_TITLE_LENGTH,
   titleLabel = '微信贴图标题',
   contentLabel = '微信贴图文案',
@@ -572,13 +574,16 @@ export async function syncStickerDraft({
     throw new Error(`微信贴图最多支持 ${STICKER_MAX_IMAGES} 张图片`);
   }
 
-  const res = await stickerApi.createImageDraft({
+  /** @type {Record<string, unknown>} */
+  const draftOptions = {
     title: normalizedTitle,
     content: normalizedContent,
     imageMediaIds,
     needOpenComment: account.openComment ? 1 : 0,
     onlyFansCanComment: account.onlyFansCanComment ? 1 : 0
-  });
+  };
+  if (coverInfo) draftOptions.coverInfo = coverInfo;
+  const res = await stickerApi.createImageDraft(draftOptions);
 
   const mediaId = res && typeof res.media_id === 'string' ? res.media_id : '';
 

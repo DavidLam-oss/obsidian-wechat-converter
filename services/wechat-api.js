@@ -161,6 +161,51 @@ function formatWechatApiError(data) {
   return `${errmsg} (${errcode})`;
 }
 
+const WECHAT_NEWSPIC_COVER_RATIOS = new Set(['1_1', '16_9', '2.35_1']);
+
+/**
+ * @param {unknown} value
+ * @returns {string}
+ */
+function formatCoverPercent(value) {
+  const number = Number(value);
+  if (!Number.isFinite(number)) return '';
+  const clamped = Math.min(1, Math.max(0, number));
+  return clamped.toFixed(6).replace(/\.?0+$/, '') || '0';
+}
+
+/**
+ * 只保留官方 newspic 支持的封面比例与合法归一化坐标。
+ * @param {unknown} coverInfo
+ * @returns {{ crop_percent_list: Array<{ratio:string,x1:string,y1:string,x2:string,y2:string}> } | null}
+ */
+function normalizeImageDraftCoverInfo(coverInfo) {
+  if (!coverInfo || typeof coverInfo !== 'object') return null;
+  const rawList = /** @type {{ crop_percent_list?: unknown }} */ (coverInfo).crop_percent_list;
+  if (!Array.isArray(rawList)) return null;
+
+  /** @type {Set<string>} */
+  const seen = new Set();
+  /** @type {Array<{ratio:string,x1:string,y1:string,x2:string,y2:string}>} */
+  const cropPercentList = [];
+  for (const raw of /** @type {unknown[]} */ (rawList)) {
+    if (!raw || typeof raw !== 'object') continue;
+    const record = /** @type {Record<string, unknown>} */ (raw);
+    const ratio = String(record.ratio || '');
+    if (!WECHAT_NEWSPIC_COVER_RATIOS.has(ratio) || seen.has(ratio)) continue;
+    const x1 = formatCoverPercent(record.x1);
+    const y1 = formatCoverPercent(record.y1);
+    const x2 = formatCoverPercent(record.x2);
+    const y2 = formatCoverPercent(record.y2);
+    if (!x1 || !y1 || !x2 || !y2) continue;
+    if (Number(x2) <= Number(x1) || Number(y2) <= Number(y1)) continue;
+    seen.add(ratio);
+    cropPercentList.push({ ratio, x1, y1, x2, y2 });
+  }
+
+  return cropPercentList.length > 0 ? { crop_percent_list: cropPercentList } : null;
+}
+
 /**
  * @param {Record<string, unknown>} data
  * @returns {boolean}
@@ -519,11 +564,19 @@ export class WechatAPI {
    * @param {string} options.title - 贴图标题 (必填)
    * @param {string} [options.content=''] - 贴图纯文本描述
    * @param {string[]} options.imageMediaIds - 图片素材 media_id 数组 (最少 1 张，最多 20 张)
+   * @param {{ crop_percent_list: Array<{ratio:string,x1:string,y1:string,x2:string,y2:string}> } | null} [options.coverInfo] - 可选封面裁切元数据（仅卡片发布传入）
    * @param {number|boolean} [options.needOpenComment=0] - 是否开启留言
    * @param {number|boolean} [options.onlyFansCanComment=0] - 是否仅粉丝可留言
    * @returns {Promise<Record<string, unknown>>}
    */
-  async createImageDraft({ title, content = '', imageMediaIds, needOpenComment = 0, onlyFansCanComment = 0 }) {
+  async createImageDraft({
+    title,
+    content = '',
+    imageMediaIds,
+    needOpenComment = 0,
+    onlyFansCanComment = 0,
+    coverInfo = null,
+  }) {
     if (!title || typeof title !== 'string' || !title.trim()) {
       throw new Error('创建贴图草稿失败: 标题 (title) 为必填项');
     }
@@ -545,6 +598,10 @@ export class WechatAPI {
         image_list: imageList
       }
     };
+    const normalizedCoverInfo = normalizeImageDraftCoverInfo(coverInfo);
+    if (normalizedCoverInfo) {
+      article.cover_info = normalizedCoverInfo;
+    }
 
     return this.createDraft(article);
   }

@@ -1,8 +1,8 @@
 /*
 ## 核心功能
 
-卡片发布草稿编排：逐页接收渲染图片、10MB 预检、账号隔离上传、media_id 收集、
-newspic 草稿创建，以及 failed / uncertain 错误分类。
+卡片发布草稿编排：逐页接收渲染图片、10MB 预检与 JPEG 降级、账号隔离上传、
+media_id 收集、newspic 草稿创建，以及 failed / uncertain 错误分类。
 
 ## 输入
 
@@ -22,10 +22,10 @@ newspic 草稿创建，以及 failed / uncertain 错误分类。
 
 - 不把全部图片 Blob 收进数组；调用方逐页传入，上传完成后由 bridge 释放。
 - `draft/add` 业务请求不得自动重试；超时、5xx、解析失败一律标记 uncertain。
-- 10MB 是单张永久图片素材上限；第一版阻断，不做静默降质。
+- 10MB 是单张永久图片素材上限；超限先同尺寸转 JPEG，最低质量仍超限才阻断。
 */
 
-/* eslint-disable @typescript-eslint/no-unsafe-assignment -- reason: 动态账号、缓存与微信 API 记录以运行时形状持有，上传契约由单测约束 */
+/* eslint-disable @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-argument -- reason: 动态账号、缓存与微信 API 记录以运行时形状持有，上传契约由单测约束 */
 
 import {
   createRenderStickerImageItem,
@@ -33,12 +33,19 @@ import {
 import { resolveStickerMediaId } from './sticker-media-resolver.js';
 import { syncStickerDraft } from './wechat-sync.js';
 import {
+  CARD_PUBLISH_DEFAULT_COVER_CROP_ANCHOR,
   CARD_PUBLISH_MAX_IMAGES,
+  CARD_PUBLISH_MAX_IMAGE_BYTES,
   CARD_PUBLISH_MAX_TITLE_LENGTH,
+  buildCardPublishCoverInfo,
   getCardPublishPageLabel,
 } from './card-publish-model.js';
+import {
+  CardPublishImageError,
+  optimizeCardPublishImage,
+} from './card-publish-image.js';
 
-export const CARD_PUBLISH_MAX_IMAGE_BYTES = 10 * 1024 * 1024;
+export { CARD_PUBLISH_MAX_IMAGE_BYTES };
 
 /**
  * 卡片发布错误：state 为 failed | canceled | uncertain。
@@ -122,7 +129,10 @@ function toDraftError(error) {
  *   cache?: Map<string, string>,
  *   expectedTotal?: number,
  *   signal?: AbortSignal,
- *   onProgress?: (event: { stage: 'uploading', current: number, total: number, pageId: string, ordinal: number }) => void,
+ *   document?: Document,
+ *   coverCropAnchor?: 'top'|'center'|'bottom',
+ *   imageOptimizer?: typeof optimizeCardPublishImage,
+ *   onProgress?: (event: { stage: 'optimizing'|'uploading', current: number, total: number, pageId: string, ordinal: number, bytes?: number }) => void,
  * }} options
  */
 export function createCardPublishDraftSession(options) {
@@ -134,6 +144,9 @@ export function createCardPublishDraftSession(options) {
     cache = new Map(),
     expectedTotal = 0,
     signal,
+    document: activeDocument = null,
+    coverCropAnchor = CARD_PUBLISH_DEFAULT_COVER_CROP_ANCHOR,
+    imageOptimizer = optimizeCardPublishImage,
     onProgress,
   } = options;
 
@@ -141,6 +154,34 @@ export function createCardPublishDraftSession(options) {
   const mediaIds = [];
   /** @type {Map<string, string>} */
   const mediaIdByFingerprint = new Map();
+  /** @type {Array<Record<string, any>>} */
+  const imageOptimizations = [];
+  let firstImageWidth = 0;
+  let firstImageHeight = 0;
+
+  /**
+   * @param {unknown} error
+   * @param {{ ordinal:number, pageId:string, pageLabel:string }} item
+   * @returns {CardPublishError}
+   */
+  function toImageError(error, item) {
+    if (error instanceof CardPublishError) return error;
+    if (isAbortError(error)) {
+      return new CardPublishError('已取消创建草稿', { state: 'canceled', cause: error });
+    }
+    const message = error instanceof Error ? error.message : String(error || '未知错误');
+    if (error instanceof CardPublishImageError && error.code === 'image-too-large-after-compression') {
+      return new CardPublishError(
+        `第 ${item.ordinal} 张（${item.pageLabel}）压缩到最低 JPEG 质量后仍超过微信单张 10MB 限制`
+          + `（最终约 ${formatBytes(error.finalBytes)}）`,
+        { state: 'failed', pageId: item.pageId, cause: error },
+      );
+    }
+    return new CardPublishError(
+      `第 ${item.ordinal} 张（${item.pageLabel}）图片体积处理失败：${message}`,
+      { state: 'failed', pageId: item.pageId, cause: error },
+    );
+  }
 
   return {
     /**
@@ -159,19 +200,62 @@ export function createCardPublishDraftSession(options) {
         throw new CardPublishError(`最多支持 ${CARD_PUBLISH_MAX_IMAGES} 张图片`, { state: 'failed' });
       }
       const pageLabel = getCardPublishPageLabel(item.pageId);
-      if (item.blob.size > CARD_PUBLISH_MAX_IMAGE_BYTES) {
+      const previous = mediaIdByFingerprint.get(item.fingerprint);
+      if (previous) return previous;
+
+      const needsOptimization = item.blob.size > CARD_PUBLISH_MAX_IMAGE_BYTES;
+      if (needsOptimization) {
+        onProgress?.({
+          stage: 'optimizing',
+          current: item.ordinal,
+          total: expectedTotal || item.ordinal,
+          pageId: item.pageId,
+          ordinal: item.ordinal,
+          bytes: item.blob.size,
+        });
+      }
+
+      /** @type {Record<string, any>} */
+      let optimized;
+      try {
+        optimized = needsOptimization
+          ? await imageOptimizer(item.blob, {
+              maxBytes: CARD_PUBLISH_MAX_IMAGE_BYTES,
+              document: activeDocument,
+              signal,
+            })
+          : {
+              blob: item.blob,
+              originalBytes: item.blob.size,
+              finalBytes: item.blob.size,
+              width: Number(item.width) || 0,
+              height: Number(item.height) || 0,
+              quality: null,
+              mimeType: item.blob.type || '',
+              optimized: false,
+            };
+      } catch (error) {
+        throw toImageError(error, { ordinal: item.ordinal, pageId: item.pageId, pageLabel });
+      }
+      if (!optimized || !optimized.blob || typeof optimized.blob.size !== 'number') {
+        throw new CardPublishError(`第 ${item.ordinal} 张（${pageLabel}）图片体积处理失败：缺少输出文件`, {
+          state: 'failed',
+          pageId: item.pageId,
+        });
+      }
+      if (optimized.blob.size > CARD_PUBLISH_MAX_IMAGE_BYTES) {
         throw new CardPublishError(
-          `第 ${item.ordinal} 张（${pageLabel}）超过微信单张 10MB 限制（约 ${formatBytes(item.blob.size)}）`,
+          `第 ${item.ordinal} 张（${pageLabel}）超过微信单张 10MB 限制（约 ${formatBytes(optimized.blob.size)}）`,
           { state: 'failed', pageId: item.pageId },
         );
       }
 
-      const previous = mediaIdByFingerprint.get(item.fingerprint);
-      if (previous) return previous;
-
+      const optimizationTag = optimized.optimized
+        ? `jpeg-q${optimized.quality}`
+        : 'orig';
       const stickerItem = createRenderStickerImageItem({
-        blob: item.blob,
-        fingerprint: item.fingerprint,
+        blob: optimized.blob,
+        fingerprint: `${item.fingerprint}::${optimizationTag}`,
         name: pageLabel,
       });
       if (!stickerItem) {
@@ -199,8 +283,23 @@ export function createCardPublishDraftSession(options) {
         cache,
         index: item.ordinal,
       });
+      if (mediaIds.length === 0) {
+        firstImageWidth = Number(item.width || optimized.width) || 0;
+        firstImageHeight = Number(item.height || optimized.height) || 0;
+      }
       mediaIds.push(mediaId);
       mediaIdByFingerprint.set(item.fingerprint, mediaId);
+      imageOptimizations.push({
+        pageId: item.pageId,
+        ordinal: item.ordinal,
+        originalBytes: Number(optimized.originalBytes) || item.blob.size,
+        finalBytes: Number(optimized.finalBytes) || optimized.blob.size,
+        width: Number(optimized.width || item.width) || 0,
+        height: Number(optimized.height || item.height) || 0,
+        quality: optimized.optimized ? optimized.quality : null,
+        mimeType: optimized.mimeType || optimized.blob.type || '',
+        optimized: optimized.optimized === true,
+      });
       return mediaId;
     },
 
@@ -215,6 +314,11 @@ export function createCardPublishDraftSession(options) {
       if (mediaIds.length === 0) {
         throw new CardPublishError('至少需要 1 张图片才能创建草稿', { state: 'failed' });
       }
+      const coverInfo = buildCardPublishCoverInfo({
+        width: firstImageWidth,
+        height: firstImageHeight,
+        anchor: coverCropAnchor,
+      });
       try {
         const result = await syncStickerDraft({
           account,
@@ -222,6 +326,7 @@ export function createCardPublishDraftSession(options) {
           title,
           content,
           imageMediaIds: [...mediaIds],
+          coverInfo,
           maxTitleLength: CARD_PUBLISH_MAX_TITLE_LENGTH,
           titleLabel: '微信卡片标题',
           contentLabel: '微信卡片配文',
@@ -246,7 +351,21 @@ export function createCardPublishDraftSession(options) {
     getImageCount() {
       return mediaIds.length;
     },
+
+    /** @returns {Array<Record<string, any>>} */
+    getImageOptimizations() {
+      return imageOptimizations.map((entry) => ({ ...entry }));
+    },
+
+    /** @returns {{ crop_percent_list: Array<Record<string, string>> } | null} */
+    getCoverInfo() {
+      return buildCardPublishCoverInfo({
+        width: firstImageWidth,
+        height: firstImageHeight,
+        anchor: coverCropAnchor,
+      });
+    },
   };
 }
 
-/* eslint-enable @typescript-eslint/no-unsafe-assignment -- reason: resume typed linting after card publish draft orchestration */
+/* eslint-enable @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-argument -- reason: resume typed linting after card publish draft orchestration */

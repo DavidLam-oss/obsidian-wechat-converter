@@ -166,7 +166,7 @@ describe('WeChat sticker publish flow', () => {
       expect(modal.contentEl.querySelectorAll('.wechat-modal-sticker-grid-preview img')).toHaveLength(2);
     });
 
-    it('should show a 20-character title counter and block over-limit titles', () => {
+    it('should show a 32-character title counter and block over-limit titles', () => {
       view.previewStickerData = createStickerData();
       view.buildStickerData = vi.fn(async () => view.previewStickerData);
 
@@ -177,34 +177,42 @@ describe('WeChat sticker publish flow', () => {
       const titleCount = modal.contentEl.querySelector('.sticker-publish-title .sticker-publish-count');
       const titleCountValue = titleCount.querySelector('.sticker-publish-count-value');
       const syncBtn = modal.contentEl.querySelector('.wechat-modal-buttons .mod-cta');
-      expect(titleCount.textContent).toBe('6/20 字');
+      expect(titleCount.textContent).toBe('6/32 字');
       expect(titleCountValue.textContent).toBe('6');
       expect(titleCountValue.classList.contains('is-error')).toBe(false);
 
       titleInput.value = '字'.repeat(18);
       titleInput.dispatchEvent(new Event('input'));
-      expect(titleCount.textContent).toBe('18/20 字');
+      expect(titleCount.textContent).toBe('18/32 字');
       expect(titleCountValue.classList.contains('is-warning')).toBe(false);
       expect(titleCountValue.classList.contains('is-error')).toBe(false);
       expect(syncBtn.disabled).toBe(false);
 
       titleInput.value = '字'.repeat(20);
       titleInput.dispatchEvent(new Event('input'));
-      expect(titleCount.textContent).toBe('20/20 字');
+      expect(titleCount.textContent).toBe('20/32 字');
       expect(titleCountValue.classList.contains('is-warning')).toBe(false);
       expect(titleCountValue.classList.contains('is-error')).toBe(false);
       expect(syncBtn.disabled).toBe(false);
 
-      titleInput.value = '字'.repeat(21);
+      titleInput.value = '字'.repeat(32);
       titleInput.dispatchEvent(new Event('input'));
 
-      expect(titleCount.textContent).toBe('21/20 字');
-      expect(titleCountValue.textContent).toBe('21');
+      expect(titleCount.textContent).toBe('32/32 字');
+      expect(titleCountValue.textContent).toBe('32');
+      expect(titleCountValue.classList.contains('is-error')).toBe(false);
+      expect(syncBtn.disabled).toBe(false);
+
+      titleInput.value = '字'.repeat(33);
+      titleInput.dispatchEvent(new Event('input'));
+
+      expect(titleCount.textContent).toBe('33/32 字');
+      expect(titleCountValue.textContent).toBe('33');
       expect(titleCountValue.classList.contains('is-error')).toBe(true);
       expect(titleCount.classList.contains('is-error')).toBe(false);
       expect(syncBtn.disabled).toBe(true);
       expect(syncBtn.textContent).toBe('标题超长，无法同步');
-      expect(syncBtn.getAttribute('title')).toContain('21 字');
+      expect(syncBtn.getAttribute('title')).toContain('33 字');
     });
 
     it('should reuse article-mode image action copy and button styling', () => {
@@ -467,15 +475,15 @@ describe('WeChat sticker publish flow', () => {
       expect(notices.some((notice) => String(notice.message).includes('超过 1000 字上限'))).toBe(true);
     });
 
-    it('should refuse to upload images when the sticker title exceeds 20 characters', async () => {
+    it('should refuse to upload images when the sticker title exceeds 32 characters', async () => {
       view.buildStickerData = vi.fn(async () => createStickerData());
-      view.sessionTitle = '字'.repeat(21);
+      view.sessionTitle = '字'.repeat(33);
       view.srcToBlob = vi.fn();
 
       await view.onSyncStickerToWechat({ id: 'acc-1', name: '账号1', appId: 'wx1', appSecret: 'sec1' });
 
       expect(view.srcToBlob).not.toHaveBeenCalled();
-      expect(notices.some((notice) => String(notice.message).includes('超过 20 字上限'))).toBe(true);
+      expect(notices.some((notice) => String(notice.message).includes('超过 32 字上限'))).toBe(true);
     });
 
     it('should report which image failed to upload', async () => {

@@ -74,7 +74,7 @@ describe('wechat-sync - syncStickerDraft', () => {
     ).rejects.toThrow('当前微信 API 实例未支持 createImageDraft 方法');
   });
 
-  it('should reject titles longer than 20 characters before calling the api', async () => {
+  it('should reject titles longer than 32 characters before calling the api', async () => {
     const mockApi = {
       createImageDraft: vi.fn().mockResolvedValue({ media_id: 'sticker-123' })
     };
@@ -83,10 +83,10 @@ describe('wechat-sync - syncStickerDraft', () => {
       syncStickerDraft({
         account: { appId: 'wx123', appSecret: 'secret123' },
         api: mockApi,
-        title: '字'.repeat(21),
+        title: '字'.repeat(33),
         imageMediaIds: ['m1']
       })
-    ).rejects.toThrow('微信贴图标题不能超过 20 字');
+    ).rejects.toThrow('微信贴图标题不能超过 32 字');
 
     expect(mockApi.createImageDraft).not.toHaveBeenCalled();
   });
@@ -117,7 +117,7 @@ describe('wechat-sync - syncStickerDraft', () => {
     await syncStickerDraft({
       account: { appId: 'wx123', appSecret: 'secret123' },
       api: mockApi,
-      title: '字'.repeat(20),
+      title: '字'.repeat(32),
       content: '文'.repeat(1000),
       imageMediaIds: ['m1']
     });
@@ -204,5 +204,39 @@ describe('wechat-sync - syncStickerDraft', () => {
     expect(article).not.toHaveProperty('digest');
     expect(article).not.toHaveProperty('content_source_url');
     expect(article).not.toHaveProperty('cover_info');
+  });
+
+  it('should pass cover_info through only when card publishing provides it', async () => {
+    const mockApi = {
+      createImageDraft: vi.fn().mockResolvedValue({ media_id: 'card-cover' })
+    };
+    const coverInfo = {
+      crop_percent_list: [
+        { ratio: '1_1', x1: '0', y1: '0.125', x2: '1', y2: '0.875' }
+      ]
+    };
+
+    await syncStickerDraft({
+      account: { appId: 'wx123', appSecret: 'secret123' },
+      api: mockApi,
+      title: '卡片标题',
+      content: '卡片配文',
+      imageMediaIds: ['m1'],
+      coverInfo
+    });
+
+    expect(mockApi.createImageDraft).toHaveBeenCalledWith(expect.objectContaining({
+      coverInfo
+    }));
+
+    mockApi.createImageDraft.mockClear();
+    await syncStickerDraft({
+      account: { appId: 'wx123', appSecret: 'secret123' },
+      api: mockApi,
+      title: '贴图标题',
+      content: '贴图配文',
+      imageMediaIds: ['m1']
+    });
+    expect(mockApi.createImageDraft.mock.calls[0][0]).not.toHaveProperty('coverInfo');
   });
 });

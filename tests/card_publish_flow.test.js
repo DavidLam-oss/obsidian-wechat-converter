@@ -101,6 +101,19 @@ function createReadyView(AppleStyleView, overrides = {}) {
     }
     return { ok: true, count: options.pageIds.length };
   });
+  const coverPreviewDispose = vi.fn();
+  view.openCardPublishCoverPreview = vi.fn(async () => ({
+    pixelSize: { width: 1125, height: 1500 },
+    capturePage: vi.fn(async (pageId) => ({
+      pageId,
+      blob: { size: 128, type: 'image/png' },
+      width: 1125,
+      height: 1500,
+    })),
+    dispose: coverPreviewDispose,
+  }));
+  view.createCardPublishPreviewUrl = vi.fn(() => 'blob:card-preview');
+  view.revokeCardPublishPreviewUrl = vi.fn();
   if (overrides.api) {
     view.createCardPublishApi = vi.fn(() => overrides.api);
   }
@@ -146,6 +159,41 @@ describe('AppleStyleView - Card Publish Flow', () => {
     expect(summary).toContain('输出 3:4');
     expect(summary).toContain('1125 × 1500');
     expect(summary).toContain('第 1 张（第 1 页）将作为公众号封面');
+  });
+
+  it('shows cover crop preview, switches anchor/ratio, and sends cover_info', async () => {
+    const { view } = createReadyView(AppleStyleView, { api });
+    view.showCardPublishModal();
+
+    const modal = modalMock.getLast();
+    await vi.waitFor(() => {
+      expect(modal.contentEl.querySelector('.icard-publish-cover-preview-image').classList.contains('is-visible'))
+        .toBe(true);
+    });
+    expect(modal.contentEl.querySelectorAll('.icard-publish-cover-ratio')).toHaveLength(3);
+    expect(modal.contentEl.querySelectorAll('.icard-publish-cover-anchor')).toHaveLength(3);
+    expect(modal.contentEl.querySelector('[data-anchor="center"]').classList.contains('is-on')).toBe(true);
+    expect(modal.contentEl.querySelector('.icard-publish-cover-ratio[data-ratio="16_9"]').classList.contains('is-on')).toBe(true);
+    expect(modal.contentEl.querySelector('.icard-publish-cover-preview-frame').getAttribute('data-ratio'))
+      .toBe('16_9');
+
+    modal.contentEl.querySelector('[data-anchor="top"]').click();
+    modal.contentEl.querySelector('.icard-publish-cover-ratio[data-ratio="1_1"]').click();
+    expect(view.cardPublishController.getValues().coverCropAnchor).toBe('top');
+    expect(modal.contentEl.querySelector('.icard-publish-cover-preview-frame').getAttribute('data-ratio'))
+      .toBe('1_1');
+
+    modal.contentEl.querySelector('.icard-publish-create').click();
+    await vi.waitFor(() => {
+      expect(api.createImageDraft).toHaveBeenCalledTimes(1);
+    });
+    expect(api.createImageDraft.mock.calls[0][0].coverInfo).toEqual({
+      crop_percent_list: [
+        { ratio: '1_1', x1: '0', y1: '0', x2: '1', y2: '0.75' },
+        { ratio: '16_9', x1: '0', y1: '0', x2: '1', y2: '0.421875' },
+        { ratio: '2.35_1', x1: '0', y1: '0', x2: '1', y2: '0.319149' },
+      ],
+    });
   });
 
   it('creates a draft from the local publish selection without writing the export session', async () => {

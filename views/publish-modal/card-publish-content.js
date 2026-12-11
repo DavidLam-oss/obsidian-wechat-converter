@@ -1,7 +1,7 @@
 /*
 ## 核心功能
 
-卡片发布弹窗的纯 DOM 层：账号、标题、配文、页面选择、局部 publishSelection、
+卡片发布弹窗的纯 DOM 层：账号、标题、配文、封面裁切预览、页面选择、局部 publishSelection、
 进度、错误、uncertain 确认与成功态。
 
 ## 输入
@@ -33,9 +33,14 @@ AppleStyleView、Modal、账号列表、冻结上下文、初始标题/配文/�
 
 import { getObsidianSetIcon } from '../apple-style-view-shared.js';
 import {
+  CARD_PUBLISH_COVER_CROP_ANCHORS,
+  CARD_PUBLISH_COVER_CROP_RATIOS,
   CARD_PUBLISH_MAX_CONTENT_LENGTH,
   CARD_PUBLISH_MAX_IMAGES,
   CARD_PUBLISH_MAX_TITLE_LENGTH,
+  CARD_PUBLISH_DEFAULT_COVER_CROP_ANCHOR,
+  CARD_PUBLISH_DEFAULT_COVER_CROP_RATIO,
+  buildCardPublishCoverCropList,
   getCardPublishPageLabel,
   validateCardPublishInput,
 } from '../../services/card-publish-model.js';
@@ -79,6 +84,7 @@ function setProgressWidth(el, width) {
  *   outputSummary?: { ratioLabel?: string, pixelLabel?: string, totalPages?: number },
  *   initialUncertain?: boolean,
  *   onSubmit: (values: Record<string, any>, controller: any) => Promise<void>|void,
+ *   onCoverPageChange?: (pageId: string) => void,
  * }} options
  */
 export function renderCardPublishContent(view, options) {
@@ -92,6 +98,7 @@ export function renderCardPublishContent(view, options) {
     outputSummary = null,
     initialUncertain = false,
     onSubmit,
+    onCoverPageChange,
   } = options;
   const allPageIds = Array.isArray(context.allPageIds) ? context.allPageIds.map(String) : [];
   let selected = new Set(
@@ -103,6 +110,11 @@ export function renderCardPublishContent(view, options) {
 
   let state = initialUncertain ? 'uncertain' : 'idle';
   let uncertainConfirmed = false;
+  let coverCropAnchor = CARD_PUBLISH_DEFAULT_COVER_CROP_ANCHOR;
+  let coverPreviewRatio = CARD_PUBLISH_DEFAULT_COVER_CROP_RATIO;
+  let coverPreview = null;
+  let coverPreviewMessage = '正在生成封面预览...';
+  let lastCoverPageId = allPageIds.find((pageId) => selected.has(pageId)) || '';
   let selectedAccountId = '';
   const defaultAccountId = view.plugin?.settings?.defaultAccountId || '';
   selectedAccountId = accounts.some((account) => account.id === defaultAccountId)
@@ -169,6 +181,71 @@ export function renderCardPublishContent(view, options) {
   });
   const contentError = contentSection.createDiv({ cls: 'icard-publish-field-error' });
 
+  const coverSection = body.createDiv({ cls: 'icard-publish-section icard-publish-cover' });
+  const coverHeader = coverSection.createDiv({ cls: 'icard-publish-field-header' });
+  coverHeader.createEl('label', { text: '公众号封面', cls: 'icard-publish-label' });
+  coverHeader.createSpan({
+    cls: 'icard-publish-cover-note',
+    text: '不重新裁图，只设置信息流取景',
+  });
+  const coverPreviewFrame = coverSection.createDiv({
+    cls: 'icard-publish-cover-preview-frame',
+  });
+  coverPreviewFrame.setAttribute('data-ratio', coverPreviewRatio);
+  const coverPreviewImage = coverPreviewFrame.createDiv({
+    cls: 'icard-publish-cover-preview-image',
+  });
+  const coverPreviewEmpty = coverPreviewFrame.createDiv({
+    cls: 'icard-publish-cover-preview-empty',
+    text: coverPreviewMessage,
+  });
+
+  const coverRatioRow = coverSection.createDiv({ cls: 'icard-publish-cover-ratios' });
+  const coverRatioButtons = new Map();
+  for (const ratio of CARD_PUBLISH_COVER_CROP_RATIOS) {
+    const button = coverRatioRow.createEl('button', {
+      cls: `icard-publish-cover-ratio${ratio.id === coverPreviewRatio ? ' is-on' : ''}`,
+      text: ratio.label,
+      attr: {
+        type: 'button',
+        'data-ratio': ratio.id,
+        'aria-pressed': ratio.id === coverPreviewRatio ? 'true' : 'false',
+      },
+    });
+    button.addEventListener('click', () => {
+      if (isBusy()) return;
+      coverPreviewRatio = ratio.id;
+      renderCoverPreview();
+    });
+    coverRatioButtons.set(ratio.id, button);
+  }
+
+  const coverAnchorRow = coverSection.createDiv({ cls: 'icard-publish-cover-anchors' });
+  const coverAnchorLabels = Object.freeze({ top: '顶部', center: '居中', bottom: '底部' });
+  const coverAnchorButtons = new Map();
+  for (const anchor of CARD_PUBLISH_COVER_CROP_ANCHORS) {
+    const button = coverAnchorRow.createEl('button', {
+      cls: `icard-publish-cover-anchor${anchor === coverCropAnchor ? ' is-on' : ''}`,
+      text: coverAnchorLabels[anchor],
+      attr: {
+        type: 'button',
+        'data-anchor': anchor,
+        'aria-pressed': anchor === coverCropAnchor ? 'true' : 'false',
+      },
+    });
+    button.addEventListener('click', () => {
+      if (isBusy()) return;
+      coverCropAnchor = anchor;
+      renderCoverPreview();
+    });
+    coverAnchorButtons.set(anchor, button);
+  }
+  const coverMeta = coverSection.createDiv({ cls: 'icard-publish-cover-meta' });
+  coverSection.createDiv({
+    cls: 'icard-publish-hint',
+    text: '第 1 张选中页就是封面；裁切只影响公众号信息流里的展示区域。',
+  });
+
   const pagesSection = body.createDiv({ cls: 'icard-publish-section icard-publish-pages' });
   const pagesHeader = pagesSection.createDiv({ cls: 'icard-publish-pages-header' });
   const pagesTitle = pagesHeader.createDiv({ cls: 'icard-publish-pages-title' });
@@ -220,9 +297,103 @@ export function renderCardPublishContent(view, options) {
     attr: { type: 'button' },
   });
 
-  const BUSY_STATES = new Set(['preparing', 'capturing', 'uploading', 'creatingDraft']);
+  const BUSY_STATES = new Set(['preparing', 'capturing', 'optimizing', 'uploading', 'creatingDraft']);
   const isBusy = () => BUSY_STATES.has(state);
   const orderedSelected = () => allPageIds.filter((pageId) => selected.has(pageId));
+
+  /**
+   * @param {Record<string, string>} styles
+   */
+  function setCoverPreviewStyles(styles) {
+    if (typeof coverPreviewImage.setCssStyles === 'function') {
+      coverPreviewImage.setCssStyles(styles);
+      return;
+    }
+    for (const [key, value] of Object.entries(styles)) {
+      coverPreviewImage.style[key] = value;
+    }
+  }
+
+  function renderCoverPreview() {
+    for (const [ratioId, button] of coverRatioButtons) {
+      const on = ratioId === coverPreviewRatio;
+      button.classList.toggle('is-on', on);
+      button.setAttribute('aria-pressed', on ? 'true' : 'false');
+    }
+    for (const [anchor, button] of coverAnchorButtons) {
+      const on = anchor === coverCropAnchor;
+      button.classList.toggle('is-on', on);
+      button.setAttribute('aria-pressed', on ? 'true' : 'false');
+    }
+    coverPreviewFrame.setAttribute('data-ratio', coverPreviewRatio);
+
+    if (!coverPreview) {
+      coverPreviewImage.classList.remove('is-visible');
+      coverPreviewEmpty.classList.add('is-visible');
+      coverPreviewEmpty.textContent = coverPreviewMessage || '正在生成封面预览...';
+      coverMeta.textContent = '';
+      return;
+    }
+
+    const crop = buildCardPublishCoverCropList({
+      width: coverPreview.width,
+      height: coverPreview.height,
+      anchor: coverCropAnchor,
+    }).find((item) => item.ratio === coverPreviewRatio);
+    if (!crop) {
+      coverPreviewImage.classList.remove('is-visible');
+      coverPreviewEmpty.classList.add('is-visible');
+      coverPreviewEmpty.textContent = '当前比例无法生成封面预览';
+      coverMeta.textContent = '';
+      return;
+    }
+
+    const visibleWidth = Number(crop.x2) - Number(crop.x1);
+    const visibleHeight = Number(crop.y2) - Number(crop.y1);
+    const backgroundWidth = (100 / Math.max(visibleWidth, 0.000001)).toFixed(4);
+    const backgroundHeight = (100 / Math.max(visibleHeight, 0.000001)).toFixed(4);
+    const positionX = visibleWidth >= 1 ? 0 : (Number(crop.x1) / (1 - visibleWidth)) * 100;
+    const positionY = visibleHeight >= 1 ? 0 : (Number(crop.y1) / (1 - visibleHeight)) * 100;
+    setCoverPreviewStyles({
+      backgroundImage: `url("${coverPreview.url}")`,
+      backgroundSize: `${backgroundWidth}% ${backgroundHeight}%`,
+      backgroundPosition: `${positionX.toFixed(4)}% ${positionY.toFixed(4)}%`,
+    });
+    coverPreviewImage.classList.add('is-visible');
+    coverPreviewEmpty.classList.remove('is-visible');
+    const ratioLabel = CARD_PUBLISH_COVER_CROP_RATIOS
+      .find((item) => item.id === coverPreviewRatio)?.label || coverPreviewRatio;
+    const anchorLabel = coverAnchorLabels[coverCropAnchor];
+    coverMeta.textContent = `原图 ${coverPreview.width} × ${coverPreview.height} · ${ratioLabel} · ${anchorLabel}取景 · 可见 ${Math.round(visibleWidth * 100)}% × ${Math.round(visibleHeight * 100)}%`;
+  }
+
+  /**
+   * @param {{ url: string, width: number, height: number } | null} next
+   */
+  function setCoverPreview(next) {
+    if (!next || !next.url || !(Number(next.width) > 0) || !(Number(next.height) > 0)) {
+      coverPreview = null;
+      coverPreviewMessage = '封面预览暂不可用，仍会按所选锚点生成裁切信息';
+      renderCoverPreview();
+      return;
+    }
+    coverPreview = {
+      url: String(next.url),
+      width: Number(next.width),
+      height: Number(next.height),
+    };
+    coverPreviewMessage = '';
+    renderCoverPreview();
+  }
+
+  /**
+   * @param {string} message
+   */
+  function setCoverPreviewMessage(message) {
+    coverPreview = null;
+    coverPreviewMessage = String(message || '正在生成封面预览...');
+    renderCoverPreview();
+  }
 
   function setDisabled(disabled) {
     titleInput.disabled = disabled;
@@ -231,6 +402,8 @@ export function renderCardPublishContent(view, options) {
     first20Btn.disabled = disabled;
     clearBtn.disabled = disabled;
     uncertainCheck.disabled = disabled;
+    for (const button of coverRatioButtons.values()) button.disabled = disabled;
+    for (const button of coverAnchorButtons.values()) button.disabled = disabled;
     for (const row of pageList.querySelectorAll('.icard-publish-page-row')) {
       row.disabled = disabled;
     }
@@ -272,6 +445,10 @@ export function renderCardPublishContent(view, options) {
       row.addEventListener('click', () => togglePage(pageId));
     }
     setDisabled(isBusy());
+    if (firstSelected !== lastCoverPageId) {
+      lastCoverPageId = firstSelected;
+      onCoverPageChange?.(firstSelected);
+    }
   }
 
   function togglePage(pageId) {
@@ -407,6 +584,8 @@ export function renderCardPublishContent(view, options) {
       status.textContent = `正在准备卡片（${total} 张）...`;
     } else if (event.stage === 'capturing') {
       status.textContent = `正在捕获第 ${current} / ${total} 页...`;
+    } else if (event.stage === 'optimizing') {
+      status.textContent = `正在优化第 ${current} / ${total} 张（超过 10MB，转 JPEG）...`;
     } else if (event.stage === 'uploading') {
       status.textContent = `正在上传第 ${current} / ${total} 张...`;
     } else if (event.stage === 'creatingDraft') {
@@ -414,13 +593,25 @@ export function renderCardPublishContent(view, options) {
     }
   }
 
-  function setSuccess() {
+  /**
+   * @param {Array<Record<string, any>>} [optimizations]
+   */
+  function setSuccess(optimizations = []) {
     errorBox.textContent = '';
     errorBox.classList.remove('is-visible');
     uncertainBox.classList.remove('is-visible');
     progress.classList.add('is-visible');
     setProgressWidth(progressBar, '100%');
-    setState('success', '已创建微信图片消息草稿。请到公众号后台草稿箱检查并发布。');
+    const optimizedCount = Array.isArray(optimizations)
+      ? optimizations.filter((entry) => entry?.optimized === true).length
+      : 0;
+    const optimizationNote = optimizedCount > 0
+      ? ` 已自动转 JPEG ${optimizedCount} 张以符合 10MB 限制。`
+      : '';
+    setState(
+      'success',
+      `已创建微信图片消息草稿。请到公众号后台草稿箱检查并发布。${optimizationNote}`,
+    );
   }
 
   function setUncertain(message) {
@@ -452,6 +643,7 @@ export function renderCardPublishContent(view, options) {
       title: titleInput.value,
       content: contentInput.value,
       selectedPageIds: orderedSelected(),
+      coverCropAnchor,
     };
   }
 
@@ -463,9 +655,14 @@ export function renderCardPublishContent(view, options) {
     setUncertain,
     setFailed,
     setCanceled,
+    setCoverPreview,
+    setCoverPreviewMessage,
+    getCoverSettings: () => ({ anchor: coverCropAnchor, previewRatio: coverPreviewRatio }),
     isBusy,
     getState: () => state,
-    dispose: () => {},
+    dispose: () => {
+      coverPreview = null;
+    },
   };
 
   cancelBtn.addEventListener('click', () => {
@@ -487,6 +684,7 @@ export function renderCardPublishContent(view, options) {
     status.textContent = '上一次草稿创建结果不确定，请先检查公众号草稿箱。';
     status.dataset.state = 'uncertain';
   }
+  renderCoverPreview();
   updateValidation();
   return controller;
 }

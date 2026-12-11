@@ -32,6 +32,7 @@ import {
   CardPublishError,
   createCardPublishDraftSession,
 } from '../services/card-publish-draft.js';
+import { CardPublishImageError } from '../services/card-publish-image.js';
 
 /**
  * @param {number} index
@@ -84,6 +85,13 @@ describe('card-publish-draft', () => {
       title: '卡片标题',
       content: '卡片配文',
       imageMediaIds: ['media-1', 'media-2', 'media-3'],
+      coverInfo: {
+        crop_percent_list: [
+          { ratio: '1_1', x1: '0', y1: '0.125', x2: '1', y2: '0.875' },
+          { ratio: '16_9', x1: '0', y1: '0.289063', x2: '1', y2: '0.710938' },
+          { ratio: '2.35_1', x1: '0', y1: '0.340426', x2: '1', y2: '0.659574' },
+        ],
+      },
       needOpenComment: 1,
       onlyFansCanComment: 0,
     });
@@ -129,18 +137,99 @@ describe('card-publish-draft', () => {
 
   it('blocks a single image above 10MB with the real page label', async () => {
     const api = makeApi();
+    const imageOptimizer = vi.fn(async () => {
+      throw new CardPublishImageError('压缩到最低 JPEG 质量后仍超过单张 10MB 限制', {
+        code: 'image-too-large-after-compression',
+        originalBytes: CARD_PUBLISH_MAX_IMAGE_BYTES + 1,
+        finalBytes: CARD_PUBLISH_MAX_IMAGE_BYTES + 1024,
+      });
+    });
     const session = createCardPublishDraftSession({
       account: { id: 'acc-1' },
       api,
       title: '标题',
       content: '配文',
+      imageOptimizer,
     });
 
     await expect(session.addImage(makeItem(1, {
       blob: { size: CARD_PUBLISH_MAX_IMAGE_BYTES + 1 },
-    }))).rejects.toThrow('第 1 张（封面）超过微信单张 10MB 限制');
+    }))).rejects.toThrow('第 1 张（封面）压缩到最低 JPEG 质量后仍超过微信单张 10MB 限制');
+    expect(imageOptimizer).toHaveBeenCalledTimes(1);
     expect(api.uploadCover).not.toHaveBeenCalled();
     expect(api.createImageDraft).not.toHaveBeenCalled();
+  });
+
+  it('optimizes an oversized image to JPEG and includes the conversion tag in the cache key', async () => {
+    const cache = new Map();
+    const api = makeApi();
+    const originalBlob = { size: CARD_PUBLISH_MAX_IMAGE_BYTES + 1, type: 'image/png' };
+    const optimizedBlob = { size: 2048, type: 'image/jpeg' };
+    const imageOptimizer = vi.fn(async () => ({
+      blob: optimizedBlob,
+      originalBytes: originalBlob.size,
+      finalBytes: optimizedBlob.size,
+      width: 1125,
+      height: 1500,
+      quality: 0.84,
+      mimeType: 'image/jpeg',
+      optimized: true,
+    }));
+    const onProgress = vi.fn();
+    const session = createCardPublishDraftSession({
+      account: { id: 'acc-1' },
+      api,
+      title: '标题',
+      content: '配文',
+      cache,
+      imageOptimizer,
+      onProgress,
+    });
+
+    await session.addImage(makeItem(1, { blob: originalBlob }));
+
+    expect(imageOptimizer).toHaveBeenCalledWith(originalBlob, expect.objectContaining({
+      maxBytes: CARD_PUBLISH_MAX_IMAGE_BYTES,
+    }));
+    expect(onProgress).toHaveBeenCalledWith(expect.objectContaining({
+      stage: 'optimizing',
+      ordinal: 1,
+    }));
+    expect(api.uploadCover).toHaveBeenCalledWith(optimizedBlob);
+    expect([...cache.keys()]).toEqual([
+      `acc-1::${makeItem(1).fingerprint}::jpeg-q0.84`,
+    ]);
+    expect(session.getImageOptimizations()).toEqual([
+      expect.objectContaining({
+        pageId: 'cover',
+        originalBytes: originalBlob.size,
+        finalBytes: optimizedBlob.size,
+        quality: 0.84,
+        mimeType: 'image/jpeg',
+        optimized: true,
+      }),
+    ]);
+  });
+
+  it('uses the selected anchor for cover_info and exposes it for inspection', async () => {
+    const api = makeApi();
+    const session = createCardPublishDraftSession({
+      account: { id: 'acc-1' },
+      api,
+      title: '标题',
+      content: '配文',
+      coverCropAnchor: 'top',
+    });
+
+    await session.addImage(makeItem(1));
+
+    expect(session.getCoverInfo()).toEqual({
+      crop_percent_list: [
+        { ratio: '1_1', x1: '0', y1: '0', x2: '1', y2: '0.75' },
+        { ratio: '16_9', x1: '0', y1: '0', x2: '1', y2: '0.421875' },
+        { ratio: '2.35_1', x1: '0', y1: '0', x2: '1', y2: '0.319149' },
+      ],
+    });
   });
 
   it('keeps successful pages cached after a later upload failure', async () => {

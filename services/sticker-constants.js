@@ -9,7 +9,8 @@
 
 ## 输出
 
-输出 `STICKER_MAX_IMAGES`、`STICKER_MAX_TITLE_LENGTH` 与 `STICKER_MAX_CONTENT_LENGTH`。
+输出 `STICKER_MAX_IMAGES`、`STICKER_MAX_TITLE_LENGTH`、`WECHAT_NEWSPIC_MAX_TITLE_LENGTH`
+与 `STICKER_MAX_CONTENT_LENGTH`。
 
 ## 定位
 
@@ -31,15 +32,12 @@
  */
 const STICKER_MAX_IMAGES = 20;
 
-/** 微信贴图标题字数上限 */
-const STICKER_MAX_TITLE_LENGTH = 20;
-
 /**
  * 微信图片消息（newspic）草稿标题的官方上限。
- * 贴图模式仍使用 STICKER_MAX_TITLE_LENGTH（20）作为产品上限；
- * 卡片模式第一版按官方 32 字执行，第二版再统一贴图模式。
+ * 贴图与卡片模式统一使用该上限，避免两套不一致的规则。
  */
 const WECHAT_NEWSPIC_MAX_TITLE_LENGTH = 32;
+const STICKER_MAX_TITLE_LENGTH = WECHAT_NEWSPIC_MAX_TITLE_LENGTH;
 
 /** 微信贴图文案字数上限 */
 const STICKER_MAX_CONTENT_LENGTH = 1000;

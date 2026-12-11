@@ -244,6 +244,17 @@ interface AppleStyleViewContract {
         onPage: (item: Record<string, unknown>) => Promise<void> | void;
         onProgress?: (event: Record<string, unknown>) => void;
     }): Promise<{ ok: boolean, count: number }>;
+    /** 卡片发布：打开可复用的封面预览会话（只排版一次，按页捕获） */
+    openCardPublishCoverPreview(context: Record<string, unknown>, options?: { signal?: AbortSignal }): Promise<{
+        pixelSize: { width: number, height: number };
+        capturePage(pageId: string, options?: { pixelRatio?: number, signal?: AbortSignal }): Promise<{
+            blob: Blob;
+            width: number;
+            height: number;
+            pageId: string;
+        }>;
+        dispose(): void;
+    }>;
     /** 卡片发布：打开专用弹窗（不经过文章 HTML 拦截） */
     showCardPublishModal(options?: Record<string, unknown>): unknown;
     /** 卡片发布：按账号创建微信 API（单测可注入替身） */
@@ -256,4 +267,16 @@ interface AppleStyleViewContract {
     handleCardPublishModalClose(attempt: Record<string, unknown>): void;
     /** 卡片发布：draft/add 前再次校验 layoutKey */
     assertCardPublishLayoutCurrent(context: Record<string, unknown>): void;
+    /** 卡片发布：生成封面预览 blob URL */
+    createCardPublishPreviewUrl(blob: Blob): string;
+    /** 卡片发布：释放封面预览 blob URL */
+    revokeCardPublishPreviewUrl(url: string): void;
+    /** 卡片发布：启动封面预览 */
+    startCardPublishCoverPreview(context: Record<string, unknown>, controller: unknown, attempt: Record<string, unknown>): Promise<void>;
+    /** 卡片发布：切换首图后重新捕获预览 */
+    refreshCardPublishCoverPreview(context: Record<string, unknown>, controller: unknown, attempt: Record<string, unknown>, pageId?: string): Promise<void>;
+    /** 卡片发布：释放预览排版会话（保留当前 blob URL） */
+    releaseCardPublishCoverPreviewSession(attempt: Record<string, unknown>): void;
+    /** 卡片发布：释放预览会话与 blob URL */
+    disposeCardPublishCoverPreview(attempt: Record<string, unknown>): void;
 }

@@ -283,3 +283,45 @@ describe('card-publish-bridge - frozen context', () => {
     expect(view.createCardPublishContext()).toEqual({ ok: false, reason: 'version-changed' });
   });
 });
+
+describe('card-publish-bridge - cover preview', () => {
+  it('renders once and captures the requested cover page without re-rendering', async () => {
+    const harness = createBridgeHarness();
+    const session = await harness.bridge.openPreview(context({
+      allPageIds: ['cover', 'page-1', 'page-2'],
+    }));
+
+    const cover = await session.capturePage('cover', { pixelRatio: 1 });
+    const firstPage = await session.capturePage('page-1', { pixelRatio: 1 });
+
+    expect(harness.renderCardPages).toHaveBeenCalledTimes(1);
+    expect(harness.capturePage).toHaveBeenCalledTimes(2);
+    expect(harness.capturePage.mock.calls[0][0]).toBe(harness.coverPage);
+    expect(harness.capturePage.mock.calls[0][1]).toMatchObject({
+      library: 'test-capture',
+      pixelRatio: 1,
+    });
+    expect(harness.capturePage.mock.calls[1][0]).toBe(harness.pages[0]);
+    expect(cover).toMatchObject({ pageId: 'cover', width: 1125, height: 1500 });
+    expect(firstPage).toMatchObject({ pageId: 'page-1', width: 1125, height: 1500 });
+
+    session.dispose();
+    session.dispose();
+    expect(harness.detach).toHaveBeenCalledTimes(1);
+    expect(harness.releasePageStyle).toHaveBeenCalledTimes(1);
+    expect(harness.releaseResources).toHaveBeenCalledTimes(1);
+    expect(harness.resetSession).toHaveBeenCalledTimes(1);
+  });
+
+  it('rejects captures after the preview session has been disposed', async () => {
+    const harness = createBridgeHarness();
+    const session = await harness.bridge.openPreview(context({
+      allPageIds: ['page-1'],
+    }));
+
+    session.dispose();
+
+    await expect(session.capturePage('page-1')).rejects.toThrow('封面预览已释放');
+    expect(harness.capturePage).not.toHaveBeenCalled();
+  });
+});
