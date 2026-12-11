@@ -54,6 +54,16 @@ interface AppleStyleViewContract {
     cardExportLastBatchInfo: Record<string, unknown> | null;
     /** 发布与分发按钮引用（集中控制模式显隐，B02 ①） */
     publishBtn: ObsidianElementLike | null;
+    /** 卡片发布：专用弹窗实例（关闭仅销毁展示层，请求语义由 attempt 状态决定） */
+    cardPublishModal: unknown;
+    /** 卡片发布：弹窗 DOM 控制器 */
+    cardPublishController: unknown;
+    /** 卡片发布：本次提交的冻结版本、状态与取消句柄 */
+    cardPublishAttempt: Record<string, unknown> | null;
+    /** 卡片发布：视图会话级上传缓存（key 含公众号账号与内容指纹） */
+    cardPublishUploadCache: Map<string, string> | null;
+    /** 卡片发布：上一次 uncertain 的 sourcePath::layoutKey；同版本重开需显式确认 */
+    cardPublishUncertainLayoutKey: string;
     /** 卡片预览：按笔记隔离的会话注册表（B01，懒建） */
     cardSessionRegistry: unknown;
     /** 卡片预览：编辑合并计时器（300ms，§5.6） */
@@ -85,6 +95,8 @@ interface AppleStyleViewContract {
     applyModeActionVisibility(): void;
     /** 设置按钮 tooltip/aria-label 随模式切换（B03） */
     updateSettingsButtonLabel(): void;
+    /** 发布按钮 tooltip/aria-label 随模式切换（卡片模式指向图片消息草稿） */
+    updatePublishButtonLabel(): void;
     getCardSessions(): unknown;
     getCardPreviewZoom(): number;
     applyCardPreviewZoom(): void;
@@ -223,4 +235,25 @@ interface AppleStyleViewContract {
     retryCardExportManifest(): Promise<void>;
     /** 卡片导出：视图释放（移除弹窗 DOM 与监听） */
     disposeCardExportModal(): void;
+    /** 卡片发布：冻结当前卡片上下文；版本不一致时不返回旧预览 */
+    createCardPublishContext(): { ok: true, context: Record<string, unknown> } | { ok: false, reason: string };
+    /** 卡片发布：一次 renderCardPages + 逐页 capture，逐页交给上传回调 */
+    runCardPublishBridge(context: Record<string, unknown>, options: {
+        pageIds: string[];
+        signal?: AbortSignal;
+        onPage: (item: Record<string, unknown>) => Promise<void> | void;
+        onProgress?: (event: Record<string, unknown>) => void;
+    }): Promise<{ ok: boolean, count: number }>;
+    /** 卡片发布：打开专用弹窗（不经过文章 HTML 拦截） */
+    showCardPublishModal(options?: Record<string, unknown>): unknown;
+    /** 卡片发布：按账号创建微信 API（单测可注入替身） */
+    createCardPublishApi(account: Record<string, unknown>): unknown;
+    /** 卡片发布：提交当前弹窗表单，只创建 newspic 草稿 */
+    startCardPublish(values?: Record<string, unknown>, controller?: unknown, context?: Record<string, unknown>): Promise<void>;
+    /** 卡片发布：关闭专用弹窗（关闭语义由 handleCardPublishModalClose 判断） */
+    closeCardPublishModal(): void;
+    /** 卡片发布：关闭时的取消/uncertain 分流 */
+    handleCardPublishModalClose(attempt: Record<string, unknown>): void;
+    /** 卡片发布：draft/add 前再次校验 layoutKey */
+    assertCardPublishLayoutCurrent(context: Record<string, unknown>): void;
 }

@@ -35,6 +35,7 @@ import { cardPageSelectionMethods } from './converter/card-page-selection.js';
 import { cardPreviewDiagnosticsMethods } from './converter/card-preview-diagnostics.js';
 import { cardSettingsMethods } from './converter/card-settings.js';
 import { cardExportBridgeMethods } from './converter/card-export-bridge.js';
+import { cardPublishBridgeMethods } from './converter/card-publish-bridge.js';
 import { cardExportMethods } from './converter/card-export-modal.js';
 import { cardExportModalViewMethods } from './converter/card-export-modal-view.js';
 import { aiLayoutPanelMethods } from './converter/ai-layout-panel.js';
@@ -339,6 +340,7 @@ Object.assign(
   cardPreviewDiagnosticsMethods,
   cardSettingsMethods,
   cardExportBridgeMethods,
+  cardPublishBridgeMethods,
   cardExportMethods,
   cardExportModalViewMethods,
   aiLayoutPanelMethods,

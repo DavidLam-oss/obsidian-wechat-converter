@@ -143,6 +143,22 @@ function createUploadStickerImageItem({ blob, fingerprint, displaySrc, name = ''
 }
 
 /**
+ * 卡片渲染产物：与上传项共用 Blob 上传路径，但来源标记为 render。
+ * @param {{blob:Blob, fingerprint:string, name?:string}} params
+ * @returns {StickerImageItem|null}
+ */
+function createRenderStickerImageItem({ blob, fingerprint, name = '' }) {
+  if (!blob || typeof fingerprint !== 'string' || !fingerprint.trim()) return null;
+  return {
+    source: 'render',
+    key: `render:${fingerprint.trim()}`,
+    uploadRef: { kind: 'blob', blob },
+    name: typeof name === 'string' ? name.trim() : '',
+    fingerprint: fingerprint.trim(),
+  };
+}
+
+/**
  * @param {{mediaId:string, accountId:string, displaySrc?:string, name?:string}} params
  * @returns {StickerImageItem|null}
  */
@@ -258,6 +274,7 @@ function reconcileStickerImageItems({
 export {
   createBodyStickerImageItem,
   createMaterialStickerImageItem,
+  createRenderStickerImageItem,
   createUploadStickerImageItem,
   getStickerImageItemSrc,
   isStickerImageItem,

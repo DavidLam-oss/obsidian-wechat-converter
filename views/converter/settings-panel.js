@@ -163,7 +163,7 @@ createSettingsPanel(container) {
   cardExportBtn.addClass('hidden');
   this.cardExportBtn = cardExportBtn;
 
-  // [同步] 按钮（始终显示；未配置账号时点击后引导去设置；卡片模式隐藏）
+  // [同步] 按钮（始终显示；未配置账号时点击后引导去设置；卡片模式改为创建图片消息草稿）
   this.publishBtn = createIconBtn('send', '发布与分发', () => this.showSyncModal());
 
   // 2. 创建悬浮设置层 (初始隐藏)

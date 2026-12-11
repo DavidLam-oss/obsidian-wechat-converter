@@ -45,6 +45,7 @@ const STYLE_FRAGMENTS = [
   "styles/wechat-settings.css",
   "styles/wechat-publish.css",
   "styles/sticker-publish.css",
+  "styles/card-publish.css",
   "styles/multi-platform.css",
   "styles/multi-platform-empty-state.css",
   "styles/settings-tabs.css",

@@ -174,6 +174,24 @@ describe('AppleStyleView - Card Export Modal (B05)', () => {
     expect(view.cardExportModal).toBeNull();
   });
 
+  it('打开并关闭卡片发布弹窗不改变导出选择，导出入口仍可用', () => {
+    const view = readyView(AppleStyleView);
+    view.plugin.settings.wechatAccounts = [{ id: 'acc-1', name: '账号1', appId: 'wx1', appSecret: 'sec1' }];
+    view.plugin.settings.defaultAccountId = 'acc-1';
+    const session = view.getCardSessions().getSession('notes/a.md');
+    view.cardPreviewOutcome.layoutKey = session.currentLayoutKey();
+    session.setSelection(['page-2']);
+
+    view.showCardPublishModal();
+    expect(view.cardPublishModal).not.toBeNull();
+    expect(view.getCardPageSelection()).toEqual(['page-2']);
+
+    view.closeCardPublishModal();
+    expect(view.cardPublishModal).toBeNull();
+    expect(view.getCardPageSelection()).toEqual(['page-2']);
+    expect(view.collectCardExportInput({}).ok).toBe(true);
+  });
+
   it('关闭后重开：恢复原任务（不新建重复任务）', () => {
     const view = readyView(AppleStyleView);
     const { session, snapshot } = withSession(view);

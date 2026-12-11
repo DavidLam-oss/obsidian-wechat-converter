@@ -194,6 +194,7 @@ type PanelShellMethodsContract = Pick<
     | 'showModeRenderFailure'
     | 'applyModeActionVisibility'
     | 'updateSettingsButtonLabel'
+    | 'updatePublishButtonLabel'
 >;
 
 type CardPreviewMethodsContract = Pick<
@@ -379,6 +380,22 @@ type WechatSyncActionMethodsContract = Pick<
 type WechatSyncModalMethodsContract = Pick<
     AppleStyleViewContract,
     | 'showSyncModal'
+>;
+
+type CardPublishBridgeMethodsContract = Pick<
+    AppleStyleViewContract,
+    | 'createCardPublishContext'
+    | 'runCardPublishBridge'
+>;
+
+type CardPublishActionMethodsContract = Pick<
+    AppleStyleViewContract,
+    | 'showCardPublishModal'
+    | 'createCardPublishApi'
+    | 'startCardPublish'
+    | 'closeCardPublishModal'
+    | 'handleCardPublishModalClose'
+    | 'assertCardPublishLayoutCurrent'
 >;
 
 type AiSettingsMethodsContract = Pick<

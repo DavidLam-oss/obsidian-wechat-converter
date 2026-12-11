@@ -1,0 +1,433 @@
+/*
+## 核心功能
+
+卡片模式「发到公众号草稿」弹窗样式：账号、标题/配文、局部页选择、输出摘要、
+进度、错误、uncertain 确认与移动端单列布局。
+
+## 输入
+
+接收 card-publish-content.js 的 DOM 结构、Obsidian 主题变量与项目配色 token。
+
+## 输出
+
+输出 icard-publish-* 选择器及响应式布局；构建后合并到 styles.css。
+
+## 定位
+
+位于 styles/，仅服务卡片发布弹窗，不改变文章/贴图发布样式。
+
+## 依赖
+
+关键依赖：Obsidian 主题变量、--apple-radius-* 与 --apple-success token。
+
+## 维护规则
+
+- 状态区默认隐藏，只有带 .is-visible 才显示；不确定态使用 warning 色。
+- 页列表内部滚动，底部操作区 sticky；移动端单列且按钮占满宽度。
+- 不依赖全局 .hidden，本弹窗自己的 .is-hidden 明确隐藏。
+*/
+
+.modal.icard-publish-modal {
+  width: min(620px, 92vw);
+  max-width: min(620px, 92vw);
+}
+
+.icard-publish-content {
+  padding-top: 0;
+}
+
+.icard-publish-modal .modal-title {
+  margin-bottom: 10px;
+}
+
+.icard-publish-body {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.icard-publish-section {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.icard-publish-label {
+  color: var(--text-normal);
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.icard-publish-field-header,
+.icard-publish-pages-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.icard-publish-pages-header {
+  align-items: center;
+}
+
+.icard-publish-pages-title {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+
+.icard-publish-count {
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 550;
+  white-space: nowrap;
+}
+
+.icard-publish-count.is-error,
+.icard-publish-count-value.is-error {
+  color: var(--text-error);
+}
+
+.icard-publish-count.is-empty {
+  color: var(--text-warning);
+}
+
+.icard-publish-account-single {
+  padding: 8px 10px;
+  color: var(--text-normal);
+  font-size: 12.5px;
+  background: var(--background-secondary);
+  border-radius: var(--apple-radius-md, 8px);
+}
+
+.icard-publish-account-select,
+.icard-publish-title-input,
+.icard-publish-content-input {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  color: var(--text-normal);
+  background: var(--background-primary);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--apple-radius-md, 8px);
+}
+
+.icard-publish-account-select,
+.icard-publish-title-input {
+  height: 34px;
+  padding: 0 10px;
+}
+
+.icard-publish-content-input {
+  min-height: 92px;
+  padding: 8px 10px;
+  line-height: 1.55;
+  resize: vertical;
+}
+
+.icard-publish-account-select:focus,
+.icard-publish-title-input:focus,
+.icard-publish-content-input:focus {
+  border-color: var(--interactive-accent);
+  outline: none;
+  box-shadow: 0 0 0 2px var(--interactive-accent-hover);
+}
+
+.icard-publish-hint {
+  color: var(--text-muted);
+  font-size: 11px;
+  line-height: 1.45;
+}
+
+.icard-publish-field-error {
+  display: none;
+  color: var(--text-error);
+  font-size: 11px;
+  line-height: 1.45;
+}
+
+.icard-publish-field-error.is-visible {
+  display: block;
+}
+
+.icard-publish-page-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.icard-publish-page-actions button {
+  min-height: 28px;
+  padding: 0 9px;
+  color: var(--text-muted);
+  font-size: 11.5px;
+  background: var(--background-secondary);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.icard-publish-page-actions button:hover:not(:disabled) {
+  color: var(--text-normal);
+  background: var(--background-modifier-hover);
+}
+
+.icard-publish-page-actions button:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+.icard-publish-page-actions .is-hidden,
+.icard-publish-first-20[hidden] {
+  display: none;
+}
+
+.icard-publish-page-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 252px;
+  padding: 4px;
+  overflow-y: auto;
+  background: var(--background-secondary);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--apple-radius-md, 8px);
+}
+
+.icard-publish-page-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 32px;
+  padding: 5px 8px;
+  color: var(--text-muted);
+  font-size: 12.5px;
+  text-align: left;
+  background: transparent;
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.icard-publish-page-row:hover {
+  background: var(--background-modifier-hover);
+}
+
+.icard-publish-page-row.is-on {
+  color: var(--text-normal);
+  background: var(--background-primary);
+}
+
+.icard-publish-page-row.is-cover {
+  box-shadow: inset 2px 0 0 var(--interactive-accent);
+}
+
+.icard-publish-page-mark {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  color: var(--interactive-accent);
+}
+
+.icard-publish-page-mark .svg-icon {
+  width: 14px;
+  height: 14px;
+}
+
+.icard-publish-page-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.icard-publish-cover-badge {
+  flex: 0 0 auto;
+  margin-left: auto;
+  padding: 1px 6px;
+  color: var(--interactive-accent);
+  font-size: 10px;
+  border: 1px solid var(--interactive-accent);
+  border-radius: 999px;
+}
+
+.icard-publish-page-feedback {
+  color: var(--text-muted);
+  font-size: 11px;
+  line-height: 1.45;
+}
+
+.icard-publish-page-feedback:empty {
+  display: none;
+}
+
+.icard-publish-summary {
+  padding: 9px 11px;
+  color: var(--text-muted);
+  font-size: 11.5px;
+  line-height: 1.5;
+  background: var(--background-secondary);
+  border-radius: var(--apple-radius-md, 8px);
+}
+
+.icard-publish-status,
+.icard-publish-progress,
+.icard-publish-error,
+.icard-publish-uncertain {
+  display: none;
+}
+
+.icard-publish-status.is-visible,
+.icard-publish-progress.is-visible,
+.icard-publish-error.is-visible,
+.icard-publish-uncertain.is-visible {
+  display: block;
+}
+
+.icard-publish-status {
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.icard-publish-status[data-state='success'] {
+  color: var(--apple-success, #34c759);
+}
+
+.icard-publish-status[data-state='uncertain'] {
+  color: var(--text-warning);
+}
+
+.icard-publish-status[data-state='failed'] {
+  color: var(--text-error);
+}
+
+.icard-publish-progress {
+  height: 5px;
+  overflow: hidden;
+  background: var(--background-modifier-border);
+  border-radius: 999px;
+}
+
+.icard-publish-progress-bar {
+  width: 0;
+  height: 100%;
+  background: var(--interactive-accent);
+  border-radius: inherit;
+  transition: width 120ms ease-out;
+}
+
+.icard-publish-error {
+  padding: 9px 11px;
+  color: var(--text-error);
+  font-size: 12px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  background: var(--background-modifier-error);
+  border-radius: var(--apple-radius-md, 8px);
+}
+
+.icard-publish-uncertain {
+  padding: 10px 12px;
+  color: var(--text-normal);
+  background: var(--background-modifier-warning, rgba(255, 159, 10, 0.12));
+  border: 1px solid var(--text-warning);
+  border-radius: var(--apple-radius-md, 8px);
+}
+
+.icard-publish-uncertain-title {
+  margin-bottom: 4px;
+  color: var(--text-warning);
+  font-size: 12.5px;
+  font-weight: 650;
+}
+
+.icard-publish-uncertain-desc {
+  margin-bottom: 8px;
+  color: var(--text-muted);
+  font-size: 11.5px;
+  line-height: 1.5;
+}
+
+.icard-publish-uncertain-check {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.icard-publish-footer {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 12px 0 2px;
+  background: var(--background-primary);
+  border-top: 1px solid var(--background-modifier-border);
+}
+
+.icard-publish-footer button {
+  min-width: 92px;
+  min-height: 34px;
+  padding: 0 14px;
+  border-radius: var(--apple-radius-md, 8px);
+  cursor: pointer;
+}
+
+.icard-publish-footer button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+@media (max-width: 600px) {
+  .modal.icard-publish-modal,
+  .modal.icard-publish-modal-mobile {
+    width: 100vw;
+    max-width: 100vw;
+    height: 100dvh;
+    max-height: 100dvh;
+    margin: 0;
+    border-radius: 0;
+  }
+
+  .icard-publish-modal .modal-content {
+    padding: 12px 14px 18px;
+  }
+
+  .icard-publish-field-header,
+  .icard-publish-pages-header {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .icard-publish-page-actions {
+    justify-content: flex-start;
+    width: 100%;
+  }
+
+  .icard-publish-page-list {
+    max-height: 38vh;
+  }
+
+  .icard-publish-page-row {
+    min-height: 36px;
+  }
+
+  .icard-publish-footer {
+    flex-direction: column-reverse;
+    gap: 6px;
+  }
+
+  .icard-publish-footer button {
+    width: 100%;
+    min-height: 38px;
+  }
+}

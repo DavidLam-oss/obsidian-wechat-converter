@@ -34,11 +34,19 @@ const STICKER_MAX_IMAGES = 20;
 /** 微信贴图标题字数上限 */
 const STICKER_MAX_TITLE_LENGTH = 20;
 
+/**
+ * 微信图片消息（newspic）草稿标题的官方上限。
+ * 贴图模式仍使用 STICKER_MAX_TITLE_LENGTH（20）作为产品上限；
+ * 卡片模式第一版按官方 32 字执行，第二版再统一贴图模式。
+ */
+const WECHAT_NEWSPIC_MAX_TITLE_LENGTH = 32;
+
 /** 微信贴图文案字数上限 */
 const STICKER_MAX_CONTENT_LENGTH = 1000;
 
 export {
   STICKER_MAX_IMAGES,
   STICKER_MAX_TITLE_LENGTH,
+  WECHAT_NEWSPIC_MAX_TITLE_LENGTH,
   STICKER_MAX_CONTENT_LENGTH,
 };

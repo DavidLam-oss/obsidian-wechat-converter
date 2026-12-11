@@ -33,6 +33,11 @@ import {
 } from './sticker-constants.js';
 import { processAllVideos as defaultProcessAllVideos } from './wechat-video.js';
 
+/** 按 Unicode 码点计数，避免 emoji 被 String.length 算成两个字符 */
+function countCodePoints(value) {
+  return Array.from(String(value || '')).length;
+}
+
 /**
  * @typedef {{ mediaId: string, fingerprint?: string, uploadedAt?: number }} CoverCacheEntry
  * @typedef {{ src: string, message?: string }} ImageUploadFailure
@@ -530,23 +535,35 @@ export function createWechatSyncService(deps) {
  * @param {string} options.title - 贴图标题
  * @param {string} [options.content=''] - 贴图纯文本描述
  * @param {string[]} options.imageMediaIds - 图片素材 media_id 列表
+ * @param {number} [options.maxTitleLength=STICKER_MAX_TITLE_LENGTH] - 标题产品上限
+ * @param {string} [options.titleLabel='微信贴图标题'] - 标题错误文案前缀
+ * @param {string} [options.contentLabel='微信贴图文案'] - 文案错误文案前缀
  * @returns {Promise<{ mediaId: string }>}
  */
-export async function syncStickerDraft({ account, api, title, content = '', imageMediaIds }) {
+export async function syncStickerDraft({
+  account,
+  api,
+  title,
+  content = '',
+  imageMediaIds,
+  maxTitleLength = STICKER_MAX_TITLE_LENGTH,
+  titleLabel = '微信贴图标题',
+  contentLabel = '微信贴图文案',
+}) {
   const stickerApi = /** @type {StickerApiLike} */ (api);
   if (!stickerApi || typeof stickerApi.createImageDraft !== 'function') {
     throw new Error('当前微信 API 实例未支持 createImageDraft 方法');
   }
   const normalizedTitle = String(title || '').trim();
   if (normalizedTitle.length === 0) {
-    throw new Error('微信贴图标题不能为空');
+    throw new Error(`${titleLabel}不能为空`);
   }
-  if (normalizedTitle.length > STICKER_MAX_TITLE_LENGTH) {
-    throw new Error(`微信贴图标题不能超过 ${STICKER_MAX_TITLE_LENGTH} 字`);
+  if (countCodePoints(normalizedTitle) > maxTitleLength) {
+    throw new Error(`${titleLabel}不能超过 ${maxTitleLength} 字`);
   }
   const normalizedContent = String(content || '');
-  if (normalizedContent.length > STICKER_MAX_CONTENT_LENGTH) {
-    throw new Error(`微信贴图文案不能超过 ${STICKER_MAX_CONTENT_LENGTH} 字`);
+  if (countCodePoints(normalizedContent) > STICKER_MAX_CONTENT_LENGTH) {
+    throw new Error(`${contentLabel}不能超过 ${STICKER_MAX_CONTENT_LENGTH} 字`);
   }
   if (!Array.isArray(imageMediaIds) || imageMediaIds.length === 0) {
     throw new Error('微信贴图至少需要 1 张图片');

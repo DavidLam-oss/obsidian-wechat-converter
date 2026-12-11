@@ -44,6 +44,10 @@ import { renderStickerPublishContent } from './sticker-publish-content.js';
 /** @type {WechatSyncModalMethodsContract & ThisType<AppleStyleViewContract>} */
 const wechatSyncModalMethods = {
 showSyncModal(options = {}) {
+  // 卡片模式不依赖文章 HTML；必须在 !currentHtml 拦截之前分流到专用弹窗。
+  if (this.previewMode === 'card') {
+    return this.showCardPublishModal(options);
+  }
   if (this.previewMode !== 'sticker' && !this.currentHtml) {
     new Notice(this.getMissingRenderNotice());
     return;

@@ -122,7 +122,9 @@ describe('AppleStyleView - Card Mode (B02)', () => {
     // B03：卡片模式也显示设置入口（打开卡片排版设置浮层），label 随模式切换
     expect(view.settingsBtn.classList.contains('hidden')).toBe(false);
     expect(view.cardExportBtn.classList.contains('hidden')).toBe(false);
-    expect(view.publishBtn.classList.contains('hidden')).toBe(true);
+    expect(view.publishBtn.classList.contains('hidden')).toBe(false);
+    expect(view.publishBtn.getAttribute('aria-label')).toBe('创建微信公众号图片消息草稿');
+    expect(view.publishBtn.getAttribute('title')).toBe('发到公众号草稿');
   });
 
   it('updateAiToolbarState 在 card 模式隐藏 AI 入口', () => {

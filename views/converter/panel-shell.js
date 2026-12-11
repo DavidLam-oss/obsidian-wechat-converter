@@ -492,7 +492,7 @@ showModeRenderFailure(label, error) {
 
 /**
  * 三模式操作按钮显隐的单一事实来源（B02 ①）。
- * article：全部可用；sticker：隐藏 AI/复制；card：仅显示禁用的卡片导出入口（B04/B05 接入前）。
+ * article：全部可用；sticker：隐藏 AI/复制；card：显示卡片导出与公众号草稿入口。
  */
 applyModeActionVisibility() {
   const mode = this.previewMode || 'article';
@@ -512,7 +512,8 @@ applyModeActionVisibility() {
   setVisible(this.settingsBtn, true);
   this.updateSettingsButtonLabel();
   setVisible(this.cardExportBtn, mode === 'card');
-  setVisible(this.publishBtn, mode !== 'card');
+  setVisible(this.publishBtn, true);
+  this.updatePublishButtonLabel();
   if (typeof this.updateAiToolbarState === 'function') this.updateAiToolbarState();
 }
 ,
@@ -524,6 +525,17 @@ updateSettingsButtonLabel() {
   const label = this.previewMode === 'card' ? '图片卡片排版设置' : '公众号排版样式设置';
   const el = /** @type {Element} */ (btn);
   el.setAttribute('aria-label', label);
+}
+,
+
+/** 发布按钮 tooltip/aria-label 随模式切换（卡片模式指向图片消息草稿） */
+updatePublishButtonLabel() {
+  const btn = /** @type {unknown} */ (this.publishBtn);
+  if (!btn || typeof btn !== 'object' || !('setAttribute' in btn)) return;
+  const isCard = this.previewMode === 'card';
+  const el = /** @type {Element} */ (btn);
+  el.setAttribute('aria-label', isCard ? '创建微信公众号图片消息草稿' : '发布与分发');
+  el.setAttribute('title', isCard ? '发到公众号草稿' : '发布与分发');
 }
 ,
 };

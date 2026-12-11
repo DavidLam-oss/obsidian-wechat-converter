@@ -132,6 +132,19 @@ describe('AppleStyleView - sync modal mobile UI', () => {
     expect(syncBtn.textContent).toBe('请先设置封面');
   });
 
+  it('should route card mode to the card publish modal before the missing render guard', () => {
+    view.previewMode = 'card';
+    view.currentHtml = null;
+    view.getMissingRenderNotice = vi.fn(() => '缺少渲染结果');
+    view.showCardPublishModal = vi.fn(() => 'card-publish-opened');
+
+    const result = view.showSyncModal();
+
+    expect(result).toBe('card-publish-opened');
+    expect(view.showCardPublishModal).toHaveBeenCalledTimes(1);
+    expect(view.getMissingRenderNotice).not.toHaveBeenCalled();
+  });
+
   it('should keep advanced options collapsed on mobile when cover exists', () => {
     const coverSrc = 'data:image/png;base64,abc';
     view.getFrontmatterPublishMeta = vi.fn(() => ({ excerpt: '', coverSrc }));

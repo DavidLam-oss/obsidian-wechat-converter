@@ -27,6 +27,7 @@
 
 import { describe, it, expect, vi } from 'vitest';
 import { syncStickerDraft } from '../services/wechat-sync.js';
+import { WechatAPI } from '../services/wechat-api.js';
 
 describe('wechat-sync - syncStickerDraft', () => {
   it('should call api.createImageDraft with account comments options', async () => {
@@ -139,5 +140,69 @@ describe('wechat-sync - syncStickerDraft', () => {
     ).rejects.toThrow('微信贴图最多支持 20 张图片');
 
     expect(mockApi.createImageDraft).not.toHaveBeenCalled();
+  });
+
+  it('should accept a 32-character card title and reject 33 characters', async () => {
+    const mockApi = {
+      createImageDraft: vi.fn().mockResolvedValue({ media_id: 'card-32' })
+    };
+
+    await syncStickerDraft({
+      account: { appId: 'wx123', appSecret: 'secret123' },
+      api: mockApi,
+      title: '字'.repeat(32),
+      content: '卡片配文',
+      imageMediaIds: ['m1'],
+      maxTitleLength: 32,
+      titleLabel: '微信卡片标题',
+      contentLabel: '微信卡片配文'
+    });
+    expect(mockApi.createImageDraft).toHaveBeenCalledTimes(1);
+
+    await expect(syncStickerDraft({
+      account: { appId: 'wx123', appSecret: 'secret123' },
+      api: mockApi,
+      title: '字'.repeat(33),
+      content: '卡片配文',
+      imageMediaIds: ['m1'],
+      maxTitleLength: 32,
+      titleLabel: '微信卡片标题',
+      contentLabel: '微信卡片配文'
+    })).rejects.toThrow('微信卡片标题不能超过 32 字');
+    expect(mockApi.createImageDraft).toHaveBeenCalledTimes(1);
+  });
+
+  it('should create a newspic article without forbidden article fields', async () => {
+    const api = new WechatAPI('wx123', 'secret123');
+    api.createDraft = vi.fn().mockResolvedValue({ media_id: 'draft-card' });
+
+    await api.createImageDraft({
+      title: '卡片标题',
+      content: '卡片配文',
+      imageMediaIds: ['m1', 'm2'],
+      needOpenComment: 1,
+      onlyFansCanComment: 0
+    });
+
+    expect(api.createDraft).toHaveBeenCalledTimes(1);
+    const article = api.createDraft.mock.calls[0][0];
+    expect(article).toEqual({
+      article_type: 'newspic',
+      title: '卡片标题',
+      content: '卡片配文',
+      need_open_comment: 1,
+      only_fans_can_comment: 0,
+      image_info: {
+        image_list: [
+          { image_media_id: 'm1' },
+          { image_media_id: 'm2' }
+        ]
+      }
+    });
+    expect(article).not.toHaveProperty('thumb_media_id');
+    expect(article).not.toHaveProperty('author');
+    expect(article).not.toHaveProperty('digest');
+    expect(article).not.toHaveProperty('content_source_url');
+    expect(article).not.toHaveProperty('cover_info');
   });
 });
