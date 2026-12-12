@@ -34,6 +34,7 @@ import { compileCustomCss } from './custom-css-compiler.js';
 import {
   prerenderCompiledPseudoElementsIntoHtml,
 } from './pseudo-element-renderer.js';
+import { protectHtmlSubtrees } from './html-subtree-protection.js';
 export {
   extractCustomCssFromMarkdown,
   normalizeCustomCssNotePath,
@@ -211,13 +212,19 @@ export function applyCompiledCustomCss(html, compiled, options = {}) {
       compiled.pseudoRules || [],
       compiled.counterConfig || { resets: [], increments: [] }
     );
-    const inlined = juice.inlineContent(pseudoResult.html, compiled.scopedCss, {
+    const mathProtection = protectHtmlSubtrees(pseudoResult.html, {
+      selector: 'mjx-container',
+      tokenPrefix: 'owc-math-protected',
+      markerAttribute: 'data-owc-math-protected',
+    });
+    const inlined = juice.inlineContent(mathProtection.html, compiled.scopedCss, {
       preserveImportant: options.preserveImportant !== false,
       removeStyleTags: options.removeStyleTags !== false,
       webResources: { images: false, svgs: false },
     });
+    const restoredHtml = mathProtection.restore(inlined);
     return {
-      html: unwrapRootContainer(inlined, rootClass),
+      html: unwrapRootContainer(restoredHtml, rootClass),
       applied: matchSummary.matchedRuleCount > 0 || pseudoResult.insertedCount > 0,
       diagnostics,
       sourceHash,

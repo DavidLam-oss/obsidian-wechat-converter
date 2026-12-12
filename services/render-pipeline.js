@@ -29,6 +29,7 @@
 import { interpolateMarkdownVariables } from './frontmatter-interpolator.js';
 import { decorateArticleHeadings } from './heading-style-renderer.js';
 import { findCustomTheme, getCustomThemeCss } from './custom-theme-adapter.js';
+import { ensureMathJaxLoaded, finishMathRender, isHostMathPreviewEnabled } from './math-renderer.js';
 
 /**
  * @typedef {{
@@ -74,7 +75,15 @@ export class NativeRenderPipeline {
       });
     }
 
+    const renderHostMath = isHostMathPreviewEnabled() && inputMarkdown.includes('$');
+    if (renderHostMath) {
+      await ensureMathJaxLoaded();
+    }
+
     let html = String(await this.nativeRenderer(inputMarkdown, context));
+    if (renderHostMath) {
+      await finishMathRender();
+    }
 
     let headingStyle = (typeof context.headingStyle === 'string' && context.headingStyle)
       || (typeof settings?.headingStyle === 'string' && settings.headingStyle)

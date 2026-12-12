@@ -175,6 +175,7 @@ function convertObsidianCalloutsToLegacy(container, converter) {
  * @param {boolean} [finalStage]
  */
 function sanitizeClassList(el, tagName, finalStage = false) {
+  if (el.closest?.('mjx-container')) return;
   const className = el.getAttribute('class');
   if (!className) return;
   const classes = className.split(/\s+/).filter(Boolean);
@@ -245,6 +246,7 @@ function pruneObsidianOnlyAttributes(container, { finalStage = false } = {}) {
   };
 
   Array.from(container.querySelectorAll('*')).forEach((el) => {
+    if (el.closest?.('mjx-container')) return;
     const tagName = el.tagName.toLowerCase();
     const allowed = getAllowedAttrs(tagName);
     const attrs = Array.from(el.attributes);

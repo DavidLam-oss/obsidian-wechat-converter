@@ -26,6 +26,8 @@
 */
 
 import { findCustomTheme, compileCustomThemeToAppleConfig } from './custom-theme-adapter.js';
+import { attachMathJaxTagBridge } from './math-jax-tags.js';
+import { isHostMathPreviewEnabled } from './math-renderer.js';
 
 /**
  * @typedef {Record<string, unknown> & { window?: RuntimeGlobal }} RuntimeGlobal
@@ -73,6 +75,36 @@ function asConstructor(value) {
 
 /** @type {((markdownIt: unknown) => void) | null} */
 let cachedMathPlugin = null;
+/** @type {'host'|'legacy'|''} */
+let cachedMathPluginMode = '';
+
+/**
+ * @param {boolean} hostMathEnabled
+ * @returns {Promise<((markdownIt: unknown) => void) | null>}
+ */
+async function loadMathPlugin(hostMathEnabled) {
+  const mode = hostMathEnabled ? 'host' : 'legacy';
+  if (cachedMathPlugin && cachedMathPluginMode === mode) return cachedMathPlugin;
+
+  let mathPlugin = null;
+  if (hostMathEnabled) {
+    const mathModule = await import('./markdown-it-math.js');
+    mathPlugin = mathModule.default || mathModule.markdownItMath || null;
+  } else {
+    await import('../lib/mathjax-plugin.js');
+    mathPlugin = getRuntimeValue(getRuntimeGlobal(), 'ObsidianWechatMath')
+      || getRuntimeValue(getRuntimeGlobal()?.window || null, 'ObsidianWechatMath')
+      || null;
+  }
+
+  if (typeof mathPlugin === 'function') {
+    cachedMathPlugin = /** @type {(markdownIt: unknown) => void} */ (mathPlugin);
+    cachedMathPluginMode = mode;
+    attachMathJaxTagBridge(cachedMathPlugin);
+    return cachedMathPlugin;
+  }
+  return null;
+}
 
 async function loadRuntimeDependencies() {
   const runtimeGlobal = getRuntimeGlobal();
@@ -98,15 +130,19 @@ async function loadRuntimeDependencies() {
     assignRuntimeGlobal('hljs', highlightLibrary);
   }
 
-  if (typeof getRuntimeValue(runtimeGlobal, 'ObsidianWechatMath') === 'undefined') {
-    await import('../lib/mathjax-plugin.js');
-    const mathPlugin = getRuntimeValue(runtimeGlobal, 'ObsidianWechatMath')
-      || getRuntimeValue(runtimeGlobal.window || null, 'ObsidianWechatMath')
-      || cachedMathPlugin;
-    if (typeof mathPlugin === 'function') {
-      cachedMathPlugin = mathPlugin;
-      assignRuntimeGlobal('ObsidianWechatMath', mathPlugin);
-    }
+  const hostMathEnabled = isHostMathPreviewEnabled();
+  const requestedMathMode = hostMathEnabled ? 'host' : 'legacy';
+  let mathPlugin = getRuntimeValue(runtimeGlobal, 'ObsidianWechatMath');
+  if (
+    hostMathEnabled
+    || typeof mathPlugin === 'undefined'
+    || (cachedMathPluginMode && cachedMathPluginMode !== requestedMathMode)
+  ) {
+    mathPlugin = await loadMathPlugin(hostMathEnabled);
+  }
+  if (typeof mathPlugin === 'function') {
+    attachMathJaxTagBridge(mathPlugin);
+    assignRuntimeGlobal('ObsidianWechatMath', mathPlugin);
   }
 
   if (typeof getRuntimeValue(runtimeGlobal, 'AppleTheme') === 'undefined') {

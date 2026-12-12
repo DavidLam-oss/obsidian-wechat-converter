@@ -28,6 +28,7 @@
 const fs = require('fs');
 const path = require('path');
 const { getBundledThemeSource } = require('./theme-runtime-source.js');
+const { attachMathJaxTagBridge } = require('../../services/math-jax-tags.js');
 
 function ensureDomGlobals() {
   if (typeof window === 'undefined') {
@@ -52,6 +53,9 @@ function bootstrapLegacyRuntime() {
   }
 
   require('../../lib/mathjax-plugin.js');
+  if (typeof window.ObsidianWechatMath === 'function') {
+    attachMathJaxTagBridge(window.ObsidianWechatMath);
+  }
 
   if (!window.AppleTheme) {
     const themeCode = getBundledThemeSource();

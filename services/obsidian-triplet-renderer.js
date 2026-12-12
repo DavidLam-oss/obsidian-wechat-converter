@@ -33,6 +33,7 @@ import { materializePastedExcalidrawSvg, normalizeAdjacentMarkdownBlockHeadings 
 import { getImageCaptionFromPath, materializeLocalMarkdownImages, preprocessImageSwipeCallouts } from './obsidian-triplet-renderer-images.js';
 import { preProcessVideoEmbeds } from './obsidian-triplet-renderer-videos.js';
 import { mountTripletRenderHost, releaseTripletRenderHost } from './triplet-render-host.js';
+import { fallbackUnlessMathHostUnavailable } from './math-host-error.js';
 import {
   countMermaidFencesInMarkdown,
   countPendingMermaidHosts,
@@ -588,9 +589,7 @@ function preRenderMathFormulas(markdown, converter) {
         const cleaned = rendered.replace(/^<p>|<\/p>$/g, '').trim();
         formulas.push({ placeholder, rendered: cleaned, isBlock: true });
         return placeholder;
-      } catch {
-        return match;
-      }
+      } catch (error) { return fallbackUnlessMathHostUnavailable(error, match); }
     });
 
     // Then, handle inline math ($...$) - single $ not $$.
@@ -601,9 +600,7 @@ function preRenderMathFormulas(markdown, converter) {
         const rendered = converter.md.renderInline(`$${formula}$`);
         formulas.push({ placeholder, rendered, isBlock: false });
         return `${prefix}${placeholder}`;
-      } catch {
-        return match;
-      }
+      } catch (error) { return fallbackUnlessMathHostUnavailable(error, match); }
     });
     return processed;
   }).join('');

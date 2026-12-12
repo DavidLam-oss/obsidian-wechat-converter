@@ -25,6 +25,7 @@
 
 import { compileCustomCss } from './custom-css-compiler.js';
 import { applyCompiledCustomCss } from './custom-css-inliner.js';
+import { protectHtmlSubtrees } from './html-subtree-protection.js';
 
 /**
  * 官方内置 8 套文章主题元信息清单
@@ -74,68 +75,11 @@ export function compileCustomThemeCss(token) {
  * @returns {{ html: string, restore: (targetHtml: string) => string }}
  */
 function protectBuiltinComponentSubtrees(html) {
-  if (typeof DOMParser === 'undefined' || !html) {
-    return { html, restore: (targetHtml) => targetHtml };
-  }
-  const hasProtectedClass = html.includes('owc-engagement-card')
-    || html.includes('code-snippet__fix')
-    || html.includes('code-snippet__export');
-  if (!hasProtectedClass) {
-    return { html, restore: (targetHtml) => targetHtml };
-  }
-
-  const doc = new DOMParser().parseFromString(`<div id="owc-theme-protect-root">${html}</div>`, 'text/html');
-  const root = doc.getElementById('owc-theme-protect-root');
-  if (!root) {
-    return { html, restore: (targetHtml) => targetHtml };
-  }
-
-  /** @type {Array<{ token: string, markup: string }>} */
-  const placeholders = [];
-  const protectedNodes = Array.from(
-    root.querySelectorAll('.owc-engagement-card, .code-snippet__fix, .code-snippet__export')
-  );
-  protectedNodes.forEach((node, index) => {
-    // 跳过已处于更外层受保护节点内部的后代
-    if (node.parentElement?.closest('.owc-engagement-card, .code-snippet__fix, .code-snippet__export')) {
-      return;
-    }
-    const token = `owc-protected-${index}`;
-    placeholders.push({ token, markup: node.outerHTML });
-    const marker = doc.createElement('span');
-    marker.setAttribute('data-owc-protected-block', token);
-    node.replaceWith(marker);
+  return protectHtmlSubtrees(html, {
+    selector: '.owc-engagement-card, .code-snippet__fix, .code-snippet__export',
+    tokenPrefix: 'owc-protected',
+    markerAttribute: 'data-owc-protected-block',
   });
-
-  if (placeholders.length === 0) {
-    return { html, restore: (targetHtml) => targetHtml };
-  }
-
-  // 读取替换后的内部 HTML 序列（不经过 innerHTML 赋值）
-  const protectedHtml = Array.from(root.childNodes)
-    .map((child) => (child.nodeType === 1 ? /** @type {Element} */ (child).outerHTML : (child.textContent || '')))
-    .join('');
-
-  return {
-    html: protectedHtml,
-    restore: (targetHtml) => {
-      const outDoc = new DOMParser().parseFromString(`<div id="owc-theme-restore-root">${targetHtml}</div>`, 'text/html');
-      const outRoot = outDoc.getElementById('owc-theme-restore-root');
-      if (!outRoot) return targetHtml;
-      placeholders.forEach(({ token, markup }) => {
-        const marker = outRoot.querySelector(`[data-owc-protected-block="${token}"]`);
-        if (!marker) return;
-        const fragDoc = new DOMParser().parseFromString(markup, 'text/html');
-        const restoredEl = fragDoc.body.firstElementChild;
-        if (restoredEl) {
-          marker.replaceWith(outDoc.importNode(restoredEl, true));
-        }
-      });
-      return Array.from(outRoot.childNodes)
-        .map((child) => (child.nodeType === 1 ? /** @type {Element} */ (child).outerHTML : (child.textContent || '')))
-        .join('');
-    },
-  };
 }
 
 /**

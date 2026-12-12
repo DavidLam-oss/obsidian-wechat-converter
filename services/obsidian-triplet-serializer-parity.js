@@ -25,7 +25,8 @@
 - 保持代码、链接、SVG 和公式边界的既有保护行为。
 */
 
-import { createHtmlContainer, getActiveDocument, htmlToText, setElementHtml } from './dom-utils.js';
+import { createHtmlContainer, getActiveDocument, getActiveWindow, htmlToText, setElementHtml } from './dom-utils.js';
+import { fallbackUnlessMathHostUnavailable } from './math-host-error.js';
 
 /**
  * @typedef {{
@@ -139,6 +140,59 @@ function normalizeMathPresentation(container) {
 
   const blockStyle = 'display:block; width:100%; margin:1em auto; text-align:center; max-width:100%; overflow-x:auto; -webkit-overflow-scrolling:touch;';
   const inlineStyle = 'display:inline-block; vertical-align:middle; transform:translateY(-0.12em); margin:0 1px; line-height:1;';
+  const chtmlInlineStyle = 'display:inline-block; margin:0 1px; line-height:1;';
+
+  /**
+   * @param {Element} el
+   * @param {string} styleText
+   */
+  const applyStyleText = (el, styleText) => {
+    const style = /** @type {HTMLElement} */ (el).style;
+    String(styleText || '').split(';').forEach((declaration) => {
+      const separator = declaration.indexOf(':');
+      if (separator <= 0) return;
+      const property = declaration.slice(0, separator).trim();
+      const value = declaration.slice(separator + 1).trim();
+      if (property && value) style.setProperty(property, value);
+    });
+  };
+
+  /**
+   * @param {Element} el
+   * @returns {boolean}
+   */
+  const isChtmlContainer = (el) => {
+    const jax = String(el.getAttribute('jax') || '').toLowerCase();
+    if (jax === 'chtml') return true;
+    if (el.querySelector('mjx-math')) return true;
+    return !el.querySelector('svg');
+  };
+
+  /**
+   * @param {Element} el
+   * @returns {string}
+   */
+  const getSafeVerticalAlign = (el) => {
+    const inlineValue = /** @type {HTMLElement} */ (el).style
+      .getPropertyValue('vertical-align')
+      .trim();
+    let value = inlineValue;
+    if (!value) {
+      try {
+        const computed = /** @type {{ verticalAlign?: unknown } | null} */ (
+          getActiveWindow()?.getComputedStyle(el) || null
+        );
+        value = typeof computed?.verticalAlign === 'string'
+          ? computed.verticalAlign.trim()
+          : '';
+      } catch {
+        value = '';
+      }
+    }
+    return /^(?:baseline|sub|super|middle|top|text-top|bottom|text-bottom|[-+]?(?:\d*\.)?\d+(?:px|pt|em|rem|ex|ch|%)?)$/i.test(value)
+      ? value
+      : '';
+  };
 
   /** @param {Element | null | undefined} el */
   const normalizeTopOffsets = (el) => {
@@ -163,15 +217,23 @@ function normalizeMathPresentation(container) {
   };
 
   container.querySelectorAll('mjx-container').forEach((mjx) => {
+    if (mjx.getAttribute('data-owc-math-normalized') === '1') return;
+    const originalVerticalAlign = getSafeVerticalAlign(mjx);
+    if (originalVerticalAlign && !mjx.hasAttribute('data-owc-math-valign')) {
+      mjx.setAttribute('data-owc-math-valign', originalVerticalAlign);
+    }
     const attrs = `${mjx.getAttribute('display') || ''} ${mjx.getAttribute('style') || ''}`.toLowerCase();
     const isBlock = attrs.includes('true') || attrs.includes('display: block') || attrs.includes('display:block');
-    const existing = String(mjx.getAttribute('style') || '');
-    const normalized = existing ? `${existing}${existing.trim().endsWith(';') ? '' : ';'}` : '';
-    mjx.setAttribute('style', `${normalized}${isBlock ? blockStyle : inlineStyle}`);
+    const chtml = isChtmlContainer(mjx);
+    applyStyleText(mjx, isBlock ? blockStyle : (chtml ? chtmlInlineStyle : inlineStyle));
+    mjx.setAttribute('data-owc-math-normalized', '1');
   });
 
   container.querySelectorAll('svg').forEach((svg) => {
     if (!looksLikeMathSvg(svg)) return;
+    if (svg.getAttribute('data-owc-math-svg-normalized') === '1') return;
+    const mathHost = svg.closest('mjx-container');
+    if (mathHost && isChtmlContainer(mathHost)) return;
     const svgStyle = String(svg.getAttribute('style') || '');
     let normalizedSvgStyle = svgStyle ? `${svgStyle}${svgStyle.trim().endsWith(';') ? '' : ';'}` : '';
     normalizedSvgStyle = normalizedSvgStyle.replace(/vertical-align\s*:\s*[^;]+;?/gi, '');
@@ -213,18 +275,15 @@ function normalizeMathPresentation(container) {
 
     normalizeTopOffsets(svg);
     Array.from(svg.querySelectorAll('[style*="top:"], [style*="top: "]')).forEach(normalizeTopOffsets);
+    svg.setAttribute('data-owc-math-svg-normalized', '1');
   });
 
   container.querySelectorAll('[data-owc-math="block"]').forEach((el) => {
-    const existing = String(el.getAttribute('style') || '');
-    const normalized = existing ? `${existing}${existing.trim().endsWith(';') ? '' : ';'}` : '';
-    el.setAttribute('style', `${normalized}${blockStyle}`);
+    applyStyleText(el, blockStyle);
   });
 
   container.querySelectorAll('[data-owc-math="inline"]').forEach((el) => {
-    const existing = String(el.getAttribute('style') || '');
-    const normalized = existing ? `${existing}${existing.trim().endsWith(';') ? '' : ';'}` : '';
-    el.setAttribute('style', `${normalized}${inlineStyle}`);
+    applyStyleText(el, inlineStyle);
   });
 }
 
@@ -340,8 +399,9 @@ function renderUnresolvedMathFormulas(container, converter) {
           textNode.replaceWith(fragment);
         }
       }
-    } catch {
-      // Keep original text if rendering fails
+    } catch (error) {
+      fallbackUnlessMathHostUnavailable(error, null);
+      // Keep original text only for content-level failures.
       continue;
     }
   }
@@ -431,7 +491,11 @@ function injectPreRenderedMathFormulas(html, formulas) {
       result = result.split(placeholder).join(rendered);
     }
   }
-  return result;
+  if (!result.includes('mjx-container')) return result;
+  const container = createHtmlContainer('div', result);
+  if (!container) return result;
+  normalizeMathPresentation(container);
+  return container.innerHTML;
 }
 
 export {

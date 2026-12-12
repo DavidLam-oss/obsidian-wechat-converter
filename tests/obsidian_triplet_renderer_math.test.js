@@ -26,6 +26,7 @@
 */
 
 import { describe, it, expect, vi } from 'vitest';
+import { MathHostUnavailableError } from '../services/math-host-error.js';
 vi.mock('obsidian', () => ({
   MarkdownRenderer: {
     async renderMarkdown(markdown, el) {
@@ -43,6 +44,9 @@ const {
   preprocessMarkdownForTriplet,
   renderObsidianTripletMarkdown,
 } = require('../services/obsidian-triplet-renderer');
+const {
+  renderUnresolvedMathFormulas,
+} = require('../services/obsidian-triplet-serializer-parity');
 
 describe('Obsidian Triplet Renderer math', () => {
   it('should preserve inline and block math markers inside fenced code blocks', async () => {
@@ -290,6 +294,49 @@ describe('Obsidian Triplet Renderer math', () => {
 
     // Should not crash, content should be preserved
     expect(html).toContain('Price');
+  });
+
+  it('should rethrow host-unavailable errors from pre-rendering', () => {
+    const converter = {
+      md: {
+        render() {
+          throw new MathHostUnavailableError('host math unavailable');
+        },
+      },
+    };
+
+    expect(() => preprocessMarkdownForTriplet('$$x$$', converter))
+      .toThrow(MathHostUnavailableError);
+  });
+
+  it('should rethrow host-unavailable errors while resolving math text nodes', () => {
+    const container = document.createElement('div');
+    container.innerHTML = '<p>Energy $E=mc^2$</p>';
+    const converter = {
+      md: {
+        renderInline() {
+          throw new MathHostUnavailableError('host math unavailable');
+        },
+      },
+    };
+
+    expect(() => renderUnresolvedMathFormulas(container, converter))
+      .toThrow(MathHostUnavailableError);
+  });
+
+  it('should keep original text for content-level formula errors', () => {
+    const container = document.createElement('div');
+    container.innerHTML = '<p>Energy $E=mc^2$</p>';
+    const converter = {
+      md: {
+        renderInline() {
+          throw new Error('bad tex');
+        },
+      },
+    };
+
+    expect(() => renderUnresolvedMathFormulas(container, converter)).not.toThrow();
+    expect(container.textContent).toContain('$E=mc^2$');
   });
 
   it('should preserve placeholders through real markdown-it rendering and inject correctly', async () => {
