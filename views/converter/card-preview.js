@@ -517,8 +517,13 @@ renderCardFailureState(outcome) {
   /** @type {Record<string, any> | null | undefined} */
   const typedOutcome = /** @type {any} */ (outcome);
   const reasons = Array.isArray(typedOutcome?.diagnostics) ? typedOutcome.diagnostics : [];
-  const message = reasons.length > 0
-    ? reasons.map((d) => String(d?.message || '')).filter(Boolean).join('；') || '布局未能收敛，请调整内容后重试。'
+  const messages = reasons
+    .map((d) => String(d?.message || '').trim())
+    .filter(Boolean)
+    .map((text) => text.replace(/[。；;]+$/u, '').trim())
+    .filter(Boolean);
+  const message = messages.length > 0
+    ? `${messages.join('；')}。`
     : '布局未能收敛，请调整内容后重试。';
   failure.createEl('div', { cls: 'icard-preview-empty-desc', text: message });
 }

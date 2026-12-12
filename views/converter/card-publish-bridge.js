@@ -2,7 +2,7 @@
 ## 核心功能
 
 卡片发布桥接：冻结发布上下文，一次 renderCardPages、按页序 capturePage，
-为每页生成 CardPublishImageItem；另提供弹窗内复用的封面预览会话。
+为每页生成 CardPublishImageItem。
 
 ## 输入
 
@@ -12,7 +12,7 @@ AppleStyleView 的卡片预览 outcome / 会话 / 排版设置，以及发布选
 ## 输出
 
 `createCardPublishBridge()` 纯生命周期工厂；`cardPublishBridgeMethods` 供 AppleStyleView 组装：
-`createCardPublishContext()`、`runCardPublishBridge()`、`openCardPublishCoverPreview()`。
+`createCardPublishContext()`、`runCardPublishBridge()`。
 
 ## 定位
 
@@ -28,7 +28,7 @@ AppleStyleView 的卡片预览 outcome / 会话 / 排版设置，以及发布选
 - 不调用 `createCardCaptureCallback`、`collectCardExportInput` 或 `createCardExporter`。
 - `renderCardPages` 只调用一次；`result.detach()` / `releasePageStyle` 只在 finally 执行。
 - 每页 capture 后立即交给 onPage；返回后把 Blob 引用置空，不积攒全量 Blob 数组。
-- 封面预览会话只排版一次，切换首图时复用同一 render result 重新捕获。
+- 不提供弹窗内封面预览；封面由第一张选中页按平台规则直接承担。
 */
 
 /* eslint-disable @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-return, @typescript-eslint/no-unsafe-argument -- reason: 视图方法组跨模块组合，预览 outcome/会话字段以动态结构持有 */
@@ -347,47 +347,7 @@ export function createCardPublishBridge(options = {}) {
     }
   }
 
-  /**
-   * 打开一次可复用的封面预览渲染会话：只排版一次，按需捕获任意已选页。
-   * 调用方必须在弹窗关闭或提交时 dispose。
-   * @param {Record<string, any>} context
-   * @param {{ signal?: AbortSignal }} [openOptions]
-   */
-  async function openPreview(context, openOptions = {}) {
-    const signal = openOptions.signal;
-    const pageCount = Array.isArray(context.allPageIds) ? context.allPageIds.length : 0;
-    const renderSession = await prepare(context, { signal, total: pageCount });
-    let disposed = false;
-
-    return {
-      pixelSize: renderSession.pixelSize,
-      /**
-       * @param {string} pageId
-       * @param {{ pixelRatio?: number, signal?: AbortSignal }} [captureOptions]
-       * @returns {Promise<{ blob: Blob, width: number, height: number, pageId: string }>}
-       */
-      async capturePage(pageId, captureOptions = {}) {
-        if (disposed) throw new Error('封面预览已释放');
-        const target = getPageTarget(renderSession.result, pageId);
-        if (!(target instanceof HTMLElement)) {
-          throw new Error(pageId === 'cover' ? '封面页未渲染' : `第 ${pageId} 页未渲染`);
-        }
-        const pixelRatio = Number(captureOptions.pixelRatio) > 0
-          ? Number(captureOptions.pixelRatio)
-          : 1;
-        const blob = await captureTarget(target, pixelRatio, captureOptions.signal || signal);
-        const size = computeSize(renderSession.size, pixelRatio);
-        return { blob, width: size.width, height: size.height, pageId };
-      },
-      dispose() {
-        if (disposed) return;
-        disposed = true;
-        renderSession.dispose();
-      },
-    };
-  }
-
-  return { run, openPreview };
+  return { run };
 }
 
 /** @type {CardPublishBridgeMethodsContract & ThisType<AppleStyleViewContract>} */
@@ -459,19 +419,6 @@ export const cardPublishBridgeMethods = {
     return bridge.run(context, options);
   },
 
-  /**
-   * 打开一次封面预览会话，只排版一次；弹窗关闭或提交时由 action 释放。
-   * @param {Record<string, any>} context
-   * @param {{ signal?: AbortSignal }} [options]
-   */
-  async openCardPublishCoverPreview(context, options = {}) {
-    const state = viewState(this);
-    const bridge = createCardPublishBridge({
-      app: state.app,
-      document: state.containerEl?.ownerDocument || (typeof window !== 'undefined' ? window.document : undefined),
-    });
-    return bridge.openPreview(context, options);
-  },
 };
 
 /* eslint-enable @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-return, @typescript-eslint/no-unsafe-argument -- reason: resume typed linting after view bridge */

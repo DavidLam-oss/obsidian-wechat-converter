@@ -386,7 +386,6 @@ type CardPublishBridgeMethodsContract = Pick<
     AppleStyleViewContract,
     | 'createCardPublishContext'
     | 'runCardPublishBridge'
-    | 'openCardPublishCoverPreview'
 >;
 
 type CardPublishActionMethodsContract = Pick<
@@ -397,12 +396,6 @@ type CardPublishActionMethodsContract = Pick<
     | 'closeCardPublishModal'
     | 'handleCardPublishModalClose'
     | 'assertCardPublishLayoutCurrent'
-    | 'createCardPublishPreviewUrl'
-    | 'revokeCardPublishPreviewUrl'
-    | 'startCardPublishCoverPreview'
-    | 'refreshCardPublishCoverPreview'
-    | 'releaseCardPublishCoverPreviewSession'
-    | 'disposeCardPublishCoverPreview'
 >;
 
 type AiSettingsMethodsContract = Pick<

@@ -1,7 +1,7 @@
 /*
 ## 核心功能
 
-卡片发布纯数据模型：标题/配文派生、Unicode 码点计数、自动省略截断、
+卡片发布纯数据模型：标题/配文派生、Unicode 码点计数、自动填充与超限阻断、
 页面选择规范化与提交前校验。
 
 ## 输入
@@ -25,8 +25,8 @@ Markdown、源路径、可选 CardDocument，以及用户在发布弹窗中编�
 
 ## 维护规则
 
-- 标题统一使用微信 newspic 的 32 字官方上限。
-- 只对自动填充值做省略截断；用户手动输入交给 `validateCardPublishInput` 阻断。
+- 卡片发布标题上限为 20 字；自动填充标题不截断，超限交给 `validateCardPublishInput` 显式阻断。
+- 自动配文仍按 300 字做句子边界截断；标题与配文的语义不同，不共用截断策略。
 - 页选择只过滤/排序，不静默截断到 20 张。
 */
 
@@ -38,16 +38,14 @@ import { countCodePoints } from './text-utils.js';
 import {
   STICKER_MAX_CONTENT_LENGTH,
   STICKER_MAX_IMAGES,
-  WECHAT_NEWSPIC_MAX_TITLE_LENGTH,
 } from './sticker-constants.js';
 
-export const CARD_PUBLISH_MAX_TITLE_LENGTH = WECHAT_NEWSPIC_MAX_TITLE_LENGTH;
+export const CARD_PUBLISH_MAX_TITLE_LENGTH = 20;
 export const CARD_PUBLISH_MAX_CONTENT_LENGTH = STICKER_MAX_CONTENT_LENGTH;
 export const CARD_PUBLISH_MAX_IMAGES = STICKER_MAX_IMAGES;
 export const CARD_PUBLISH_DEFAULT_CONTENT_LENGTH = 300;
 export const CARD_PUBLISH_MAX_IMAGE_BYTES = 10 * 1024 * 1024;
 export const CARD_PUBLISH_DEFAULT_COVER_CROP_ANCHOR = 'center';
-export const CARD_PUBLISH_DEFAULT_COVER_CROP_RATIO = '16_9';
 
 export const CARD_PUBLISH_COVER_CROP_RATIOS = Object.freeze([
   Object.freeze({ id: '1_1', label: '1:1', width: 1, height: 1 }),
@@ -132,20 +130,6 @@ export function buildCardPublishCoverInfo(input = {}) {
 }
 
 export { countCodePoints };
-
-/**
- * 按码点截断并补省略号；省略号计入上限。
- * @param {string} value
- * @param {number} max
- * @returns {string}
- */
-export function truncateWithEllipsis(value, max) {
-  const chars = Array.from(String(value || ''));
-  if (chars.length <= max) return chars.join('');
-  if (max <= 0) return '';
-  if (max === 1) return '…';
-  return `${chars.slice(0, max - 1).join('')}…`;
-}
 
 /**
  * 自动配文按句子边界截断；找不到边界时硬截并补省略号。
@@ -241,7 +225,7 @@ function filenameWithoutExtension(sourcePath) {
  * @returns {{
  *   title: string, content: string,
  *   titleSource: string, contentSource: string,
- *   titleTruncated: boolean, contentTruncated: boolean,
+ *   contentTruncated: boolean,
  * }}
  */
 export function buildCardPublishDefaults(input = {}) {
@@ -256,7 +240,7 @@ export function buildCardPublishDefaults(input = {}) {
   const filename = filenameWithoutExtension(String(input.sourcePath || ''));
   const titleSource = frontmatterTitle ? 'frontmatter' : heading ? 'h1' : filename ? 'filename' : 'fallback';
   const rawTitle = frontmatterTitle || heading || filename || '未命名卡片';
-  const title = truncateWithEllipsis(rawTitle, CARD_PUBLISH_MAX_TITLE_LENGTH);
+  const title = rawTitle;
 
   const description = markdownInlineToPlainText(fields.description || '');
   const excerpt = markdownInlineToPlainText(fields.excerpt || '');
@@ -270,7 +254,6 @@ export function buildCardPublishDefaults(input = {}) {
     content: truncatedContent.text,
     titleSource,
     contentSource,
-    titleTruncated: countCodePoints(rawTitle) > CARD_PUBLISH_MAX_TITLE_LENGTH,
     contentTruncated: truncatedContent.truncated,
   };
 }
@@ -308,7 +291,7 @@ export function getCardPublishCoverPageId(selectedPageIds) {
  * @returns {string}
  */
 export function getCardPublishPageLabel(pageId) {
-  if (String(pageId) === 'cover') return '封面';
+  if (String(pageId) === 'cover') return '封面页';
   const match = /^page-(\d+)$/.exec(String(pageId || ''));
   return match ? `第 ${Number(match[1])} 页` : String(pageId || '');
 }
@@ -335,17 +318,17 @@ export function validateCardPublishInput(input = {}) {
 
   if (titleLength === 0) errors.title = '标题不能为空';
   else if (titleLength > CARD_PUBLISH_MAX_TITLE_LENGTH) {
-    errors.title = `标题不能超过 ${CARD_PUBLISH_MAX_TITLE_LENGTH} 字（当前 ${titleLength} 字）`;
+    errors.title = `标题不能超过 ${CARD_PUBLISH_MAX_TITLE_LENGTH} 字`;
   }
 
   if (contentLength === 0) errors.content = '配文不能为空';
   else if (contentLength > CARD_PUBLISH_MAX_CONTENT_LENGTH) {
-    errors.content = `配文不能超过 ${CARD_PUBLISH_MAX_CONTENT_LENGTH} 字（当前 ${contentLength} 字）`;
+    errors.content = `配文不能超过 ${CARD_PUBLISH_MAX_CONTENT_LENGTH} 字`;
   }
 
   if (pageIds.length === 0) errors.pages = '至少选择 1 张图片';
   else if (pageIds.length > CARD_PUBLISH_MAX_IMAGES) {
-    errors.pages = `最多选择 ${CARD_PUBLISH_MAX_IMAGES} 张图片（当前 ${pageIds.length} 张）`;
+    errors.pages = `最多选择 ${CARD_PUBLISH_MAX_IMAGES} 张图片`;
   }
 
   return {

@@ -154,7 +154,7 @@ describe('card-publish-draft', () => {
 
     await expect(session.addImage(makeItem(1, {
       blob: { size: CARD_PUBLISH_MAX_IMAGE_BYTES + 1 },
-    }))).rejects.toThrow('第 1 张（封面）压缩到最低 JPEG 质量后仍超过微信单张 10MB 限制');
+    }))).rejects.toThrow('第 1 张（封面页）压缩到最低 JPEG 质量后仍超过微信单张 10MB 限制');
     expect(imageOptimizer).toHaveBeenCalledTimes(1);
     expect(api.uploadCover).not.toHaveBeenCalled();
     expect(api.createImageDraft).not.toHaveBeenCalled();

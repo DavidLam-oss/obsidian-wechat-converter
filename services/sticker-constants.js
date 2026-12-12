@@ -34,7 +34,7 @@ const STICKER_MAX_IMAGES = 20;
 
 /**
  * 微信图片消息（newspic）草稿标题的官方上限。
- * 贴图与卡片模式统一使用该上限，避免两套不一致的规则。
+ * 贴图模式使用该上限；卡片发布在 card-publish-model.js 中采用更严格的 20 字产品上限。
  */
 const WECHAT_NEWSPIC_MAX_TITLE_LENGTH = 32;
 const STICKER_MAX_TITLE_LENGTH = WECHAT_NEWSPIC_MAX_TITLE_LENGTH;

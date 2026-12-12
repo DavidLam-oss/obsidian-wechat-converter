@@ -408,7 +408,7 @@ div.modal.wechat-sync-shell-mobile div.modal-content.wechat-sync-modal-mobile {
   margin: auto 0 0;
   padding: 14px 0 0;
   border-top: none;
-  background: transparent;
+  background: var(--background-primary);
 }
 
 .wechat-feishu-publish-shell .wechat-modal-buttons {

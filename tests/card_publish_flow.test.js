@@ -101,19 +101,6 @@ function createReadyView(AppleStyleView, overrides = {}) {
     }
     return { ok: true, count: options.pageIds.length };
   });
-  const coverPreviewDispose = vi.fn();
-  view.openCardPublishCoverPreview = vi.fn(async () => ({
-    pixelSize: { width: 1125, height: 1500 },
-    capturePage: vi.fn(async (pageId) => ({
-      pageId,
-      blob: { size: 128, type: 'image/png' },
-      width: 1125,
-      height: 1500,
-    })),
-    dispose: coverPreviewDispose,
-  }));
-  view.createCardPublishPreviewUrl = vi.fn(() => 'blob:card-preview');
-  view.revokeCardPublishPreviewUrl = vi.fn();
   if (overrides.api) {
     view.createCardPublishApi = vi.fn(() => overrides.api);
   }
@@ -145,7 +132,7 @@ describe('AppleStyleView - Card Publish Flow', () => {
     vi.restoreAllMocks();
   });
 
-  it('opens a card-only modal with derived title, content, pages, and output summary', () => {
+  it('opens a card-only modal with derived title, content, and pages', () => {
     const { view } = createReadyView(AppleStyleView);
     view.showCardPublishModal();
 
@@ -155,33 +142,147 @@ describe('AppleStyleView - Card Publish Flow', () => {
     expect(modal.contentEl.querySelectorAll('.icard-publish-page-row')).toHaveLength(2);
     expect(modal.contentEl.querySelector('.icard-publish-title-input').value).toBe('卡片标题');
     expect(modal.contentEl.querySelector('.icard-publish-content-input').value).toBe('第一段配文。');
-    const summary = modal.contentEl.querySelector('.icard-publish-summary').textContent;
-    expect(summary).toContain('输出 3:4');
-    expect(summary).toContain('1125 × 1500');
-    expect(summary).toContain('第 1 张（第 1 页）将作为公众号封面');
+    expect(modal.contentEl.querySelector('.icard-publish-title .icard-publish-count').textContent)
+      .toBe('4/20');
+    expect(modal.contentEl.querySelector('.icard-publish-content-field .icard-publish-count').textContent)
+      .toBe('6/1000');
+    expect(modal.contentEl.querySelector('.icard-publish-title-input').getAttribute('aria-describedby'))
+      .toBe('icard-publish-title-error');
+    expect(modal.contentEl.querySelector('.icard-publish-content-input').getAttribute('aria-describedby'))
+      .toBe('icard-publish-content-error');
+    expect(modal.contentEl.querySelector('.icard-publish-selection-top')).toBeNull();
+    expect(modal.contentEl.querySelector('.icard-publish-cover-preview-frame')).toBeNull();
+    expect(modal.contentEl.querySelector('.icard-publish-pages .icard-publish-page-list')).not.toBeNull();
+    expect(modal.contentEl.querySelector('.icard-publish-page-count').textContent).toBe('已选 2/20');
+    expect(modal.contentEl.querySelector('.icard-publish-cover-badge')).toBeNull();
+    expect(modal.contentEl.querySelector('.icard-publish-select-all').hidden).toBe(false);
+    expect(modal.contentEl.querySelector('.icard-publish-first-20').hidden).toBe(true);
+    expect(modal.contentEl.querySelector('.icard-publish-selection-meta')).toBeNull();
+    expect(modal.contentEl.querySelector('.icard-publish-summary')).toBeNull();
+    expect(modal.contentEl.querySelector('.icard-publish-cover-meta')).toBeNull();
+    expect(modal.contentEl.querySelector('.icard-publish-page-feedback')).toBeNull();
+    const footer = modal.contentEl.querySelector('.icard-publish-footer');
+    expect(footer).not.toBeNull();
+    expect(footer.parentElement).toBe(modal.contentEl);
+    expect(footer.classList.contains('wechat-modal-buttons')).toBe(true);
+    expect(modal.contentEl.querySelector('.icard-publish-body .icard-publish-footer')).toBeNull();
   });
 
-  it('shows cover crop preview, switches anchor/ratio, and sends cover_info', async () => {
+  it('keeps an overlong automatic title and blocks publishing until the user shortens it', () => {
+    const { view } = createReadyView(AppleStyleView);
+    const longTitle = '字'.repeat(25);
+    view.cardPreviewPendingInput = {
+      ...view.cardPreviewPendingInput,
+      markdown: `# ${longTitle}\n\n第一段配文。`,
+    };
+    view.showCardPublishModal();
+
+    const modal = modalMock.getLast();
+    const titleInput = modal.contentEl.querySelector('.icard-publish-title-input');
+    const titleError = modal.contentEl.querySelector('.icard-publish-title .icard-publish-field-error');
+    const createBtn = modal.contentEl.querySelector('.icard-publish-create');
+    expect(titleInput.value).toBe(longTitle);
+    expect(titleInput.value.endsWith('…')).toBe(false);
+    expect(titleError.textContent).toContain('20');
+    expect(titleError.classList.contains('is-a11y-only')).toBe(true);
+    expect(createBtn.disabled).toBe(true);
+
+    titleInput.value = '字'.repeat(20);
+    titleInput.dispatchEvent(new Event('input'));
+    expect(titleError.textContent).toBe('');
+    expect(createBtn.disabled).toBe(false);
+  });
+
+  it('starts with all pages selected and expresses over-limit only through the count', () => {
+    const { view } = createReadyView(AppleStyleView);
+    view.cardPreviewOutcome = {
+      ...view.cardPreviewOutcome,
+      pageCount: 21,
+      pages: Array.from({ length: 21 }, () => createObsidianLikeElement()),
+    };
+    view.showCardPublishModal();
+
+    const modal = modalMock.getLast();
+    const pageCount = modal.contentEl.querySelector('.icard-publish-page-count');
+    const pageError = modal.contentEl.querySelector('.icard-publish-selection .icard-publish-field-error');
+    const createBtn = modal.contentEl.querySelector('.icard-publish-create');
+    expect(pageCount.textContent).toBe('已选 21/20');
+    expect(pageCount.classList.contains('is-error')).toBe(true);
+    expect(pageError.textContent).toContain('20');
+    expect(pageError.classList.contains('is-a11y-only')).toBe(true);
+    expect(createBtn.disabled).toBe(true);
+    expect(modal.contentEl.querySelector('.icard-publish-select-all').hidden).toBe(true);
+    expect(modal.contentEl.querySelector('.icard-publish-first-20').hidden).toBe(false);
+
+    modal.contentEl.querySelector('[data-page="page-21"]').click();
+    expect(pageCount.textContent).toBe('已选 20/20');
+    expect(pageCount.classList.contains('is-error')).toBe(false);
+    expect(pageError.textContent).toBe('');
+    expect(createBtn.disabled).toBe(false);
+
+    modal.contentEl.querySelector('.icard-publish-first-20').click();
+    expect(pageCount.textContent).toBe('已选 20/20');
+    expect(pageError.textContent).toBe('');
+    expect(createBtn.disabled).toBe(false);
+  });
+
+  it('uses the shared account select affordance when multiple accounts exist', () => {
+    const { view } = createReadyView(AppleStyleView, {
+      settings: {
+        wechatAccounts: [
+          { id: 'acc-1', name: '账号1', appId: 'wx1', appSecret: 'sec1' },
+          { id: 'acc-2', name: '账号2', appId: 'wx2', appSecret: 'sec2' },
+        ],
+      },
+    });
+    view.showCardPublishModal();
+
+    const select = modalMock.getLast().contentEl.querySelector('select');
+    expect(select?.classList.contains('wechat-account-select')).toBe(true);
+    expect(select?.classList.contains('icard-publish-account-select')).toBe(true);
+    expect(select?.closest('.icard-publish-account')?.querySelector('.icard-publish-label')?.textContent)
+      .toBe('账号');
+    expect(select?.querySelector('option[value="acc-1"]')?.textContent).toBe('账号1 (默认)');
+  });
+
+  it('shows one merged processing progress track', () => {
+    const { view } = createReadyView(AppleStyleView);
+    view.showCardPublishModal();
+
+    const modal = modalMock.getLast();
+    const controller = view.cardPublishController;
+    const panel = modal.contentEl.querySelector('.icard-publish-progress-panel');
+    const fill = modal.contentEl.querySelector('.icard-publish-progress-bar');
+
+    controller.setProgress({ stage: 'preparing', current: 0, total: 4 });
+    expect(panel.classList.contains('is-active')).toBe(true);
+    expect(fill.style.width).toBe('0%');
+    expect(modal.contentEl.querySelector('[data-stage]')).toBeNull();
+
+    controller.setProgress({ stage: 'capturing', current: 1, total: 4 });
+    expect(fill.style.width).toBe('25%');
+    expect(modal.contentEl.querySelector('.icard-publish-status').textContent)
+      .toBe('正在处理第 1 / 4 张...');
+
+    controller.setProgress({ stage: 'uploading', current: 1, total: 4 });
+    expect(fill.style.width).toBe('25%');
+    expect(modal.contentEl.querySelector('.icard-publish-status').textContent)
+      .toBe('正在上传第 1 / 4 张...');
+
+    controller.setProgress({ stage: 'creatingDraft', current: 4, total: 4 });
+    expect(fill.style.width).toBe('100%');
+    expect(modal.contentEl.querySelector('.icard-publish-status').textContent).toBe('正在创建草稿...');
+  });
+
+  it('does not show a cover picker and sends centered cover_info', async () => {
     const { view } = createReadyView(AppleStyleView, { api });
     view.showCardPublishModal();
 
     const modal = modalMock.getLast();
-    await vi.waitFor(() => {
-      expect(modal.contentEl.querySelector('.icard-publish-cover-preview-image').classList.contains('is-visible'))
-        .toBe(true);
-    });
-    expect(modal.contentEl.querySelectorAll('.icard-publish-cover-ratio')).toHaveLength(3);
-    expect(modal.contentEl.querySelectorAll('.icard-publish-cover-anchor')).toHaveLength(3);
-    expect(modal.contentEl.querySelector('[data-anchor="center"]').classList.contains('is-on')).toBe(true);
-    expect(modal.contentEl.querySelector('.icard-publish-cover-ratio[data-ratio="16_9"]').classList.contains('is-on')).toBe(true);
-    expect(modal.contentEl.querySelector('.icard-publish-cover-preview-frame').getAttribute('data-ratio'))
-      .toBe('16_9');
-
-    modal.contentEl.querySelector('[data-anchor="top"]').click();
-    modal.contentEl.querySelector('.icard-publish-cover-ratio[data-ratio="1_1"]').click();
-    expect(view.cardPublishController.getValues().coverCropAnchor).toBe('top');
-    expect(modal.contentEl.querySelector('.icard-publish-cover-preview-frame').getAttribute('data-ratio'))
-      .toBe('1_1');
+    expect(modal.contentEl.querySelector('.icard-publish-cover-preview-frame')).toBeNull();
+    expect(modal.contentEl.querySelector('.icard-publish-cover-badge')).toBeNull();
+    expect(modal.contentEl.querySelector('.icard-publish-cover')).toBeNull();
+    expect(modal.contentEl.querySelector('.icard-publish-cover-meta')).toBeNull();
 
     modal.contentEl.querySelector('.icard-publish-create').click();
     await vi.waitFor(() => {
@@ -189,9 +290,9 @@ describe('AppleStyleView - Card Publish Flow', () => {
     });
     expect(api.createImageDraft.mock.calls[0][0].coverInfo).toEqual({
       crop_percent_list: [
-        { ratio: '1_1', x1: '0', y1: '0', x2: '1', y2: '0.75' },
-        { ratio: '16_9', x1: '0', y1: '0', x2: '1', y2: '0.421875' },
-        { ratio: '2.35_1', x1: '0', y1: '0', x2: '1', y2: '0.319149' },
+        { ratio: '1_1', x1: '0', y1: '0.125', x2: '1', y2: '0.875' },
+        { ratio: '16_9', x1: '0', y1: '0.289063', x2: '1', y2: '0.710938' },
+        { ratio: '2.35_1', x1: '0', y1: '0.340426', x2: '1', y2: '0.659574' },
       ],
     });
   });
@@ -213,6 +314,7 @@ describe('AppleStyleView - Card Publish Flow', () => {
     expect(modal.contentEl.querySelector('.icard-publish-title-input').disabled).toBe(true);
     expect(modal.contentEl.querySelector('.icard-publish-content-input').disabled).toBe(true);
     expect(modal.contentEl.querySelector('.icard-publish-create').disabled).toBe(true);
+    expect(modal.contentEl.querySelector('.icard-publish-create').textContent).toBe('创建草稿');
 
     await vi.waitFor(() => {
       expect(api.createImageDraft).toHaveBeenCalledTimes(1);
@@ -225,6 +327,10 @@ describe('AppleStyleView - Card Publish Flow', () => {
       imageMediaIds: ['media-1', 'media-2'],
     });
     expect(view.cardPublishController.getState()).toBe('success');
+    expect(modal.contentEl.querySelector('.icard-publish-progress-panel').classList.contains('is-visible'))
+      .toBe(true);
+    expect(modal.contentEl.querySelector('.icard-publish-progress-bar').style.width).toBe('100%');
+    expect(modal.contentEl.querySelector('.icard-publish-create').textContent).toBe('创建草稿');
 
     // 发布页选择是局部状态：导出会话仍保持进入弹窗前的选择，导出入口继续可用。
     expect(session.getValidSelection().pageIds).toEqual(['page-2']);
@@ -246,8 +352,11 @@ describe('AppleStyleView - Card Publish Flow', () => {
     expect(view.cardPublishUncertainLayoutKey).toContain('notes/a.md::');
     expect(modal.contentEl.querySelector('.icard-publish-uncertain').classList.contains('is-visible'))
       .toBe(true);
+    expect(modal.contentEl.querySelector('.icard-publish-progress-panel').classList.contains('is-visible'))
+      .toBe(false);
+    expect(modal.contentEl.querySelector('.icard-publish-status').textContent).toBe('');
     expect(createBtn.disabled).toBe(true);
-    expect(createBtn.textContent).toBe('请先确认草稿箱');
+    expect(createBtn.textContent).toBe('创建草稿');
 
     view.closeCardPublishModal();
     view.showCardPublishModal();
@@ -255,6 +364,8 @@ describe('AppleStyleView - Card Publish Flow', () => {
     const reopenedCreate = reopened.contentEl.querySelector('.icard-publish-create');
     expect(reopened.contentEl.querySelector('.icard-publish-uncertain').classList.contains('is-visible'))
       .toBe(true);
+    expect(reopened.contentEl.querySelector('.icard-publish-progress-panel').classList.contains('is-visible'))
+      .toBe(false);
     expect(reopenedCreate.disabled).toBe(true);
     expect(api.createImageDraft).toHaveBeenCalledTimes(1);
 
@@ -262,7 +373,7 @@ describe('AppleStyleView - Card Publish Flow', () => {
     confirm.checked = true;
     confirm.dispatchEvent(new Event('change'));
     expect(reopenedCreate.disabled).toBe(false);
-    expect(reopenedCreate.textContent).toBe('重新创建草稿');
+    expect(reopenedCreate.textContent).toBe('创建草稿');
     expect(api.createImageDraft).toHaveBeenCalledTimes(1);
   });
 

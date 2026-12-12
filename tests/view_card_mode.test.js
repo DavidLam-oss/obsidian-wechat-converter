@@ -214,7 +214,10 @@ describe('AppleStyleView - Card Mode (B02)', () => {
     });
     view.runCardLayoutPipeline = vi.fn(async (ctx) => ({
       ok: false,
-      diagnostics: [{ blockId: '', reason: 'oversized-atomic', message: '布局在 3 轮内未能消除溢出' }],
+      diagnostics: [
+        { blockId: '', reason: 'oversized-atomic', message: '布局在 3 轮内未能消除溢出。' },
+        { blockId: 'table-1', reason: 'oversized-atomic', message: '单元过大无法在单页内布局（首单元 426px > 页高 416px）。' },
+      ],
       pageCount: 0,
       layoutKey: ctx.layoutKey,
     }));
@@ -222,7 +225,7 @@ describe('AppleStyleView - Card Mode (B02)', () => {
     await view.renderCardPreview();
     expect(view.previewContainer.querySelector('.icard-preview-empty-title')?.textContent).toBe('卡片排版失败');
     expect(view.previewContainer.querySelector('.icard-preview-empty-desc')?.textContent)
-      .toContain('布局在 3 轮内未能消除溢出');
+      .toBe('布局在 3 轮内未能消除溢出；单元过大无法在单页内布局（首单元 426px > 页高 416px）。');
   });
 
   it('编辑合并：连续 scheduleCardPreviewUpdate 只在停顿后触发一次渲染', async () => {

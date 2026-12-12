@@ -1,7 +1,7 @@
 /*
 ## 核心功能
 
-验证卡片发布纯数据模型：标题/配文派生、Unicode 码点计数、自动截断、
+验证卡片发布纯数据模型：标题/配文派生、Unicode 码点计数、自动填充与超限阻断、
 Markdown 转纯文本、页选择规范化与提交前边界校验。
 
 ## 输入
@@ -22,7 +22,7 @@ Markdown 转纯文本、页选择规范化与提交前边界校验。
 
 ## 维护规则
 
-- 标题/配文优先级、限制值和截断语义变化时同步更新断言。
+- 标题/配文优先级、限制值、自动填充和截断语义变化时同步更新断言。
 - 测试只使用纯数据，不依赖 Obsidian/DOM/网络。
 */
 
@@ -42,7 +42,6 @@ import {
   normalizeCardPublishCoverCropAnchor,
   normalizeSelectedPageIds,
   truncateAutoContent,
-  truncateWithEllipsis,
   validateCardPublishInput,
 } from '../services/card-publish-model.js';
 
@@ -97,20 +96,25 @@ describe('card-publish-model - defaults', () => {
     expect(result.titleSource).toBe('h1');
   });
 
-  it('truncates automatic titles to 32 code points with ellipsis', () => {
+  it('keeps overlong automatic titles intact so validation can block publishing', () => {
+    const title = '字'.repeat(25);
     const result = buildCardPublishDefaults({
-      markdown: `# ${'字'.repeat(40)}`,
+      markdown: `# ${title}`,
       sourcePath: 'notes/demo.md',
     });
-    expect(countCodePoints(result.title)).toBe(CARD_PUBLISH_MAX_TITLE_LENGTH);
-    expect(result.title.endsWith('…')).toBe(true);
-    expect(result.titleTruncated).toBe(true);
+    expect(result.title).toBe(title);
+    expect(countCodePoints(result.title)).toBe(25);
+    expect(validateCardPublishInput({
+      title: result.title,
+      content: '配文',
+      selectedPageIds: ['page-1'],
+      allPageIds: ['page-1'],
+    }).ok).toBe(false);
   });
 
   it('counts emoji by code point rather than UTF-16 units', () => {
     expect(countCodePoints('😀')).toBe(1);
     expect(countCodePoints('字😀')).toBe(2);
-    expect(truncateWithEllipsis('😀'.repeat(40), 32)).toBe(`${'😀'.repeat(31)}…`);
   });
 
   it('derives content from description, excerpt, or first paragraph', () => {
@@ -163,31 +167,32 @@ describe('card-publish-model - defaults', () => {
 describe('card-publish-model - validation', () => {
   const allPageIds = ['cover', 'page-1', 'page-2'];
 
-  it('accepts title 32 and rejects 33 by code point', () => {
+  it('accepts a 20-character title and rejects 21 by code point', () => {
+    expect(CARD_PUBLISH_MAX_TITLE_LENGTH).toBe(20);
     expect(validateCardPublishInput({
-      title: '字'.repeat(32),
+      title: '字'.repeat(CARD_PUBLISH_MAX_TITLE_LENGTH),
       content: '配文',
       selectedPageIds: ['page-1'],
       allPageIds,
     }).ok).toBe(true);
 
     const tooLong = validateCardPublishInput({
-      title: '字'.repeat(33),
+      title: '字'.repeat(CARD_PUBLISH_MAX_TITLE_LENGTH + 1),
       content: '配文',
       selectedPageIds: ['page-1'],
       allPageIds,
     });
     expect(tooLong.ok).toBe(false);
-    expect(tooLong.errors.title).toContain('32');
+    expect(tooLong.errors.title).toContain('20');
 
     expect(validateCardPublishInput({
-      title: '😀'.repeat(32),
+      title: '😀'.repeat(CARD_PUBLISH_MAX_TITLE_LENGTH),
       content: '配文',
       selectedPageIds: ['page-1'],
       allPageIds,
     }).ok).toBe(true);
     expect(validateCardPublishInput({
-      title: '😀'.repeat(33),
+      title: '😀'.repeat(CARD_PUBLISH_MAX_TITLE_LENGTH + 1),
       content: '配文',
       selectedPageIds: ['page-1'],
       allPageIds,
@@ -278,7 +283,7 @@ describe('card-publish-model - validation', () => {
     expect(getCardPublishCoverPageId(['cover', 'page-1'])).toBe('cover');
     expect(getCardPublishCoverPageId(['page-1', 'page-2'])).toBe('page-1');
     expect(getCardPublishCoverPageId([])).toBe('');
-    expect(getCardPublishPageLabel('cover')).toBe('封面');
+    expect(getCardPublishPageLabel('cover')).toBe('封面页');
     expect(getCardPublishPageLabel('page-3')).toBe('第 3 页');
   });
 

@@ -1,7 +1,7 @@
 /*
 ## 核心功能
 
-卡片发布弹窗动作层：冻结发布上下文、组装默认值、驱动弹窗状态机、管理封面预览会话、
+卡片发布弹窗动作层：冻结发布上下文、组装默认值、驱动弹窗状态机、
 调用卡片发布桥接与草稿编排，并处理关闭/取消、版本校验、failed / canceled / uncertain 语义。
 
 ## 输入
@@ -22,7 +22,7 @@ DOM 在 card-publish-content.js，渲染/捕获在 views/converter/card-publish-
 
 `../apple-style-view-shared.js`、`./card-publish-content.js`、
 `../../services/card-publish-model.js`、`../../services/card-publish-draft.js`、
-`../../services/card-render-engine.js`、`../converter/card-publish-bridge.js`。
+`../converter/card-publish-bridge.js`。
 
 ## 维护规则
 
@@ -49,11 +49,6 @@ import {
   CardPublishError,
   createCardPublishDraftSession,
 } from '../../services/card-publish-draft.js';
-import {
-  RATIO_PRESETS,
-  computeCardPixelSize,
-} from '../../services/card-render-engine.js';
-import { CARD_PUBLISH_CAPTURE_SCALE } from '../converter/card-publish-bridge.js';
 import { renderCardPublishContent } from './card-publish-content.js';
 
 const RUNNING_STATES = new Set(['preparing', 'capturing', 'optimizing', 'uploading', 'creatingDraft']);
@@ -72,21 +67,6 @@ function viewState(view) {
  */
 function isAbortError(error) {
   return Boolean(error && typeof error === 'object' && /** @type {{name?:string}} */ (error).name === 'AbortError');
-}
-
-/**
- * @param {Record<string, any>} context
- * @returns {{ ratioLabel: string, pixelLabel: string, totalPages: number }}
- */
-function buildOutputSummary(context) {
-  const ratioId = String(context?.settings?.ratioId || '3:4');
-  const size = RATIO_PRESETS[ratioId] || RATIO_PRESETS['3:4'];
-  const pixels = computeCardPixelSize(size, CARD_PUBLISH_CAPTURE_SCALE);
-  return {
-    ratioLabel: ratioId,
-    pixelLabel: `${pixels.width} × ${pixels.height}`,
-    totalPages: Array.isArray(context?.allPageIds) ? context.allPageIds.length : 0,
-  };
 }
 
 /**
@@ -160,9 +140,6 @@ showCardPublishModal(options = {}) {
   });
   const inheritedSelection = this.getCardPageSelection();
   const initialSelection = inheritedSelection || context.allPageIds;
-  const initialPageFeedback = !inheritedSelection && context.allPageIds.length > 20
-    ? '未找到有效的自选页，已回落到全部页面；一次最多 20 张，请使用“选择前 20 页”或手动勾选。'
-    : '';
   const uncertainKey = getUncertainKey(context);
   const initialUncertain = String(state.cardPublishUncertainLayoutKey || '') === uncertainKey;
 
@@ -171,6 +148,7 @@ showCardPublishModal(options = {}) {
   modal.contentEl?.empty?.();
   modal.contentEl?.addClass?.('icard-publish-modal-content');
   modal.modalEl?.addClass?.('icard-publish-modal');
+  modal.modalEl?.addClass?.('wechat-publish-shell');
   if (isMobileClient(this.app)) {
     modal.modalEl?.addClass?.('icard-publish-modal-mobile');
   }
@@ -181,16 +159,8 @@ showCardPublishModal(options = {}) {
     context,
     defaults,
     initialSelection,
-    initialPageFeedback,
-    outputSummary: buildOutputSummary(context),
     initialUncertain,
     onSubmit: (values, nextController) => this.startCardPublish(values, nextController, context),
-    onCoverPageChange: (pageId) => {
-      const active = state.cardPublishAttempt;
-      if (active && !active.modalClosed) {
-        void this.refreshCardPublishCoverPreview(context, controller, active, pageId);
-      }
-    },
   });
 
   const attempt = {
@@ -200,11 +170,6 @@ showCardPublishModal(options = {}) {
     modalClosed: false,
     settling: false,
     abortController: null,
-    coverPreviewSession: null,
-    coverPreviewUrl: '',
-    coverPreviewPageId: context.allPageIds[0] || '',
-    coverPreviewRequestId: 0,
-    coverPreviewAbort: null,
   };
   state.cardPublishModal = modal;
   state.cardPublishController = controller;
@@ -214,7 +179,6 @@ showCardPublishModal(options = {}) {
     this.handleCardPublishModalClose(attempt);
   };
   if (!options.modal) modal.open();
-  void this.startCardPublishCoverPreview(context, controller, attempt);
   return controller;
 }
 ,
@@ -225,136 +189,6 @@ showCardPublishModal(options = {}) {
 closeCardPublishModal() {
   const state = viewState(this);
   state.cardPublishModal?.close?.();
-}
-,
-
-/**
- * 用 ownerDocument 的 URL API 生成封面预览地址；测试可覆盖。
- * @param {Blob} blob
- * @returns {string}
- */
-createCardPublishPreviewUrl(blob) {
-  const ownerDocument = this.containerEl?.ownerDocument
-    || (typeof window !== 'undefined' ? window.document : null);
-  const urlApi = ownerDocument?.defaultView?.URL;
-  return urlApi && typeof urlApi.createObjectURL === 'function'
-    ? urlApi.createObjectURL(blob)
-    : '';
-}
-,
-
-/**
- * @param {string} url
- */
-revokeCardPublishPreviewUrl(url) {
-  if (!url) return;
-  const ownerDocument = this.containerEl?.ownerDocument
-    || (typeof window !== 'undefined' ? window.document : null);
-  const urlApi = ownerDocument?.defaultView?.URL;
-  if (urlApi && typeof urlApi.revokeObjectURL === 'function') {
-    urlApi.revokeObjectURL(url);
-  }
-}
-,
-
-/**
- * 启动封面预览。预览只排版一次，之后切换首图只重新捕获，不重复排版。
- * @param {Record<string, any>} context
- * @param {any} controller
- * @param {Record<string, any>} attempt
- * @returns {Promise<void>}
- */
-async startCardPublishCoverPreview(context, controller, attempt) {
-  await this.refreshCardPublishCoverPreview(context, controller, attempt, attempt?.coverPreviewPageId);
-}
-,
-
-/**
- * @param {Record<string, any>} context
- * @param {any} controller
- * @param {Record<string, any>} attempt
- * @param {string} [nextPageId]
- * @returns {Promise<void>}
- */
-async refreshCardPublishCoverPreview(context, controller, attempt, nextPageId = '') {
-  if (!attempt || attempt.modalClosed) return;
-  const pageId = String(nextPageId || attempt.coverPreviewPageId || context?.allPageIds?.[0] || '');
-  attempt.coverPreviewPageId = pageId;
-  if (!pageId || !Array.isArray(context?.allPageIds) || !context.allPageIds.includes(pageId)) {
-    controller?.setCoverPreviewMessage?.('尚未选择封面页');
-    return;
-  }
-
-  const requestId = Number(attempt.coverPreviewRequestId || 0) + 1;
-  attempt.coverPreviewRequestId = requestId;
-  controller?.setCoverPreviewMessage?.('正在生成封面预览...');
-
-  try {
-    let session = attempt.coverPreviewSession;
-    if (!session) {
-      const abort = new AbortController();
-      attempt.coverPreviewAbort?.abort?.();
-      attempt.coverPreviewAbort = abort;
-      session = await this.openCardPublishCoverPreview(context, { signal: abort.signal });
-      if (attempt.modalClosed || requestId !== attempt.coverPreviewRequestId) {
-        session?.dispose?.();
-        return;
-      }
-      attempt.coverPreviewSession = session;
-    }
-
-    const captured = await session.capturePage(pageId, { pixelRatio: 1 });
-    if (attempt.modalClosed || requestId !== attempt.coverPreviewRequestId) return;
-    const url = this.createCardPublishPreviewUrl(captured.blob);
-    if (!url) {
-      controller?.setCoverPreviewMessage?.('封面预览暂不可用，仍会按所选锚点生成裁切信息');
-      return;
-    }
-    if (attempt.coverPreviewUrl) {
-      this.revokeCardPublishPreviewUrl(attempt.coverPreviewUrl);
-    }
-    attempt.coverPreviewUrl = url;
-    controller?.setCoverPreview?.({
-      url,
-      width: captured.width,
-      height: captured.height,
-    });
-  } catch (error) {
-    if (attempt.modalClosed || isAbortError(error) || requestId !== attempt.coverPreviewRequestId) return;
-    controller?.setCoverPreviewMessage?.(`封面预览暂不可用：${readableMessage(error)}`);
-  }
-}
-,
-
-/**
- * 释放预览排版会话，但保留已生成的 blob URL 供当前弹窗继续显示。
- * @param {Record<string, any>} attempt
- */
-releaseCardPublishCoverPreviewSession(attempt) {
-  if (!attempt) return;
-  attempt.coverPreviewRequestId = Number(attempt.coverPreviewRequestId || 0) + 1;
-  attempt.coverPreviewAbort?.abort?.();
-  attempt.coverPreviewAbort = null;
-  try {
-    attempt.coverPreviewSession?.dispose?.();
-  } catch {
-    // 预览 DOM 可能已被宿主释放
-  }
-  attempt.coverPreviewSession = null;
-}
-,
-
-/**
- * 释放预览会话与 blob URL；弹窗关闭时调用。
- * @param {Record<string, any>} attempt
- */
-disposeCardPublishCoverPreview(attempt) {
-  if (!attempt) return;
-  this.releaseCardPublishCoverPreviewSession(attempt);
-  if (attempt.coverPreviewUrl) {
-    this.revokeCardPublishPreviewUrl(attempt.coverPreviewUrl);
-    attempt.coverPreviewUrl = '';
-  }
 }
 ,
 
@@ -457,7 +291,6 @@ async startCardPublish(values = {}, controller = null, frozenContext = null) {
 
   const pageIds = validation.pageIds;
   controller?.setProgress?.({ stage: 'preparing', current: 0, total: pageIds.length });
-  this.releaseCardPublishCoverPreviewSession(activeAttempt);
 
   try {
     const api = this.createCardPublishApi(account);
@@ -471,7 +304,6 @@ async startCardPublish(values = {}, controller = null, frozenContext = null) {
       signal: abortController.signal,
       document: this.containerEl?.ownerDocument
         || (typeof window !== 'undefined' ? window.document : null),
-      coverCropAnchor: values.coverCropAnchor,
       onProgress: (event) => {
         if (event?.stage === 'optimizing' || event?.stage === 'uploading') {
           activeAttempt.status = event.stage;
@@ -598,7 +430,6 @@ handleCardPublishModalClose(attempt) {
   attempt.modalClosed = true;
   state.cardPublishModal = null;
   state.cardPublishController = null;
-  this.disposeCardPublishCoverPreview(attempt);
 
   if (attempt.status === 'creatingDraft') {
     attempt.status = 'uncertain';

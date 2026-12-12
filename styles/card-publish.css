@@ -1,8 +1,8 @@
 /*
 ## 核心功能
 
-卡片模式「发到公众号草稿」弹窗样式：账号、标题/配文、封面裁切预览、局部页选择、
-输出摘要、进度、错误、uncertain 确认与移动端单列布局。
+卡片模式「发到公众号草稿」弹窗样式：账号、标题/配文与整行选页网格、
+单轨进度、错误、uncertain 确认与移动端单列布局。
 
 ## 输入
 
@@ -23,18 +23,30 @@
 ## 维护规则
 
 - 状态区默认隐藏，只有带 .is-visible 才显示；不确定态使用 warning 色。
-- 封面预览按 data-ratio 切换画框比例，图片用 background-size/position 表达裁切区域。
-- 页列表内部滚动，底部操作区 sticky；移动端单列且按钮占满宽度。
+- 弹窗不展示封面或封面选择；选页标题、操作与页面网格共用整行空间。
+- 页列表使用紧凑网格，内部滚动；底部操作区复用共享发布底栏，移动端自动降为两列。
 - 不依赖全局 .hidden，本弹窗自己的 .is-hidden 明确隐藏。
 */
 
 .modal.icard-publish-modal {
-  width: min(620px, 92vw);
-  max-width: min(620px, 92vw);
+  width: min(720px, calc(100vw - 48px));
+  max-width: min(720px, calc(100vw - 48px));
 }
 
 .icard-publish-content {
   padding-top: 0;
+}
+
+@media (min-width: 601px) {
+  .wechat-publish-shell .modal-content.icard-publish-content {
+    height: min(84vh, 820px);
+    min-height: min(84vh, 600px);
+    max-height: min(84vh, 820px);
+  }
+}
+
+.wechat-publish-shell .modal-content.icard-publish-content {
+  overflow: hidden;
 }
 
 .icard-publish-modal .modal-title {
@@ -43,8 +55,19 @@
 
 .icard-publish-body {
   display: flex;
+  flex: 1 1 auto;
   flex-direction: column;
-  gap: 16px;
+  gap: 14px;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.wechat-publish-shell .modal-content.icard-publish-content > .icard-publish-footer {
+  position: static;
+  flex: 0 0 auto;
+  margin: 0;
+  padding-top: 12px;
+  background: transparent;
 }
 
 .icard-publish-section {
@@ -54,9 +77,10 @@
 }
 
 .icard-publish-label {
-  color: var(--text-normal);
-  font-size: 13px;
-  font-weight: 650;
+  color: var(--apple-primary);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.1px;
 }
 
 .icard-publish-field-header,
@@ -73,14 +97,14 @@
 
 .icard-publish-pages-title {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   gap: 8px;
   min-width: 0;
 }
 
 .icard-publish-count {
   color: var(--text-muted);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 550;
   white-space: nowrap;
 }
@@ -109,14 +133,21 @@
   width: 100%;
   box-sizing: border-box;
   color: var(--text-normal);
-  background: var(--background-primary);
+  background-color: var(--background-primary);
   border: 1px solid var(--background-modifier-border);
   border-radius: var(--apple-radius-md, 8px);
 }
 
 .icard-publish-account-select,
 .icard-publish-title-input {
-  height: 34px;
+  height: 36px;
+}
+
+.icard-publish-account-select {
+  padding: 0 32px 0 12px;
+}
+
+.icard-publish-title-input {
   padding: 0 10px;
 }
 
@@ -127,7 +158,6 @@
   resize: vertical;
 }
 
-.icard-publish-account-select:focus,
 .icard-publish-title-input:focus,
 .icard-publish-content-input:focus {
   border-color: var(--interactive-accent);
@@ -135,129 +165,34 @@
   box-shadow: 0 0 0 2px var(--interactive-accent-hover);
 }
 
-.icard-publish-hint {
-  color: var(--text-muted);
-  font-size: 11px;
-  line-height: 1.45;
-}
-
-.icard-publish-cover-note {
-  margin-left: auto;
-  color: var(--text-faint);
-  font-size: 10.5px;
-  line-height: 1.4;
-  text-align: right;
-}
-
-.icard-publish-cover-preview-frame {
-  position: relative;
-  width: min(100%, 320px);
-  margin: 0 auto;
-  overflow: hidden;
-  background: var(--background-secondary);
-  border: 1px solid var(--background-modifier-border);
-  border-radius: var(--apple-radius-md, 8px);
-  aspect-ratio: 16 / 9;
-}
-
-.icard-publish-cover-preview-frame[data-ratio="1_1"] {
-  width: min(100%, 260px);
-  aspect-ratio: 1 / 1;
-}
-
-.icard-publish-cover-preview-frame[data-ratio="2.35_1"] {
-  width: min(100%, 360px);
-  aspect-ratio: 2.35 / 1;
-}
-
-.icard-publish-cover-preview-image {
-  position: absolute;
-  inset: 0;
-  background-color: var(--background-secondary);
-  background-repeat: no-repeat;
-  opacity: 0;
-  transition: opacity 120ms ease;
-}
-
-.icard-publish-cover-preview-image.is-visible {
-  opacity: 1;
-}
-
-.icard-publish-cover-preview-empty {
-  position: absolute;
-  inset: 0;
+.icard-publish-pages {
   display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 18px;
-  color: var(--text-muted);
-  font-size: 11.5px;
-  line-height: 1.5;
-  text-align: center;
-  opacity: 0;
-  pointer-events: none;
-}
-
-.icard-publish-cover-preview-empty.is-visible {
-  opacity: 1;
-}
-
-.icard-publish-cover-ratios,
-.icard-publish-cover-anchors {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 6px;
-}
-
-.icard-publish-cover-ratio,
-.icard-publish-cover-anchor {
-  min-height: 28px;
-  padding: 0 10px;
-  color: var(--text-muted);
-  font-size: 11.5px;
-  background: var(--background-secondary);
-  border: 1px solid var(--background-modifier-border);
-  border-radius: 999px;
-  cursor: pointer;
-}
-
-.icard-publish-cover-ratio:hover:not(:disabled),
-.icard-publish-cover-anchor:hover:not(:disabled) {
-  color: var(--text-normal);
-  background: var(--background-modifier-hover);
-}
-
-.icard-publish-cover-ratio.is-on,
-.icard-publish-cover-anchor.is-on {
-  color: var(--text-on-accent);
-  background: var(--interactive-accent);
-  border-color: var(--interactive-accent);
-}
-
-.icard-publish-cover-ratio:disabled,
-.icard-publish-cover-anchor:disabled {
-  cursor: not-allowed;
-  opacity: 0.45;
-}
-
-.icard-publish-cover-meta {
-  min-height: 14px;
-  color: var(--text-faint);
-  font-size: 10.5px;
-  line-height: 1.4;
-  text-align: center;
+  flex-direction: column;
+  gap: 7px;
+  min-width: 0;
 }
 
 .icard-publish-field-error {
   display: none;
   color: var(--text-error);
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1.45;
 }
 
 .icard-publish-field-error.is-visible {
   display: block;
+}
+
+.icard-publish-field-error.is-visible.is-a11y-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  border: 0;
+  clip-path: inset(50%);
 }
 
 .icard-publish-page-actions {
@@ -272,10 +207,10 @@
   min-height: 28px;
   padding: 0 9px;
   color: var(--text-muted);
-  font-size: 11.5px;
+  font-size: 12px;
   background: var(--background-secondary);
   border: 1px solid var(--background-modifier-border);
-  border-radius: 6px;
+  border-radius: var(--apple-radius-sm, 4px);
   cursor: pointer;
 }
 
@@ -295,10 +230,10 @@
 }
 
 .icard-publish-page-list {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
   gap: 4px;
-  max-height: 252px;
+  max-height: 280px;
   padding: 4px;
   overflow-y: auto;
   background: var(--background-secondary);
@@ -307,18 +242,19 @@
 }
 
 .icard-publish-page-row {
-  display: flex;
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr);
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   width: 100%;
-  min-height: 32px;
-  padding: 5px 8px;
+  min-height: 38px;
+  padding: 6px 8px;
   color: var(--text-muted);
-  font-size: 12.5px;
+  font-size: 12px;
   text-align: left;
   background: transparent;
-  border: none;
-  border-radius: 6px;
+  border: 1px solid transparent;
+  border-radius: var(--apple-radius-sm, 4px);
   cursor: pointer;
 }
 
@@ -329,10 +265,7 @@
 .icard-publish-page-row.is-on {
   color: var(--text-normal);
   background: var(--background-primary);
-}
-
-.icard-publish-page-row.is-cover {
-  box-shadow: inset 2px 0 0 var(--interactive-accent);
+  border-color: var(--background-modifier-border);
 }
 
 .icard-publish-page-mark {
@@ -342,7 +275,15 @@
   justify-content: center;
   width: 16px;
   height: 16px;
-  color: var(--interactive-accent);
+  color: transparent;
+  border: 1.5px solid var(--background-modifier-border);
+  border-radius: 4px;
+}
+
+.icard-publish-page-row.is-on .icard-publish-page-mark {
+  color: var(--text-on-accent);
+  background: var(--interactive-accent);
+  border-color: var(--interactive-accent);
 }
 
 .icard-publish-page-mark .svg-icon {
@@ -355,47 +296,30 @@
   overflow-wrap: anywhere;
 }
 
-.icard-publish-cover-badge {
-  flex: 0 0 auto;
-  margin-left: auto;
-  padding: 1px 6px;
-  color: var(--interactive-accent);
-  font-size: 10px;
-  border: 1px solid var(--interactive-accent);
-  border-radius: 999px;
-}
-
-.icard-publish-page-feedback {
-  color: var(--text-muted);
-  font-size: 11px;
-  line-height: 1.45;
-}
-
-.icard-publish-page-feedback:empty {
-  display: none;
-}
-
-.icard-publish-summary {
-  padding: 9px 11px;
-  color: var(--text-muted);
-  font-size: 11.5px;
-  line-height: 1.5;
-  background: var(--background-secondary);
-  border-radius: var(--apple-radius-md, 8px);
-}
-
-.icard-publish-status,
-.icard-publish-progress,
+.icard-publish-progress-panel,
 .icard-publish-error,
 .icard-publish-uncertain {
   display: none;
 }
 
-.icard-publish-status.is-visible,
-.icard-publish-progress.is-visible,
+.icard-publish-progress-panel.is-visible,
 .icard-publish-error.is-visible,
 .icard-publish-uncertain.is-visible {
   display: block;
+}
+
+.icard-publish-progress-panel {
+  padding: 10px 12px;
+  background: var(--background-secondary);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--apple-radius-md, 8px);
+}
+
+.icard-publish-progress-panel.is-visible.is-active {
+  position: sticky;
+  bottom: 0;
+  z-index: 3;
+  box-shadow: 0 -4px 14px color-mix(in srgb, var(--background-primary) 82%, transparent);
 }
 
 .icard-publish-status {
@@ -418,6 +342,7 @@
 
 .icard-publish-progress {
   height: 5px;
+  margin-top: 8px;
   overflow: hidden;
   background: var(--background-modifier-border);
   border-radius: 999px;
@@ -428,7 +353,7 @@
   height: 100%;
   background: var(--interactive-accent);
   border-radius: inherit;
-  transition: width 120ms ease-out;
+  transition: width 160ms ease-out;
 }
 
 .icard-publish-error {
@@ -471,31 +396,6 @@
   line-height: 1.45;
 }
 
-.icard-publish-footer {
-  position: sticky;
-  bottom: 0;
-  z-index: 2;
-  display: flex;
-  justify-content: flex-end;
-  gap: 8px;
-  padding: 12px 0 2px;
-  background: var(--background-primary);
-  border-top: 1px solid var(--background-modifier-border);
-}
-
-.icard-publish-footer button {
-  min-width: 92px;
-  min-height: 34px;
-  padding: 0 14px;
-  border-radius: var(--apple-radius-md, 8px);
-  cursor: pointer;
-}
-
-.icard-publish-footer button:disabled {
-  cursor: not-allowed;
-  opacity: 0.55;
-}
-
 @media (max-width: 600px) {
   .modal.icard-publish-modal,
   .modal.icard-publish-modal-mobile {
@@ -527,7 +427,7 @@
   }
 
   .icard-publish-page-row {
-    min-height: 36px;
+    min-height: 44px;
   }
 
   .icard-publish-footer {
@@ -537,6 +437,7 @@
 
   .icard-publish-footer button {
     width: 100%;
-    min-height: 38px;
+    min-height: 44px;
+    font-size: 14px;
   }
 }
