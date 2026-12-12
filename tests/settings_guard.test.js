@@ -9,7 +9,7 @@
 
 ## 输出
 
-对存储状态机、Draft/Commit 回滚、实体级凭据防清空、MathJax 3/4 兼容性、串行队列及默认 ID 修复的完整断言。
+对存储状态机、Draft/Commit 回滚、实体级凭据防清空、串行队列及默认 ID 修复的完整断言。
 
 ## 定位
 
@@ -17,8 +17,6 @@
 */
 
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import fs from 'node:fs';
-import path from 'node:path';
 import { checkCredentialDowngrade, canonicalJsonEqual } from '../services/settings-guard.js';
 
 const { loadInputModule } = require('./helpers/input-module.cjs');
@@ -278,49 +276,6 @@ describe('Settings Safety Guard & Obsidian Compatibility (Phase A)', () => {
       targetId: 'p1',
     });
     expect(resCrossBlocked.isDowngrade).toBe(true);
-  });
-
-  // TC-08: MathJax 3/4 与异常兼容
-  it('TC-08: verifies MathJax bundle compatibility with MathJax 3, 4, missing, and non-function', () => {
-    const mathjaxBundlePath = path.join(process.cwd(), 'lib', 'mathjax-plugin.js');
-    expect(fs.existsSync(mathjaxBundlePath)).toBe(true);
-    const code = fs.readFileSync(mathjaxBundlePath, 'utf8');
-
-    // 严禁存在 MathJax.loader.preLoad( 裸调用
-    expect(/MathJax\.loader\.preLoad\(/.test(code)).toBe(false);
-
-    // 模拟运行时的四种表现分支
-    const evalShim = (loaderObj) => {
-      let called = null;
-      const MathJax = {
-        loader: {
-          ...loaderObj,
-          preLoaded: typeof loaderObj.preLoaded === 'function' ? (...args) => {
-            called = 'preLoaded';
-            return loaderObj.preLoaded(...args);
-          } : loaderObj.preLoaded,
-          preLoad: typeof loaderObj.preLoad === 'function' ? (...args) => {
-            called = 'preLoad';
-            return loaderObj.preLoad(...args);
-          } : loaderObj.preLoad,
-        },
-      };
-
-      (typeof MathJax.loader.preLoaded === 'function' ? MathJax.loader.preLoaded : (typeof MathJax.loader.preLoad === 'function' ? MathJax.loader.preLoad : function(){})).call(MathJax.loader, 'loader', 'startup');
-      return called;
-    };
-
-    // 分支 1: MathJax 3 (preLoad 为函数)
-    expect(evalShim({ preLoad: () => {} })).toBe('preLoad');
-
-    // 分支 2: MathJax 4 (preLoaded 为函数，preLoad 未定义)
-    expect(evalShim({ preLoaded: () => {} })).toBe('preLoaded');
-
-    // 分支 3: preLoad 为非函数
-    expect(evalShim({ preLoad: 'not-a-fn', preLoaded: null })).toBe(null);
-
-    // 分支 4: 属性缺失
-    expect(evalShim({})).toBe(null);
   });
 
   // TC-09: 并发保存串行化隔离

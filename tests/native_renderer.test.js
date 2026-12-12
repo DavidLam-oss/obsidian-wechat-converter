@@ -28,7 +28,7 @@
 import { describe, it, expect, beforeAll } from 'vitest';
 import fs from 'fs';
 import path from 'path';
-const { getBundledThemeSource } = require('./helpers/theme-runtime-source.js');
+const { createLegacyConverter } = require('./helpers/render-runtime.js');
 const {
   canUseNativePreviewFastPath,
   isSafeRawImageSrc,
@@ -43,31 +43,7 @@ describe('Native Renderer', () => {
   let converter;
 
   beforeAll(async () => {
-    if (typeof window === 'undefined') {
-      global.window = global;
-    }
-
-    global.markdownit = require('../lib/markdown-it.min.js');
-    global.hljs = require('../lib/highlight.min.js');
-    require('../lib/mathjax-plugin.js');
-
-    const themeCode = getBundledThemeSource();
-    const converterCode = fs.readFileSync(path.resolve(__dirname, '../converter.js'), 'utf8');
-    (0, eval)(themeCode);
-    (0, eval)(converterCode);
-
-    const theme = new window.AppleTheme({
-      theme: 'wechat',
-      themeColor: 'blue',
-      fontSize: 3,
-      macCodeBlock: true,
-      codeLineNumber: true,
-      sidePadding: 16,
-      coloredHeader: false,
-    });
-
-    converter = new window.AppleStyleConverter(theme, '', true, null, '');
-    await converter.initMarkdownIt();
+    converter = await createLegacyConverter();
   });
 
   it('should strip dangerous raw html before markdown parse', () => {

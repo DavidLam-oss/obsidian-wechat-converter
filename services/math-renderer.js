@@ -9,7 +9,7 @@
 
 ## 输出
 
-输出 `MathHostUnavailableError`、`isHostMathPreviewEnabled`、`isHostMathAvailable`、`ensureMathJaxLoaded`、`renderMathHtml`、`finishMathRender`，供预览管线和测试使用。
+输出 `MathHostUnavailableError`、`isHostMathAvailable`、`ensureMathJaxLoaded`、`renderMathHtml`、`finishMathRender`，供预览管线和测试使用。
 
 ## 定位
 
@@ -23,7 +23,7 @@
 
 - `ensureMathJaxLoaded()` 只尝试加载并记录状态，不因 API 缺失直接抛错。
 - `renderMathHtml()` 必须在宿主不可用时 fail-fast，不能返回空公式。
-- 开发开关只从活动 window 读取，不写入设置或用户数据。
+- 宿主 API 是唯一公式渲染路径；不再保留开发开关或旧 SVG 公式运行时。
 */
 
 import {
@@ -36,8 +36,6 @@ export {
   isMathHostUnavailableError,
   fallbackUnlessMathHostUnavailable,
 } from './math-host-error.js';
-
-const HOST_MATH_PREVIEW_FLAG = '__OWC_HOST_MATH_PREVIEW__';
 
 /** @typedef {'idle'|'loading'|'loaded'|'failed'} HostMathLoadState */
 
@@ -81,11 +79,6 @@ function getHostFunction(name) {
   return api && typeof api[name] === 'function'
     ? /** @type {(...args: unknown[]) => unknown} */ (api[name])
     : null;
-}
-
-/** @returns {boolean} */
-export function isHostMathPreviewEnabled() {
-  return getActiveWindowValue(HOST_MATH_PREVIEW_FLAG) === true;
 }
 
 /** @returns {boolean} */

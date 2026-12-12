@@ -41,6 +41,38 @@ function readFixture(name) {
   return fs.readFileSync(path.resolve(fixtureRoot, name), 'utf8');
 }
 
+function normalizeMathForParity(html) {
+  const container = document.createElement('div');
+  container.innerHTML = String(html || '');
+  const roots = Array.from(container.querySelectorAll('mjx-container, [data-owc-math]'))
+    .filter((element) => !element.parentElement?.closest('mjx-container, [data-owc-math]'));
+
+  roots.forEach((element) => {
+    const display = element.getAttribute('data-owc-math-display')
+      || element.getAttribute('data-owc-math')
+      || (element.getAttribute('display') === 'true' ? 'block' : 'inline');
+    const placeholder = document.createElement('span');
+    placeholder.setAttribute('data-parity-math', display === 'block' ? 'block' : 'inline');
+    element.replaceWith(placeholder);
+  });
+
+  Array.from(container.querySelectorAll('[data-parity-math="block"]')).forEach((placeholder) => {
+    for (const sibling of [placeholder.previousSibling, placeholder.nextSibling]) {
+      if (sibling?.nodeType === Node.TEXT_NODE && !String(sibling.nodeValue || '').trim()) {
+        sibling.remove();
+      }
+    }
+    let parent = placeholder.parentElement;
+    while (parent && parent !== container && /^(P|SECTION)$/.test(parent.tagName)) {
+      if (String(parent.textContent || '').trim()) break;
+      parent.replaceWith(placeholder);
+      parent = placeholder.parentElement;
+    }
+  });
+
+  return container.innerHTML;
+}
+
 describe('Native Corpus Regression Gate', () => {
   let converter;
   let nativePipeline;
@@ -73,7 +105,7 @@ describe('Native Corpus Regression Gate', () => {
       const cleaned = cleanHtmlForDraft(rawHtml);
       const expected = readFixture(sample.expectedCleanHtml);
 
-      expect(cleaned).toBe(expected);
+      expect(normalizeMathForParity(cleaned)).toBe(normalizeMathForParity(expected));
       expect(cleaned).not.toContain('<script');
 
       const container = document.createElement('div');

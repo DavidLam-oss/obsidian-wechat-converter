@@ -5,7 +5,7 @@
 
 ## 输入
 
-接收 Obsidian mock API、开发开关和被模拟的加载/渲染结果。
+接收 Obsidian mock API 和被模拟的加载/渲染结果。
 
 ## 输出
 
@@ -32,7 +32,6 @@ import {
   ensureMathJaxLoaded,
   finishMathRender,
   isHostMathAvailable,
-  isHostMathPreviewEnabled,
   renderMathHtml,
   resetMathRendererForTests,
 } from '../services/math-renderer.js';
@@ -53,7 +52,6 @@ describe('math-renderer', () => {
     vi.restoreAllMocks();
     Object.assign(obsidianApi, ORIGINAL_HOST_API);
     resetMathRendererForTests();
-    delete window.__OWC_HOST_MATH_PREVIEW__;
   });
 
   it('deduplicates concurrent loadMathJax calls', async () => {
@@ -110,9 +108,4 @@ describe('math-renderer', () => {
     expect(finishRenderMath).toHaveBeenCalledTimes(1);
   });
 
-  it('reads the development switch only from the active window', () => {
-    expect(isHostMathPreviewEnabled()).toBe(false);
-    window.__OWC_HOST_MATH_PREVIEW__ = true;
-    expect(isHostMathPreviewEnabled()).toBe(true);
-  });
 });

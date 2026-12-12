@@ -133,13 +133,13 @@ Image card generation follows a multi-stage pipeline with session-based state ma
     - `LIST_INDENT` in `themes/apple-theme-config.js` (sans/serif 20px, monospace 32px) is the **single source of truth** consumed by both theme (enum name) and cleaner (font-family string) via `resolveListIndent()` / `resolveDraftListIndent()`
     - Test guard: `tests/wechat_html_cleaner_service.test.js` "预览（主题）与发布（清洗）对等宽列表使用同一缩进值"
 - **Math Formula Strategy**:
-    - **Upload as Image**: WeChat API has strict content length limits. Complex SVGs (MathJax) must be converted to PNGs and uploaded to WeChat servers to bypass this limit.
-    - **Smart Recoloring**: MathJax formulas should be recolored (e.g., `#333333`) for better readability, but non-formula SVGs (e.g., Mermaid) must retain their original colors.
-    - **MathJax 3→4 Compatibility**: Obsidian 1.14.4 upgraded to MathJax 4.1.3, which renamed `Loader.preLoad()` → `Loader.preLoaded()`. `scripts/generate-embedded-deps.mjs:118-139` sanitizes the bundled MathJax to call both names safely via runtime fallback, preventing plugin load failures on either version.
+    - **Host Preview**: Use `Obsidian.loadMathJax` / `renderMath` / `finishRenderMath` through `services/math-renderer.js`; preview keeps the host CHTML structure.
+    - **Rasterize Before Publish**: WeChat rejects or strips complex CHTML. Copy and multi-platform export produce PNG data/assets; WeChat draft sync uploads PNG media and replaces the formula node with a WeChat image URL.
+    - **No Bundled Runtime**: `mathjax-full`, `markdown-it-mathjax3`, and `lib/mathjax-plugin.js` are intentionally absent. Do not reintroduce a second MathJax runtime.
 - **Circuit Breaker**: Implement fail-fast logic for API rate limits (`45009`) and quota limits (`45001`) to prevent wasted retries and poor UX.
 
 ### 3. Architecture (Dynamic Loading)
-- **Separate Bundles**: Heavy features (like MathJax) are bundled separately (`lib/mathjax-plugin.js`) and loaded via `eval()` in `input.js` only when needed.
+- **Lazy Runtime Dependencies**: Markdown-it, highlight.js, the host math plugin, theme, and converter are loaded through `services/dependency-loader.js` only when the renderer is needed.
 - **Global Scope**: When `eval`-ing code, do not assume `window` is available or writable in the same way. Use a safe global resolver (`const _global = typeof window ...`) to export functions from the dynamic bundle.
 
 ### 4. UI/UX & Styling

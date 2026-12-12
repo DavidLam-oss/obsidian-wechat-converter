@@ -1,15 +1,15 @@
 /*
 ## 核心功能
 
-覆盖 dependency-loader 在宿主 CHTML 与旧 SVG 公式插件之间的模式切换。
+覆盖 dependency-loader 始终装载宿主 CHTML 公式插件。
 
 ## 输入
 
-接收 window 开发开关、运行时全局和动态加载的依赖模块。
+接收运行时全局和动态加载的依赖模块。
 
 ## 输出
 
-输出 Vitest 断言结果，保护插件模式选择、桥接挂载和旧模式回退。
+输出 Vitest 断言结果，保护宿主插件选择与桥接挂载。
 
 ## 定位
 
@@ -21,14 +21,13 @@
 
 ## 维护规则
 
-- 本文件会真实加载旧 MathJax bundle，保持单文件顺序执行。
+- 本文件会真实加载宿主公式插件，保持单文件顺序执行。
 - 每个用例结束后清理 window 上的运行时依赖。
 */
 
 import { afterEach, describe, expect, it } from 'vitest';
 
 function clearRuntime() {
-  delete window.__OWC_HOST_MATH_PREVIEW__;
   delete window.ObsidianWechatMath;
   delete window.markdownit;
   delete window.hljs;
@@ -41,9 +40,9 @@ describe('dependency loader math mode', () => {
     clearRuntime();
   });
 
-  it('loads host math when enabled and returns to legacy when disabled', async () => {
+  it('always loads host math and ignores the removed development flag', async () => {
     clearRuntime();
-    window.__OWC_HOST_MATH_PREVIEW__ = true;
+    window.__OWC_HOST_MATH_PREVIEW__ = false;
     const loader = await import('../services/dependency-loader.js');
 
     await loader.loadRuntimeDependencies();
@@ -53,13 +52,12 @@ describe('dependency loader math mode', () => {
     expect(hostPlugin).toBe(hostModule.markdownItMath);
     expect(typeof hostPlugin.fixMathJaxTags).toBe('function');
 
-    window.__OWC_HOST_MATH_PREVIEW__ = false;
     delete window.ObsidianWechatMath;
     await loader.loadRuntimeDependencies();
-    const legacyPlugin = window.ObsidianWechatMath;
+    const reloadedPlugin = window.ObsidianWechatMath;
 
-    expect(typeof legacyPlugin).toBe('function');
-    expect(legacyPlugin).not.toBe(hostPlugin);
-    expect(typeof legacyPlugin.fixMathJaxTags).toBe('function');
+    expect(reloadedPlugin).toBe(hostPlugin);
+    expect(typeof reloadedPlugin.fixMathJaxTags).toBe('function');
+    delete window.__OWC_HOST_MATH_PREVIEW__;
   });
 });

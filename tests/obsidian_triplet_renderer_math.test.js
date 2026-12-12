@@ -27,17 +27,21 @@
 
 import { describe, it, expect, vi } from 'vitest';
 import { MathHostUnavailableError } from '../services/math-host-error.js';
-vi.mock('obsidian', () => ({
-  MarkdownRenderer: {
-    async renderMarkdown(markdown, el) {
-      const safe = String(markdown || '')
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;');
-      el.innerHTML = `<p>${safe}</p>`;
+vi.mock('obsidian', async (importOriginal) => {
+  const actual = await importOriginal();
+  return {
+    ...actual,
+    MarkdownRenderer: {
+      async renderMarkdown(markdown, el) {
+        const safe = String(markdown || '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;');
+        el.innerHTML = `<p>${safe}</p>`;
+      },
     },
-  },
-}));
+  };
+});
 
 const { createLegacyConverter } = require('./helpers/render-runtime');
 const {
@@ -140,9 +144,10 @@ describe('Obsidian Triplet Renderer math', () => {
       markdownRenderer: { renderMarkdown },
     });
 
-    // Block math should render to mjx-container or section with SVG
-    expect(html).toMatch(/mjx-container|<svg/);
-    expect(html).toContain('text-align:center');
+    expect(html).toContain('<mjx-container');
+    expect(html).toContain('data-owc-math-display="block"');
+    expect(html).toContain('display="true"');
+    expect(html).toMatch(/text-align:\s*center/);
   });
 
   it('should render blockquote block math without quote marker artifacts', async () => {
@@ -210,10 +215,8 @@ describe('Obsidian Triplet Renderer math', () => {
       markdownRenderer: { renderMarkdown },
     });
 
-    // All three formulas should be rendered (check for SVG or mjx-container)
-    // Note: fixMathJaxTags converts mjx-container to span/section, so check for svg
-    const svgMatches = html.match(/<svg/g) || [];
-    expect(svgMatches.length).toBeGreaterThanOrEqual(3);
+    const mathMatches = html.match(/<mjx-container/g) || [];
+    expect(mathMatches.length).toBeGreaterThanOrEqual(3);
   });
 
   it('should handle mixed inline and block math in preprocessing', async () => {
@@ -255,7 +258,7 @@ describe('Obsidian Triplet Renderer math', () => {
     expect(html).toMatch(/mjx-container|<svg/);
   });
 
-  it('should nudge inline math formulas upward in preview output', async () => {
+  it('should normalize inline CHTML without replacing the host baseline', async () => {
     const converter = await createLegacyConverter();
 
     const renderMarkdown = vi.fn(async (markdown, el) => {
@@ -272,8 +275,9 @@ describe('Obsidian Triplet Renderer math', () => {
       preserveSvgStyleTags: true,
     });
 
-    expect(html).toContain('vertical-align:middle');
-    expect(html).toContain('translateY(-0.12em)');
+    expect(html).toContain('data-owc-math-normalized="1"');
+    expect(html).toMatch(/display:\s*inline-block/);
+    expect(html).not.toContain('translateY(-0.12em)');
   });
 
   it('should handle empty or invalid math gracefully', async () => {
@@ -429,30 +433,34 @@ describe('Obsidian Triplet Renderer math', () => {
     expect(html2).not.toMatch(/\u200B\w+_\d+_[a-z0-9]+_(BLOCK|INLINE)\u200B/);
   });
 
-  it('should render matrix/array dividing lines and borders with inlined stroke styles', async () => {
+  it('should delegate matrix/array TeX intact to the host renderer', async () => {
     const converter = await createLegacyConverter();
     const input = '$$\\begin{array}{c|c} 1 & 2 \\\\ \\hline 3 & 4 \\end{array}$$';
     const rendered = converter.md.render(input);
-    expect(rendered).toMatch(/<line[^>]*data-line[^>]*style="[^"]*stroke-width:\s*70px[^"]*"/);
-    expect(rendered).toMatch(/<line[^>]*data-line[^>]*style="[^"]*fill:\s*none[^"]*"/);
+    expect(rendered).toContain('<mjx-container');
+    expect(rendered).toContain('\\begin{array}');
+    expect(rendered).toContain('\\hline');
   });
 
-  it('should render cancel and extpfeil macros without undefined error', async () => {
+  it('should delegate cancel and extpfeil macros without local errors', async () => {
     const converter = await createLegacyConverter();
     const input = '$\\cancel{x}$ and $\\xlongequal[below]{above}$';
     const rendered = converter.md.render(input);
     expect(rendered).not.toContain('merror');
     expect(rendered).toMatch(/mjx-container/);
-    expect(rendered).toContain('data-c');
+    expect(rendered).toContain('data-owc-math-tex="\\cancel{x}"');
+    expect(rendered).toContain('data-owc-math-tex="\\xlongequal[below]{above}"');
   });
 
-  it('should isolate newcommand macros across separate converter instances', async () => {
+  it('should delegate newcommand source to the host without local rewriting', async () => {
     const [c1, c2] = await Promise.all([createLegacyConverter(), createLegacyConverter()]);
     c1.md.render('$$\\newcommand{\\mysecretmacro}{SECRET}$$');
     const out1 = c1.md.render('$\\mysecretmacro$');
     const out2 = c2.md.render('$\\mysecretmacro$');
-    expect(out1).toContain('data-c="1D446"'); // Math italic 'S' from SECRET
-    expect(out2).not.toContain('data-c="1D446"');
+    expect(out1).toContain('data-owc-math-tex="\\mysecretmacro"');
+    expect(out2).toContain('data-owc-math-tex="\\mysecretmacro"');
+    expect(out1).not.toContain('SECRET</mjx-math>');
+    expect(out2).not.toContain('SECRET</mjx-math>');
   });
 });
 

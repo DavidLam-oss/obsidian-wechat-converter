@@ -29,7 +29,7 @@
 import { interpolateMarkdownVariables } from './frontmatter-interpolator.js';
 import { decorateArticleHeadings } from './heading-style-renderer.js';
 import { findCustomTheme, getCustomThemeCss } from './custom-theme-adapter.js';
-import { ensureMathJaxLoaded, finishMathRender, isHostMathPreviewEnabled } from './math-renderer.js';
+import { ensureMathJaxLoaded, finishMathRender } from './math-renderer.js';
 
 /**
  * @typedef {{
@@ -75,7 +75,7 @@ export class NativeRenderPipeline {
       });
     }
 
-    const renderHostMath = isHostMathPreviewEnabled() && inputMarkdown.includes('$');
+    const renderHostMath = inputMarkdown.includes('$');
     if (renderHostMath) {
       await ensureMathJaxLoaded();
     }

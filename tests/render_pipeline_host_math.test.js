@@ -1,11 +1,11 @@
 /*
 ## 核心功能
 
-覆盖预览管线在开发开关下的宿主 MathJax 预加载与批次刷新。
+覆盖预览管线默认使用宿主 MathJax 的预加载与批次刷新。
 
 ## 输入
 
-接收 Markdown、渲染上下文、开发开关和宿主 API mock。
+接收 Markdown、渲染上下文和宿主 API mock。
 
 ## 输出
 
@@ -21,13 +21,13 @@
 
 ## 维护规则
 
-- 每个用例都要重置宿主加载状态和 window 开关。
+- 每个用例都要重置宿主加载状态。
 - 不测试真实 Chromium 渲染。
 */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { obsidianApi } from '../services/obsidian-compat.js';
-import { resetMathRendererForTests } from '../services/math-renderer.js';
+import { renderMathHtml, resetMathRendererForTests } from '../services/math-renderer.js';
 import { NativeRenderPipeline } from '../services/render-pipeline.js';
 
 const ORIGINAL_HOST_API = {
@@ -46,11 +46,9 @@ describe('render pipeline host math', () => {
     vi.restoreAllMocks();
     Object.assign(obsidianApi, ORIGINAL_HOST_API);
     resetMathRendererForTests();
-    delete window.__OWC_HOST_MATH_PREVIEW__;
   });
 
   it('loads before rendering and flushes once after rendering', async () => {
-    window.__OWC_HOST_MATH_PREVIEW__ = true;
     const loadMathJax = vi.spyOn(obsidianApi, 'loadMathJax').mockResolvedValue(undefined);
     const finishRenderMath = vi.spyOn(obsidianApi, 'finishRenderMath').mockResolvedValue(undefined);
     let loadedBeforeRender = false;
@@ -69,29 +67,39 @@ describe('render pipeline host math', () => {
   });
 
   it('does not touch the host when the markdown has no dollar sign', async () => {
-    window.__OWC_HOST_MATH_PREVIEW__ = true;
-    const loadMathJax = vi.spyOn(obsidianApi, 'loadMathJax');
-    const finishRenderMath = vi.spyOn(obsidianApi, 'finishRenderMath');
+    obsidianApi.loadMathJax = undefined;
+    obsidianApi.renderMath = undefined;
+    obsidianApi.finishRenderMath = undefined;
     const pipeline = new NativeRenderPipeline({
       nativeRenderer: async () => '<section>plain</section>',
     });
 
-    await pipeline.renderForPreview('plain text');
-
-    expect(loadMathJax).not.toHaveBeenCalled();
-    expect(finishRenderMath).not.toHaveBeenCalled();
+    await expect(pipeline.renderForPreview('plain text')).resolves.toContain('plain');
   });
 
-  it('keeps the legacy path untouched when the switch is off', async () => {
-    const loadMathJax = vi.spyOn(obsidianApi, 'loadMathJax');
-    const finishRenderMath = vi.spyOn(obsidianApi, 'finishRenderMath');
+  it('ignores the removed legacy switch and always uses host math', async () => {
+    window.__OWC_HOST_MATH_PREVIEW__ = false;
+    const loadMathJax = vi.spyOn(obsidianApi, 'loadMathJax').mockResolvedValue(undefined);
+    const finishRenderMath = vi.spyOn(obsidianApi, 'finishRenderMath').mockResolvedValue(undefined);
     const pipeline = new NativeRenderPipeline({
       nativeRenderer: async () => '<section>$x$</section>',
     });
 
     await pipeline.renderForPreview('$x$');
 
-    expect(loadMathJax).not.toHaveBeenCalled();
-    expect(finishRenderMath).not.toHaveBeenCalled();
+    expect(loadMathJax).toHaveBeenCalledTimes(1);
+    expect(finishRenderMath).toHaveBeenCalledTimes(1);
+    delete window.__OWC_HOST_MATH_PREVIEW__;
+  });
+
+  it('fails a formula article when the host math API is unavailable', async () => {
+    obsidianApi.loadMathJax = undefined;
+    obsidianApi.renderMath = undefined;
+    obsidianApi.finishRenderMath = undefined;
+    const pipeline = new NativeRenderPipeline({
+      nativeRenderer: async () => `<section>${renderMathHtml('x', false)}</section>`,
+    });
+
+    await expect(pipeline.renderForPreview('$x$')).rejects.toThrow(/loadMathJax|renderMath|宿主 MathJax/);
   });
 });

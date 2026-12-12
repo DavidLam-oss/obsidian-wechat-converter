@@ -22,26 +22,16 @@
     "views/settings/multi-platform-tab.js": 904
   },
   "generatedBytes": {
-    "main.js": 4100000,
+    "main.js": 2320000,
     "services/ai-layout-runtime/generated-skills.js": 52200,
-    "services/generated-embedded-deps.js": 2350000,
+    "services/generated-embedded-deps.js": 450000,
     "styles.css": 300000
   },
   "waivers": {
-    "main.js": {
-      "max": 4100000,
-      "reason": "Phase 3 裁减 MathJax 及 Juice 依赖后收紧天花板，在当前 ~3.79MB 基础上预留约 8% 余量。",
-      "date": "2026-10-17"
-    },
     "services/ai-layout-runtime/generated-skills.js": {
       "max": 52200,
       "reason": "AI 排版内置技能快照随技能库增长。预留约 10% 余量，避免每新增一个技能都触发上限告警。",
       "date": "2026-10-16"
-    },
-    "services/generated-embedded-deps.js": {
-      "max": 2350000,
-      "reason": "Phase 3 裁剪 MathJax 宏包与 Juice 客户端后收紧快照天花板，在当前 ~2.15MB 基础上预留约 9% 余量。",
-      "date": "2026-10-17"
     },
     "styles.css": {
       "max": 300000,

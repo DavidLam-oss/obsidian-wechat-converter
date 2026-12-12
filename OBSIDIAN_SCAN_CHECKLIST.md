@@ -80,7 +80,7 @@ Run this in a real Obsidian profile after every Obsidian major/minor upgrade and
 1. Open `TEST.md` and render it in the converter sidebar. Confirm the Mermaid diagram appears as a diagram, not raw code or the visible fallback notice.
 2. In developer tools, confirm `document.querySelectorAll('code.language-mermaid').length` is `0`.
 3. Confirm the console has no `[Mermaid] ...已替换为可见降级提示` warning.
-4. Render `TEST_MATH.md` and confirm formulas still render as images.
+4. Render `TEST_MATH.md` and confirm preview formulas are host CHTML; copy output has no `mjx-container`, and WeChat draft sync replaces every formula with an uploaded image.
 5. Check one local image, one remote image, and one code block through preview, copy, and draft sync.
 6. If any Mermaid check fails, block release, record the Obsidian version, screenshot, and console log, then fix the shared adapter in `services/mermaid-render-state.js` or `services/rendered-mermaid.js` rather than patching one caller.
 

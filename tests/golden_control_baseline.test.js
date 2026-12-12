@@ -28,7 +28,7 @@
 import { describe, it, expect, beforeAll } from 'vitest';
 import fs from 'fs';
 import path from 'path';
-const { getBundledThemeSource } = require('./helpers/theme-runtime-source.js');
+const { createLegacyConverter } = require('./helpers/render-runtime.js');
 
 const readFixture = (name) => fs.readFileSync(path.resolve(__dirname, 'fixtures', name), 'utf8');
 
@@ -36,32 +36,7 @@ describe('Golden Control Baseline (Main + Micro Samples)', () => {
   let converter;
 
   beforeAll(async () => {
-    if (typeof window === 'undefined') {
-      global.window = global;
-    }
-
-    // Match plugin runtime dependencies without relying on eval-based dynamic loading in tests.
-    global.markdownit = require('../lib/markdown-it.min.js');
-    global.hljs = require('../lib/highlight.min.js');
-    require('../lib/mathjax-plugin.js');
-
-    const themeCode = getBundledThemeSource();
-    const converterCode = fs.readFileSync(path.resolve(__dirname, '../converter.js'), 'utf8');
-    (0, eval)(themeCode);
-    (0, eval)(converterCode);
-
-    const theme = new window.AppleTheme({
-      theme: 'wechat',
-      themeColor: 'blue',
-      fontSize: 3,
-      macCodeBlock: true,
-      codeLineNumber: true,
-      sidePadding: 16,
-      coloredHeader: false,
-    });
-
-    converter = new window.AppleStyleConverter(theme, '', true, null, '');
-    await converter.initMarkdownIt();
+    converter = await createLegacyConverter();
   });
 
   it('main control sample should keep key structure stable', async () => {
