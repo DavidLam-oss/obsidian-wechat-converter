@@ -41,6 +41,7 @@ import { cardExportModalViewMethods } from './converter/card-export-modal-view.j
 import { aiLayoutPanelMethods } from './converter/ai-layout-panel.js';
 import { aiLayoutDebugMethods } from './converter/ai-layout-debug.js';
 import { clipboardMethods } from './converter/clipboard.js';
+import { mathExportMethods } from './converter/math-export.js';
 import { publishContextMethods } from './publish-modal/publish-context.js';
 import { wechatPublishMethods } from './publish-modal/wechat.js';
 import { materialPickerMethods } from './publish-modal/material-picker.js';
@@ -143,6 +144,11 @@ class AppleStyleView extends ItemView {
     // 避免重复上传相同的公式，节省微信 API 调用额度 (Quota) 并提升速度
     /** @type {Map<string, SvgUploadCacheEntry>} */
     this.svgUploadCache = new Map();
+    // 公式 data URL 与微信上传结果缓存，按样式上下文和账号隔离
+    /** @type {Map<string, unknown>} */
+    this.mathDataUrlCache = new Map();
+    /** @type {Map<string, unknown>} */
+    this.mathUploadCache = new Map();
     // 普通图片上传缓存：Map<accountId::src, wechatUrl>
     // 用于同一视图生命周期内跨次同步复用，避免重复上传相同图片
     /** @type {Map<string, string | ImageCacheEntry>} */
@@ -346,6 +352,7 @@ Object.assign(
   aiLayoutPanelMethods,
   aiLayoutDebugMethods,
   clipboardMethods,
+  mathExportMethods,
   publishContextMethods,
   wechatPublishMethods,
   materialPickerMethods,

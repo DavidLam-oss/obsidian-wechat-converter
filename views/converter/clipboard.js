@@ -58,6 +58,7 @@ import {
   resolveMultiPlatformExportSanitizeOptions,
   stripMultiPlatformUnsupportedElements,
 } from '../../services/multi-platform-html-cleaner.js';
+import { assertNoMathContainers } from '../../services/math-export.js';
 
 /**
  * Keep syntax-highlight markup while making copied code safe to execute.
@@ -236,7 +237,7 @@ setCopyButtonSpinner() {
 }
 ,
 
-async enhanceHtmlForWechatPublishing(root) {
+async enhanceHtmlForWechatPublishing(root, _options = {}) {
   if (!root) return;
   const activeDocument = getActiveDocumentCompat();
   /** @type {HTMLElement | null} */
@@ -261,6 +262,8 @@ async enhanceHtmlForWechatPublishing(root) {
       mermaidImageCache: this.mermaidImageCache,
     });
     await rasterizeEmbeddedSvgImagesForWechat(root);
+    // 公式复制在 applyCustomCss() 之后栅格化；草稿在 processMathFormulas() 中处理。
+    // 这里保留 target-aware 入口，避免后续把 copy / draft 的预处理混在一起。
     this.transformCodeBlocksForClipboard(root);
   } finally {
     if (mount) {
@@ -274,7 +277,7 @@ async prepareHtmlForWechatDraft(html, options = {}) {
   let processedHtml = html || '';
   const tempDiv = createHtmlContainer('div', processedHtml);
   if (!tempDiv) return '';
-  await this.enhanceHtmlForWechatPublishing(tempDiv);
+  await this.enhanceHtmlForWechatPublishing(tempDiv, { target: 'draft' });
   processedHtml = await this.applyCustomCss(tempDiv.innerHTML, {
     target: 'wechat-draft',
     layoutMode: options.layoutMode || (this.aiPreviewApplied ? 'ai' : 'native'),
@@ -291,6 +294,8 @@ async prepareHtmlForWechatsyncArticle(html, options = undefined) {
     : resolveMultiPlatformExportSanitizeOptions(this);
   stripMultiPlatformUnsupportedElements(tempDiv, sanitizeOptions);
   await this.processImagesToDataURL(tempDiv);
+  await this.convertMathToDataUrls(tempDiv, { width: 760 });
+  assertNoMathContainers(tempDiv.innerHTML);
   transformVideosForClipboard(tempDiv);
   this.transformCodeBlocksForWechatsync(tempDiv);
   return tempDiv.innerHTML;
@@ -305,6 +310,7 @@ async prepareHtmlForWechatsyncArticleViaBridge(html, assets = [], options = unde
     ? options
     : resolveMultiPlatformExportSanitizeOptions(this);
   stripMultiPlatformUnsupportedElements(tempDiv, sanitizeOptions);
+  assertNoMathContainers(tempDiv.innerHTML);
   transformVideosForClipboard(tempDiv);
   this.transformCodeBlocksForWechatsync(tempDiv);
   return tempDiv.innerHTML;
@@ -572,7 +578,7 @@ async copyHTML() {
     let tempDiv = createHtmlContainer('div', exportSource.html);
     if (!tempDiv) throw new Error('无法准备复制内容');
 
-    await this.enhanceHtmlForWechatPublishing(tempDiv);
+    await this.enhanceHtmlForWechatPublishing(tempDiv, { target: 'copy' });
 
     const exportHtml = await this.applyCustomCss(tempDiv.innerHTML, {
       target: 'wechat-copy',
@@ -580,6 +586,9 @@ async copyHTML() {
     });
     tempDiv = createHtmlContainer('div', exportHtml);
     if (!tempDiv) throw new Error('无法应用公众号样式');
+
+    // 公式必须在最终 applyCustomCss() 之后栅格化，才能反映主题字号/颜色。
+    await this.convertMathToDataUrls(tempDiv, { width: 760 });
 
     // 处理本地图片：转换为 JPEG Base64
     // 返回 true 表示有图片被处理了
@@ -590,6 +599,7 @@ async copyHTML() {
 
     // 清理 HTML 以适配微信编辑器（处理嵌套列表等）
     const cleanedHtml = this.cleanHtmlForDraft(tempDiv.innerHTML);
+    assertNoMathContainers(cleanedHtml);
 
     const htmlContent = cleanedHtml;
     const plainTextContent = htmlToText(cleanedHtml);
@@ -626,7 +636,8 @@ async copyHTML() {
 
   } catch (error) {
     console.error('复制失败:', error);
-    new Notice('复制失败，请使用「发布与分发」发送文章');
+    const detail = error instanceof Error && error.message ? `：${error.message}` : '';
+    new Notice(`复制失败${detail}，请使用「发布与分发」发送文章`);
     if (this.copyBtn) {
       this.copyBtn.classList.remove('is-copying');
       this.setCopyButtonIcon('copy');

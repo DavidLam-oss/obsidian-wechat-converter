@@ -390,6 +390,55 @@ describe('AppleStyleView - copyHTML clipboard behavior', () => {
     expect(view.enhanceHtmlForWechatPublishing).toHaveBeenCalled();
   });
 
+  it('should rasterize CHTML only after final CSS and never write formula containers', async () => {
+    const events = [];
+    view.currentHtml = '<p><mjx-container jax="CHTML"><mjx-math></mjx-math></mjx-container></p>';
+    view.enhanceHtmlForWechatPublishing = vi.fn(async () => {
+      events.push('enhance');
+    });
+    view.applyCustomCss = vi.fn(async () => {
+      events.push('css');
+      return '<p><mjx-container jax="CHTML"><mjx-math></mjx-math></mjx-container></p>';
+    });
+    view.convertMathToDataUrls = vi.fn(async (root) => {
+      events.push('math');
+      const image = document.createElement('img');
+      image.setAttribute('src', 'data:image/png;base64,AAAA');
+      image.setAttribute('data-owc-math-image', '1');
+      image.setAttribute('width', '120');
+      image.setAttribute('height', '30');
+      root.querySelector('mjx-container').replaceWith(image);
+      return { converted: 1 };
+    });
+    view.cleanHtmlForDraft = vi.fn((html) => html);
+
+    await view.copyHTML();
+
+    expect(events).toEqual(['enhance', 'css', 'math']);
+    const item = writeMock.mock.calls[0][0][0];
+    const html = await blobToText(item.items['text/html']);
+    expect(html).toContain('data-owc-math-image="1"');
+    expect(html).not.toContain('mjx-container');
+    expect(window.__OWC_LAST_CLIPBOARD_HTML).not.toContain('mjx-container');
+  });
+
+  it('should not write clipboard content when formula conversion fails', async () => {
+    globalThis.__obsidianNoticeRegistry = [];
+    view.currentHtml = '<p><mjx-container jax="CHTML"><mjx-math></mjx-math></mjx-container></p>';
+    view.enhanceHtmlForWechatPublishing = vi.fn(async () => {});
+    view.applyCustomCss = vi.fn(async (html) => html);
+    view.convertMathToDataUrls = vi.fn(async () => {
+      throw new Error('公式渲染包含错误');
+    });
+    view.cleanHtmlForDraft = vi.fn((html) => html);
+
+    await view.copyHTML();
+
+    expect(writeMock).not.toHaveBeenCalled();
+    expect(window.__OWC_LAST_CLIPBOARD_HTML).toBeUndefined();
+    expect(globalThis.__obsidianNoticeRegistry.at(-1)?.message).toContain('公式渲染包含错误');
+  });
+
   it('should fail clearly when rich clipboard html write is unavailable', async () => {
     Object.defineProperty(global.navigator, 'clipboard', {
       value: {},
