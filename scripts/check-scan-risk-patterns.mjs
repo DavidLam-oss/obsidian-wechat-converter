@@ -21,6 +21,7 @@
 - `no-css-important`: 禁止样式表出现 !important
 - `no-css-has`: 禁止 CSS 出现 :has() 选择器（移动端 webview 兼容限制）
 - `no-css-masks`: 禁止 CSS 出现 mask / mask-image / -webkit-mask（避免 Obsidian 低版本兼容性警告）
+- `no-css-clip-path`: 禁止 CSS 出现 clip-path（避免 Obsidian 1.4.x 兼容性警告，视觉隐藏改用 clip）
 - `no-vault-getfiles-find`: 禁止使用 app.vault.getFiles().find(...) 进行路径查找（强制推荐 getAbstractFileByPath）
 - `no-view-lifecycle-collision`: 禁止在 View/ItemView 类或视图方法上定义保留生命周期名（open, close, load, unload, onload, onunload, setState, getState）
 - `no-setting-implicit-return`: 禁止在 Promise 或箭头函数中隐式返回 Setting 实例（防止 .then 属性引发死锁）
@@ -176,6 +177,12 @@ const RULES = [
     id: 'no-css-masks',
     message: 'Avoid CSS mask-image / -webkit-mask-image (css-masks); only partially supported in older Obsidian targets (e.g. 1.4.x). Use border, canvas, or SVG instead.',
     pattern: /\b(?:-webkit-)?mask(?:-image)?\s*:/,
+    extensions: new Set(['.css']),
+  },
+  {
+    id: 'no-css-clip-path',
+    message: 'Avoid CSS clip-path; only partially supported in older Obsidian targets (e.g. 1.4.x). Use overflow, clip, or layout-based hiding instead.',
+    pattern: /\bclip-path\s*:/,
     extensions: new Set(['.css']),
   },
   {
@@ -365,6 +372,29 @@ function runRuleSelfTests() {
     }
     for (const source of allowed) {
       if (findMatches(source, noConsoleDisableRule.pattern).length > 0) {
+        throw new Error(`Scan guard self-test rejected an allowed pattern: ${source}`);
+      }
+    }
+  }
+
+  const noCssClipPathRule = RULES.find((r) => r.id === 'no-css-clip-path');
+  if (noCssClipPathRule) {
+    const blockedCss = [
+      '.visually-hidden { clip-path: inset(50%); }',
+      '.icon { clip-path: circle(50%); }',
+      '.card { -webkit-clip-path: inset(1px); }',
+    ];
+    const allowedCss = [
+      '.visually-hidden { clip: rect(0, 0, 0, 0); }',
+      '.card { overflow: hidden; }',
+    ];
+    for (const source of blockedCss) {
+      if (findMatches(source, noCssClipPathRule.pattern).length === 0) {
+        throw new Error(`Scan guard self-test failed to block: ${source}`);
+      }
+    }
+    for (const source of allowedCss) {
+      if (findMatches(source, noCssClipPathRule.pattern).length > 0) {
         throw new Error(`Scan guard self-test rejected an allowed pattern: ${source}`);
       }
     }

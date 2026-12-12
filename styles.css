@@ -7982,7 +7982,7 @@ div.modal.wechat-sync-shell-mobile div.modal-content.wechat-sync-modal-mobile {
   overflow: hidden;
   white-space: nowrap;
   border: 0;
-  clip-path: inset(50%);
+  clip: rect(0, 0, 0, 0);
 }
 
 .icard-publish-page-actions {

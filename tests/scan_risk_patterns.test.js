@@ -191,6 +191,44 @@ describe('Scan Risk Patterns Guard', () => {
     });
   });
 
+  describe('no-css-clip-path rule', () => {
+    const rule = RULES.find((r) => r.id === 'no-css-clip-path');
+
+    it('exists in RULES configuration', () => {
+      expect(rule).toBeDefined();
+      expect(rule?.extensions).toEqual(new Set(['.css']));
+    });
+
+    it('blocks clip-path declarations in CSS', () => {
+      const invalidSnippets = [
+        '.visually-hidden { clip-path: inset(50%); }',
+        '.icon { clip-path: circle(50%); }',
+        '.card { -webkit-clip-path: inset(1px); }',
+      ];
+      for (const snippet of invalidSnippets) {
+        const matches = findMatches(snippet, rule.pattern);
+        expect(matches.length).toBeGreaterThan(0);
+      }
+    });
+
+    it('allows clip and non-clipping alternatives', () => {
+      const validSnippets = [
+        '.visually-hidden { clip: rect(0, 0, 0, 0); }',
+        '.card { overflow: hidden; }',
+        '.label { clip-path-fallback: none; }',
+      ];
+      for (const snippet of validSnippets) {
+        const matches = findMatches(snippet, rule.pattern);
+        expect(matches.length).toBe(0);
+      }
+    });
+
+    it('only targets .css files', () => {
+      expect(ruleAppliesToFile(rule, 'styles/card-publish.css')).toBe(true);
+      expect(ruleAppliesToFile(rule, 'services/card-render.js')).toBe(false);
+    });
+  });
+
   describe('no-global-this-production rule', () => {
     const rule = RULES.find((r) => r.id === 'no-global-this-production');
 
