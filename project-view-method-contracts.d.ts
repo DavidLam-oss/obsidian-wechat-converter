@@ -445,6 +445,15 @@ interface AppleStyleViewContract {
         converted: number;
     }>;
     /**
+     * @param {Element} element
+     * @param {Record<string, unknown>} [options]
+     */
+    rasterizeMathContainer(element: Element, options?: Record<string, unknown>): Promise<{
+        blob: Blob;
+        width: number;
+        height: number;
+    }>;
+    /**
      * @param {Blob} blob
      */
     blobToBase64(blob: Blob): Promise<string>;

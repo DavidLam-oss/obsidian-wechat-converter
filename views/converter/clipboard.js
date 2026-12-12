@@ -163,7 +163,21 @@ async processAllImages(html, api, progressCallback, cacheContext = {}) {
 }
 ,
 
-async processMathFormulas(html, api, progressCallback) {
+/**
+ * @param {string} html
+ * @param {{ uploadImage: (blob: Blob) => Promise<{ url?: string }> }} api
+ * @param {(current: number, total: number) => void} [progressCallback]
+ * @param {{ cacheNamespace?: string, themeContext?: string, width?: number }} [options]
+ * @returns {Promise<string>}
+ */
+async processMathFormulas(html, api, progressCallback, options = {}) {
+  const rasterizeMathContainer = /** @type {((element: Element, captureOptions?: Record<string, unknown>) => Promise<{ blob: Blob, width: number, height: number }>) | undefined} */ (
+    this.rasterizeMathContainer
+  );
+  const rawMathUploadCache = /** @type {unknown} */ (this.mathUploadCache);
+  const mathUploadCache = rawMathUploadCache instanceof Map
+    ? /** @type {Map<string, { url: string, width?: string, height?: string }>} */ (rawMathUploadCache)
+    : undefined;
   return /** @type {Promise<string>} */ (processMathFormulasService({
     html,
     api,
@@ -171,6 +185,13 @@ async processMathFormulas(html, api, progressCallback) {
     pMap,
     simpleHash: (value) => this.simpleHash(String(value || '')),
     svgUploadCache: this.svgUploadCache,
+    mathUploadCache,
+    cacheNamespace: String(options.cacheNamespace || ''),
+    themeContext: String(options.themeContext || this.buildMathCacheContext?.(options) || ''),
+    width: Number(options.width) || 800,
+    rasterizeMathContainer: typeof rasterizeMathContainer === 'function'
+      ? (element, captureOptions) => rasterizeMathContainer(element, captureOptions)
+      : undefined,
     svgToPngBlob: (svgElement, scale) => this.svgToPngBlob(
       svgElement instanceof SVGElement ? svgElement : createFallbackSvgElement(),
       typeof scale === 'number' ? scale : 3

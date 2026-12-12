@@ -528,6 +528,16 @@ describe('Wechat Sync Service', () => {
     ]);
   });
 
+  it('inspectWechatDraftContent should block leftover CHTML without any svg', () => {
+    const result = inspectWechatDraftContent(
+      '<p><mjx-container jax="CHTML"><mjx-math></mjx-math></mjx-container></p>',
+    );
+
+    expect(result.blockingIssues.map((issue) => issue.code)).toEqual([
+      'draft_unconverted_vector',
+    ]);
+  });
+
   it('inspectWechatDraftContent should warn about suspicious urls without blocking', () => {
     const result = inspectWechatDraftContent([
       '<p>https://mp.weixin.qq.com/s/abc DEF</p>',

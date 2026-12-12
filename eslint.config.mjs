@@ -268,6 +268,7 @@ export default [
       "services/wechat-html-cleaner.js",
       "services/wechat-list-indent.js",
       "services/wechat-media.js",
+      "services/wechat-math-upload.js",
       "services/wechat-sync.js",
       "services/wechat-video.js",
       "services/wechat-whitespace-cleaner.js",

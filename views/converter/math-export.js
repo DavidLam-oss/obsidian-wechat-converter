@@ -33,6 +33,7 @@ import {
   convertMathContainersToBridgeAssets,
   convertMathContainersToDataUrls,
 } from '../../services/math-export.js';
+import { captureMathInfo } from '../../services/math-capture.js';
 import { ensureMathJaxLoaded } from '../../services/math-renderer.js';
 import {
   createHtmlContainer,
@@ -71,6 +72,25 @@ export const mathExportMethods = {
     if (this.mathDataUrlCache) this.mathDataUrlCache.clear();
     if (this.mathUploadCache) this.mathUploadCache.clear();
     if (this.svgUploadCache) this.svgUploadCache.clear();
+  },
+
+  /**
+   * @param {Element} element
+   * @param {Record<string, unknown>} [options]
+   * @returns {Promise<{ blob: Blob, width: number, height: number }>}
+   */
+  async rasterizeMathContainer(element, options = {}) {
+    if (!element) {
+      throw new Error('公式容器不存在，无法捕获');
+    }
+    return captureMathInfo({ element, kind: 'chtml' }, {
+      pixelRatio: 3,
+      timeoutMs: 15000,
+      padding: 2,
+      fontTimeoutMs: 2000,
+      width: 800,
+      ...options,
+    });
   },
 
   /**

@@ -17,7 +17,7 @@
 
 ## 依赖
 
-关键依赖：`./dom-utils.js`。
+关键依赖：`./dom-utils.js`、`./wechat-math-upload.js`。
 
 ## 维护规则
 
@@ -26,6 +26,11 @@
 */
 
 import { createHtmlContainer, getActiveDocument, setElementHtml } from './dom-utils.js';
+import {
+  collectChtmlMathRoots,
+  replaceChtmlMathWithImage,
+  resolveChtmlMathUpload,
+} from './wechat-math-upload.js';
 
 /**
  * @typedef {{ url: string }} UploadImageResult
@@ -34,6 +39,7 @@ import { createHtmlContainer, getActiveDocument, setElementHtml } from './dom-ut
  * @typedef {{ src: string, message: string }} FailedImageInfo
  * @typedef {{ blob: Blob, width?: string, height?: string, style?: string }} SvgToPngResult
  * @typedef {{ url: string, width?: string, height?: string, style?: string }} SvgUploadCacheEntry
+ * @typedef {{ kind: 'chtml', info: { element: Element, kind: 'chtml', isBlock: boolean, tex: string, valign: string } } | { kind: 'svg', element: SVGElement }} MathWorkItem
  * @typedef {(items: unknown[], mapper: (item: unknown) => Promise<void>, concurrency?: number) => Promise<void>} PMapLike
  * @typedef {(completed: number, total: number) => void} ProgressCallback
  * @typedef {(src: string) => Promise<Blob>} SrcToBlobLike
@@ -289,6 +295,14 @@ export async function processAllImages({
  *   simpleHash: SimpleHashLike,
  *   svgUploadCache: Map<string, SvgUploadCacheEntry>,
  *   svgToPngBlob: SvgToPngBlobLike,
+ *   mathUploadCache?: Map<string, { url: string, width?: string, height?: string }>,
+ *   cacheNamespace?: string,
+ *   themeContext?: string,
+ *   width?: number,
+ *   pixelRatio?: number,
+ *   timeoutMs?: number,
+ *   fontTimeoutMs?: number,
+ *   rasterizeMathContainer?: (element: Element, options?: Record<string, unknown>) => Promise<{ blob: Blob, width: number, height: number }>,
  * }} options
  * @returns {Promise<string>}
  */
@@ -300,6 +314,14 @@ export async function processMathFormulas({
   simpleHash,
   svgUploadCache,
   svgToPngBlob,
+  mathUploadCache,
+  cacheNamespace,
+  themeContext,
+  width,
+  pixelRatio,
+  timeoutMs,
+  fontTimeoutMs,
+  rasterizeMathContainer,
 }) {
     const INLINE_MATH_IMAGE_STYLE = 'display:inline-block; vertical-align:middle; transform:translateY(-0.12em); margin:0 1px;';
     const BLOCK_MATH_WRAP_STYLE = 'display:block; width:100%; margin:1em auto; text-align:center; max-width:100%;';
@@ -369,17 +391,56 @@ export async function processMathFormulas({
     activeDocument.body.appendChild(container);
 
     try {
-      // 查找所有 SVG 容器 (MathJax 公式或其他矢量图)
-      // 跳过带 data-owc-ornament="1" 的极轻量级标题装饰与文末互动微矢量图标
-      const mathNodes = /** @type {SVGElement[]} */ (Array.from(container.querySelectorAll('svg:not([data-owc-ornament])')));
-      if (mathNodes.length === 0) return html;
+      // 查找 CHTML 与旧 SVG；CHTML-only 文档不能走 SVG-only 早退。
+      const chtmlInfos = collectChtmlMathRoots(container);
+      const chtmlContainers = new Set(chtmlInfos.map((info) => info.element));
+      // 跳过带 data-owc-ornament="1" 的极轻量级标题装饰与文末互动微矢量图标；
+      // 跳过 CHTML 内部的 SVG，避免同一公式被处理两次；jax="SVG" 的旧容器仍按 SVG 处理。
+      const svgNodes = /** @type {SVGElement[]} */ (
+        Array.from(container.querySelectorAll('svg:not([data-owc-ornament])'))
+          .filter((svg) => {
+            const host = svg.closest('mjx-container');
+            return !host || !chtmlContainers.has(host);
+          })
+      );
+      const mathItems = /** @type {MathWorkItem[]} */ ([
+        ...chtmlInfos.map((info) => ({ kind: 'chtml', info })),
+        ...svgNodes.map((element) => ({ kind: 'svg', element })),
+      ]);
+      if (mathItems.length === 0) return html;
 
-      const total = mathNodes.length;
+      const total = mathItems.length;
       let completed = 0;
 
       // 并发处理
-      await pMap(mathNodes, async (item) => {
-        const svg = /** @type {SVGElement} */ (item);
+      await pMap(mathItems, async (item) => {
+        const workItem = /** @type {MathWorkItem} */ (item);
+        if (workItem.kind === 'chtml') {
+          try {
+            const upload = await resolveChtmlMathUpload(workItem.info, {
+              api,
+              mathUploadCache,
+              simpleHash,
+              cacheNamespace,
+              themeContext,
+              width,
+              pixelRatio,
+              timeoutMs,
+              fontTimeoutMs,
+              rasterizeMathContainer,
+            });
+            replaceChtmlMathWithImage(workItem.info, upload, activeDocument);
+          } catch (error) {
+            // 配额等致命错误直接上抛；普通公式错误带上下文，避免只留下笼统的残留提示。
+            if (isFatalErrorLike(error)) throw error;
+            throw new Error(`公式转换失败：${getErrorMessage(error)}`);
+          }
+          completed++;
+          if (progressCallback) progressCallback(completed, total);
+          return;
+        }
+
+        const svg = workItem.element;
         try {
           // 0. 计算 SVG 指纹 (简单的 Hash)
           const svgStr = new XMLSerializer().serializeToString(svg);
