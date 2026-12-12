@@ -40,6 +40,10 @@ import {
   getCardPublishPageLabel,
   validateCardPublishInput,
 } from '../../services/card-publish-model.js';
+import {
+  createPublishAutofillHelp,
+  createPublishAutofillSourceBadge,
+} from './publish-autofill-ui.js';
 
 /**
  * @param {any} el
@@ -74,7 +78,7 @@ function setProgressWidth(el, width) {
  *   modal: any,
  *   accounts: any[],
  *   context: Record<string, any>,
- *   defaults: { title: string, content: string },
+ *   defaults: { title: string, content: string, titleSource?: string, contentSource?: string },
  *   initialSelection: string[],
  *   initialUncertain?: boolean,
  *   onSubmit: (values: Record<string, any>, controller: any) => Promise<void>|void,
@@ -138,7 +142,13 @@ export function renderCardPublishContent(view, options) {
 
   const titleSection = body.createDiv({ cls: 'icard-publish-section icard-publish-title' });
   const titleHeader = titleSection.createDiv({ cls: 'icard-publish-field-header' });
-  titleHeader.createEl('label', { text: '标题', cls: 'icard-publish-label' });
+  const titleLabelRow = titleHeader.createDiv({ cls: 'wechat-field-label-row' });
+  titleLabelRow.createEl('label', { text: '标题', cls: 'icard-publish-label' });
+  const titleSourceBadge = createPublishAutofillSourceBadge(titleLabelRow, {
+    field: 'title',
+    source: defaults.titleSource === 'frontmatter' ? 'frontmatter' : 'none',
+    key: 'title',
+  });
   const titleCount = titleHeader.createSpan({ cls: 'icard-publish-count' });
   const titleCountValue = titleCount.createSpan({ cls: 'icard-publish-count-value' });
   titleCount.createSpan({ text: `/${CARD_PUBLISH_MAX_TITLE_LENGTH}` });
@@ -148,7 +158,10 @@ export function renderCardPublishContent(view, options) {
     placeholder: '默认使用 frontmatter title、正文 H1 或文件名',
   });
   titleInput.value = String(defaults.title || '');
-  titleInput.addEventListener('input', updateValidation);
+  titleInput.addEventListener('input', () => {
+    titleSourceBadge.setEdited();
+    updateValidation();
+  });
   const titleError = titleSection.createDiv({
     cls: 'icard-publish-field-error',
     attr: { id: 'icard-publish-title-error' },
@@ -157,7 +170,16 @@ export function renderCardPublishContent(view, options) {
 
   const contentSection = body.createDiv({ cls: 'icard-publish-section icard-publish-content-field' });
   const contentHeader = contentSection.createDiv({ cls: 'icard-publish-field-header' });
-  contentHeader.createEl('label', { text: '配文', cls: 'icard-publish-label' });
+  const contentLabelRow = contentHeader.createDiv({ cls: 'wechat-field-label-row' });
+  contentLabelRow.createEl('label', { text: '配文', cls: 'icard-publish-label' });
+  const contentSourceKey = defaults.contentSource === 'description'
+    ? 'description'
+    : (defaults.contentSource === 'excerpt' ? 'excerpt' : '');
+  const contentSourceBadge = createPublishAutofillSourceBadge(contentLabelRow, {
+    field: 'content',
+    source: contentSourceKey ? 'frontmatter' : 'none',
+    key: contentSourceKey,
+  });
   const contentCount = contentHeader.createSpan({ cls: 'icard-publish-count' });
   const contentCountValue = contentCount.createSpan({ cls: 'icard-publish-count-value' });
   contentCount.createSpan({ text: `/${CARD_PUBLISH_MAX_CONTENT_LENGTH}` });
@@ -167,12 +189,20 @@ export function renderCardPublishContent(view, options) {
   });
   contentInput.value = String(defaults.content || '');
   contentInput.rows = 4;
-  contentInput.addEventListener('input', updateValidation);
+  contentInput.addEventListener('input', () => {
+    contentSourceBadge.setEdited();
+    updateValidation();
+  });
   const contentError = contentSection.createDiv({
     cls: 'icard-publish-field-error',
     attr: { id: 'icard-publish-content-error' },
   });
   contentInput.setAttribute('aria-describedby', 'icard-publish-content-error');
+
+  createPublishAutofillHelp(body, {
+    mode: 'card',
+    hasFrontmatter: defaults.titleSource === 'frontmatter' || Boolean(contentSourceKey),
+  });
 
   const selectionSection = body.createDiv({
     cls: 'icard-publish-section icard-publish-selection icard-publish-pages',

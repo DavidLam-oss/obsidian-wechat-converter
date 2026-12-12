@@ -39,6 +39,10 @@ import {
   isMobileClient,
 } from '../apple-style-view-shared.js';
 import { STICKER_MAX_CONTENT_LENGTH } from '../../services/sticker-extractor.js';
+import {
+  createPublishAutofillHelp,
+  createPublishAutofillSourceBadge,
+} from './publish-autofill-ui.js';
 import { renderStickerPublishContent } from './sticker-publish-content.js';
 
 /** @type {WechatSyncModalMethodsContract & ThisType<AppleStyleViewContract>} */
@@ -55,7 +59,7 @@ showSyncModal(options = {}) {
 
   const accounts = this.plugin.settings.wechatAccounts || [];
   if (accounts.length === 0) {
-    if (!options.modal) {
+    if (!options.modal && this.previewMode !== 'sticker') {
       if (this.plugin.settings.feishuSync?.enabled) {
         this.showFeishuSyncModal();
         return;
@@ -68,15 +72,22 @@ showSyncModal(options = {}) {
     const modal = options.modal || createObsidianModal(this.app);
     const mobileSync = isMobileClient(this.app);
     this.preparePublishModalShell(modal, { mode: 'wechat', mobileSync });
-    const { feishuTab, multiPlatformTab } = this.createPublishModeTabs(modal, 'wechat');
+    const { feishuTab, multiPlatformTab } = this.createPublishModeTabs(modal, 'wechat', {
+      includeOtherTabs: this.previewMode !== 'sticker',
+    });
     if (feishuTab) {
-      // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access -- reason: dynamic tab element click handler
       feishuTab.onclick = () => this.showFeishuSyncModal({ modal });
     }
-    multiPlatformTab.onclick = () => this.showMultiPlatformSyncModal({ modal });
+    if (multiPlatformTab) {
+      multiPlatformTab.onclick = () => this.showMultiPlatformSyncModal({ modal });
+    }
     const empty = modal.contentEl.createDiv({ cls: 'wechat-sync-empty-state' });
     empty.createEl('h3', { text: '尚未配置微信公众号账号' });
-    empty.createEl('p', { text: '微信草稿箱需要先配置公众号 API。其他平台仍可通过浏览器插件发送。' });
+    empty.createEl('p', {
+      text: this.previewMode === 'sticker'
+        ? '微信贴图发布需要先配置公众号 API。'
+        : '微信草稿箱需要先配置公众号 API。其他平台仍可通过浏览器插件发送。',
+    });
     const settingsBtn = empty.createEl('button', { text: '去设置', cls: 'mod-cta' });
     settingsBtn.onclick = () => {
       modal.close();
@@ -92,16 +103,19 @@ showSyncModal(options = {}) {
   const mobileSync = isMobileClient(this.app);
   this.preparePublishModalShell(modal, { mode: 'wechat', mobileSync });
 
-  const { feishuTab, multiPlatformTab } = this.createPublishModeTabs(modal, 'wechat');
+  const { feishuTab, multiPlatformTab } = this.createPublishModeTabs(modal, 'wechat', {
+    includeOtherTabs: this.previewMode !== 'sticker',
+  });
   if (feishuTab) {
-    // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access -- reason: dynamic tab element click handler
     feishuTab.onclick = () => {
       this.showFeishuSyncModal({ modal });
     };
   }
-  multiPlatformTab.onclick = () => {
-    this.showMultiPlatformSyncModal({ modal });
-  };
+  if (multiPlatformTab) {
+    multiPlatformTab.onclick = () => {
+      this.showMultiPlatformSyncModal({ modal });
+    };
+  }
 
   // 获取当前活动文件的路径，用于状态缓存
   const activeFile = this.getPublishContextFile();
@@ -204,12 +218,24 @@ showSyncModal(options = {}) {
     text: this.previewMode === 'sticker' ? '贴图发布配置（标题与配图）' : '高级选项（标题、封面与摘要）'
   });
   const advancedBody = advancedOptions.createDiv({ cls: 'wechat-sync-advanced-body' });
+  createPublishAutofillHelp(advancedBody, {
+    mode: 'article',
+    hasFrontmatter: Boolean(frontmatterMeta.title || frontmatterMeta.excerpt),
+  });
 
   // 标题设置
   const titleSection = advancedBody.createDiv({ cls: 'wechat-modal-section' });
-  titleSection.createEl('label', {
+  const titleLabelRow = titleSection.createDiv({ cls: 'wechat-field-label-row' });
+  titleLabelRow.createEl('label', {
     text: this.previewMode === 'sticker' ? '贴图标题' : '文章标题',
     cls: 'wechat-modal-label'
+  });
+  const titleSourceBadge = createPublishAutofillSourceBadge(titleLabelRow, {
+    field: 'title',
+    source: cachedState?.title !== undefined
+      ? 'edited'
+      : (frontmatterMeta.title ? 'frontmatter' : 'none'),
+    key: 'title',
   });
 
   // 标题逻辑：优先使用缓存 -> frontmatter.title -> 文件名
@@ -228,6 +254,7 @@ showSyncModal(options = {}) {
 
   // 实时更新缓存（标题）
   titleInput.addEventListener('input', () => {
+    titleSourceBadge.setEdited();
     if (currentPath) {
       const state = this.articleStates.get(currentPath) || {};
       this.articleStates.set(currentPath, { ...state, title: titleInput.value.trim() });
@@ -360,7 +387,15 @@ showSyncModal(options = {}) {
   if (this.previewMode === 'sticker') {
     digestSection.setCssStyles({ display: 'none' });
   }
-  digestSection.createEl('label', { text: '文章摘要（可选）', cls: 'wechat-modal-label' });
+  const digestLabelRow = digestSection.createDiv({ cls: 'wechat-field-label-row' });
+  digestLabelRow.createEl('label', { text: '文章摘要（可选）', cls: 'wechat-modal-label' });
+  const digestSourceBadge = createPublishAutofillSourceBadge(digestLabelRow, {
+    field: 'digest',
+    source: cachedState?.digest !== undefined
+      ? 'edited'
+      : (frontmatterMeta.excerpt ? 'frontmatter' : 'none'),
+    key: 'excerpt',
+  });
 
   // 自动提取文章前 45 字作为默认摘要
   const autoDigest = htmlToText(this.currentHtml || '').replace(/\s+/g, ' ').trim().substring(0, 45);
@@ -393,6 +428,7 @@ showSyncModal(options = {}) {
 
   // 实时更新缓存（摘要）
   digestInput.addEventListener('input', () => {
+    digestSourceBadge.setEdited();
     charCount.setText(`${digestInput.value.length}/120`);
     if (currentPath) {
       const state = this.articleStates.get(currentPath) || {};

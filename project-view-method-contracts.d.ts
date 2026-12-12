@@ -150,11 +150,19 @@ interface AppleStyleViewContract {
     /**
      * @param {ModalLike} modal
      * @param {string} [activeMode]
-     * @returns {{ wechatTab: ObsidianElementLike, multiPlatformTab: ObsidianElementLike }}
+     * @param {{ includeOtherTabs?: boolean }} [options]
+     * @returns {{
+     *   wechatTab: ObsidianElementLike,
+     *   multiPlatformTab?: ObsidianElementLike,
+     *   feishuTab?: ObsidianElementLike
+     * }}
      */
-    createPublishModeTabs(modal: ModalLike, activeMode?: string): {
+    createPublishModeTabs(modal: ModalLike, activeMode?: string, options?: {
+        includeOtherTabs?: boolean;
+    }): {
         wechatTab: ObsidianElementLike;
-        multiPlatformTab: ObsidianElementLike;
+        multiPlatformTab?: ObsidianElementLike;
+        feishuTab?: ObsidianElementLike;
     };
     /**
      * @param {SyncModalOptionsLike} [options]

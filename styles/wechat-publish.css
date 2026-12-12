@@ -208,6 +208,20 @@ div.modal.wechat-sync-shell-mobile div.modal-content.wechat-sync-modal-mobile {
   padding-top: 0;
 }
 
+.wechat-sync-modal .wechat-publish-mode-tabs.is-single {
+  width: max-content;
+  margin-bottom: 12px;
+  padding: 0;
+  background: transparent;
+  border-color: transparent;
+}
+
+.wechat-sync-modal .wechat-publish-mode-tabs.is-single .wechat-publish-mode-tab {
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
 .wechat-modal-section:last-child {
   padding-bottom: 0;
 }
@@ -219,6 +233,123 @@ div.modal.wechat-sync-shell-mobile div.modal-content.wechat-sync-modal-mobile {
   color: var(--apple-primary);
   margin-bottom: 8px;
   letter-spacing: 0.1px;
+}
+
+.wechat-field-label-row {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+}
+
+.wechat-field-label-row .wechat-modal-label {
+  margin-bottom: 0;
+}
+
+.wechat-autofill-source {
+  display: inline-flex;
+  align-items: center;
+  min-height: 18px;
+  padding: 0 6px;
+  color: var(--text-muted);
+  font-size: 10.5px;
+  font-weight: 500;
+  line-height: 1.5;
+  white-space: nowrap;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--background-modifier-hover) 72%, transparent);
+}
+
+.wechat-autofill-source[hidden] {
+  display: none;
+}
+
+.wechat-autofill-source.is-edited {
+  color: var(--text-faint);
+  background: transparent;
+}
+
+.wechat-autofill-help {
+  margin: 2px 0 0;
+}
+
+.wechat-autofill-help-summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  width: max-content;
+  color: var(--text-muted);
+  font-size: 11.5px;
+  line-height: 1.5;
+  cursor: pointer;
+  list-style: none;
+  user-select: none;
+}
+
+.wechat-autofill-help-summary::-webkit-details-marker {
+  display: none;
+}
+
+.wechat-autofill-help-summary::after {
+  content: '';
+  width: 5px;
+  height: 5px;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: rotate(-45deg);
+  transition: transform 0.16s ease;
+}
+
+.wechat-autofill-help[open] .wechat-autofill-help-summary::after {
+  transform: rotate(45deg);
+}
+
+.wechat-autofill-help-summary:hover {
+  color: var(--text-normal);
+}
+
+.wechat-autofill-help-body {
+  margin-top: 7px;
+  padding: 10px 12px;
+  color: var(--text-muted);
+  font-size: 11.5px;
+  line-height: 1.55;
+  background: color-mix(in srgb, var(--background-secondary) 82%, transparent);
+  border: 1px solid color-mix(in srgb, var(--background-modifier-border) 82%, transparent);
+  border-radius: var(--apple-radius-md, 8px);
+}
+
+.wechat-autofill-help-example {
+  margin: 8px 0;
+  padding: 8px 10px;
+  overflow-x: auto;
+  color: var(--text-normal);
+  font-size: 11px;
+  line-height: 1.5;
+  background: var(--background-primary);
+  border-radius: var(--apple-radius-sm, 4px);
+}
+
+.wechat-autofill-help-actions {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.wechat-autofill-help-copy {
+  min-height: 26px;
+  padding: 0 9px;
+  color: var(--text-muted);
+  font-size: 11px;
+  background: transparent;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--apple-radius-sm, 4px);
+  cursor: pointer;
+}
+
+.wechat-autofill-help-copy:hover {
+  color: var(--text-normal);
+  background: var(--background-modifier-hover);
 }
 
 .wechat-modal-cover-content {

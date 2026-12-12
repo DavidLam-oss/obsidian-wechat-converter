@@ -54,6 +54,10 @@ import {
   moveStickerImageItem,
   renderStickerImageList,
 } from '../shared/sticker-image-list.js';
+import {
+  createPublishAutofillHelp,
+  createPublishAutofillSourceBadge,
+} from './publish-autofill-ui.js';
 
 /**
  * @param {StickerPreviewDataLike|null|undefined} data
@@ -124,7 +128,13 @@ function renderStickerPublishContent(view, {
 
   const titleSection = modal.contentEl.createDiv({ cls: 'wechat-modal-section sticker-publish-title' });
   const titleHeader = titleSection.createDiv({ cls: 'sticker-publish-field-header' });
-  titleHeader.createEl('label', { text: '贴图标题', cls: 'wechat-modal-label' });
+  const titleLabelRow = titleHeader.createDiv({ cls: 'wechat-field-label-row' });
+  titleLabelRow.createEl('label', { text: '贴图标题', cls: 'wechat-modal-label' });
+  const titleSourceBadge = createPublishAutofillSourceBadge(titleLabelRow, {
+    field: 'title',
+    source: frontmatterMeta.title ? 'frontmatter' : 'none',
+    key: 'title',
+  });
   const titleCount = titleHeader.createSpan({ cls: 'sticker-publish-count' });
   const titleCountValue = titleCount.createSpan({ cls: 'sticker-publish-count-value' });
   titleCount.createSpan({ text: `/${STICKER_MAX_TITLE_LENGTH} 字` });
@@ -135,6 +145,10 @@ function renderStickerPublishContent(view, {
   });
   titleInput.value = String(frontmatterMeta.title || activeFile?.basename || '未命名贴图');
   const titleFeedback = titleSection.createDiv({ cls: 'sticker-publish-field-feedback' });
+  createPublishAutofillHelp(titleSection, {
+    mode: 'sticker',
+    hasFrontmatter: Boolean(frontmatterMeta.title),
+  });
 
   const contentMetaSection = modal.contentEl.createDiv({ cls: 'sticker-publish-content-meta' });
   const contentMetaHeader = contentMetaSection.createDiv({ cls: 'sticker-publish-content-meta-header' });
@@ -333,7 +347,10 @@ function renderStickerPublishContent(view, {
     updatePublishState();
   }
 
-  titleInput.addEventListener('input', updatePublishState);
+  titleInput.addEventListener('input', () => {
+    titleSourceBadge.setEdited();
+    updatePublishState();
+  });
 
   localButton.onclick = () => {
     const remainingSlots = Math.max(0, STICKER_MAX_IMAGES - currentItems.length);

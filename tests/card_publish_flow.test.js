@@ -168,6 +168,44 @@ describe('AppleStyleView - Card Publish Flow', () => {
     expect(modal.contentEl.querySelector('.icard-publish-body .icard-publish-footer')).toBeNull();
   });
 
+  it('shows frontmatter title/content sources and marks edits', () => {
+    const { view } = createReadyView(AppleStyleView);
+    view.cardPreviewPendingInput.markdown = [
+      '---',
+      'title: 属性卡片标题',
+      'description: 属性卡片配文',
+      '---',
+      '',
+      '# 正文标题',
+      '',
+      '正文第一段。',
+    ].join('\n');
+    view.cardPreviewOutcome.cardDoc = null;
+
+    view.showCardPublishModal();
+
+    const modal = modalMock.getLast();
+    const titleInput = modal.contentEl.querySelector('.icard-publish-title-input');
+    const contentInput = modal.contentEl.querySelector('.icard-publish-content-input');
+    const titleSource = modal.contentEl.querySelector('.wechat-autofill-source[data-field="title"]');
+    const contentSource = modal.contentEl.querySelector('.wechat-autofill-source[data-field="content"]');
+    const help = modal.contentEl.querySelector('.wechat-autofill-help[data-mode="card"]');
+
+    expect(titleInput.value).toBe('属性卡片标题');
+    expect(contentInput.value).toBe('属性卡片配文');
+    expect(titleSource.textContent).toBe('来自笔记属性 title');
+    expect(contentSource.textContent).toBe('来自笔记属性 description');
+    expect(help).not.toBeNull();
+    expect(help.textContent).toContain('description: 卡片配文');
+
+    titleInput.value = '手动卡片标题';
+    titleInput.dispatchEvent(new Event('input'));
+    contentInput.value = '手动卡片配文';
+    contentInput.dispatchEvent(new Event('input'));
+    expect(titleSource.textContent).toBe('已修改');
+    expect(contentSource.textContent).toBe('已修改');
+  });
+
   it('keeps an overlong automatic title and blocks publishing until the user shortens it', () => {
     const { view } = createReadyView(AppleStyleView);
     const longTitle = '字'.repeat(25);

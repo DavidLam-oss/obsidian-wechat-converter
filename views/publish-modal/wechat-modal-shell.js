@@ -59,12 +59,18 @@ preparePublishModalShell(modal, { mode = 'wechat', mobileSync = false } = {}) {
 }
 ,
 
-createPublishModeTabs(modal, activeMode = 'wechat') {
-  const publishModeTabs = modal.contentEl.createDiv({ cls: 'wechat-publish-mode-tabs' });
-  const wechatTab = publishModeTabs.createEl('button', {
+createPublishModeTabs(modal, activeMode = 'wechat', { includeOtherTabs = true } = {}) {
+  const publishModeTabs = modal.contentEl.createDiv({
+    cls: `wechat-publish-mode-tabs${includeOtherTabs ? '' : ' is-single'}`,
+  });
+  const wechatTab = publishModeTabs.createEl(includeOtherTabs ? 'button' : 'div', {
     text: '微信草稿箱',
     cls: `wechat-publish-mode-tab${activeMode === 'wechat' ? ' is-active' : ''}`,
   });
+
+  if (!includeOtherTabs) {
+    return { wechatTab, feishuTab: undefined, multiPlatformTab: undefined };
+  }
 
   const multiPlatformTab = publishModeTabs.createEl('button', {
     cls: `wechat-publish-mode-tab${activeMode === 'multi' ? ' is-active' : ''}`,

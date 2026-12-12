@@ -132,6 +132,63 @@ describe('WeChat sticker publish flow', () => {
       expect(view.buildStickerData).not.toHaveBeenCalled();
     });
 
+    it('should expose only the WeChat draft tab in sticker mode', () => {
+      view.previewStickerData = createStickerData();
+      view.buildStickerData = vi.fn(async () => view.previewStickerData);
+
+      view.showSyncModal();
+
+      const modal = getLastModal();
+      const tabs = Array.from(modal.contentEl.querySelectorAll('.wechat-publish-mode-tab'));
+      expect(tabs.map((tab) => tab.textContent)).toEqual(['微信草稿箱']);
+      expect(tabs[0].classList.contains('is-active')).toBe(true);
+    });
+
+    it('should show the title source from frontmatter and mark edits', () => {
+      view.getFrontmatterPublishMeta = vi.fn(() => ({
+        title: '属性贴图标题',
+        excerpt: '',
+        coverSrc: null,
+      }));
+      view.previewStickerData = createStickerData();
+      view.buildStickerData = vi.fn(async () => view.previewStickerData);
+
+      view.showSyncModal();
+
+      const modal = getLastModal();
+      const titleInput = modal.contentEl.querySelector('.sticker-publish-title .wechat-modal-title-input');
+      const titleSource = modal.contentEl.querySelector('.wechat-autofill-source[data-field="title"]');
+      const help = modal.contentEl.querySelector('.wechat-autofill-help[data-mode="sticker"]');
+
+      expect(titleInput.value).toBe('属性贴图标题');
+      expect(titleSource.textContent).toBe('来自笔记属性 title');
+      expect(help).not.toBeNull();
+      expect(help.textContent).toContain('title: 贴图标题');
+
+      titleInput.value = '手动贴图标题';
+      titleInput.dispatchEvent(new Event('input'));
+      expect(titleSource.textContent).toBe('已修改');
+    });
+
+    it('should stay on the WeChat empty state when no account is configured', () => {
+      view.plugin.settings.wechatAccounts = [];
+      view.plugin.settings.feishuSync = { enabled: true };
+      view.plugin.settings.multiPlatformSync = { enabled: true };
+      view.showFeishuSyncModal = vi.fn();
+      view.showMultiPlatformSyncModal = vi.fn();
+
+      view.showSyncModal();
+
+      const modal = getLastModal();
+      const tabs = Array.from(modal.contentEl.querySelectorAll('.wechat-publish-mode-tab'));
+      const empty = modal.contentEl.querySelector('.wechat-sync-empty-state');
+      expect(tabs.map((tab) => tab.textContent)).toEqual(['微信草稿箱']);
+      expect(empty).not.toBeNull();
+      expect(empty.textContent).toContain('微信贴图发布需要先配置公众号 API');
+      expect(view.showFeishuSyncModal).not.toHaveBeenCalled();
+      expect(view.showMultiPlatformSyncModal).not.toHaveBeenCalled();
+    });
+
     it('should keep publish thumbnails out of nested modal compositor effects', () => {
       const css = readFileSync(
         resolve(process.cwd(), 'styles/sticker-publish.css'),

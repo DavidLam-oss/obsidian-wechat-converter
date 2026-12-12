@@ -132,6 +132,83 @@ describe('AppleStyleView - sync modal mobile UI', () => {
     expect(syncBtn.textContent).toBe('请先设置封面');
   });
 
+  it('should keep all three publish tabs in article mode', () => {
+    view.getFrontmatterPublishMeta = vi.fn(() => ({
+      excerpt: '',
+      coverSrc: 'data:image/png;base64,abc',
+    }));
+    view.getFirstImageFromArticle = vi.fn(() => null);
+
+    view.showSyncModal();
+
+    const modal = getLastModal();
+    const tabs = Array.from(modal.contentEl.querySelectorAll('.wechat-publish-mode-tab'));
+    expect(tabs.map((tab) => tab.textContent)).toEqual([
+      '微信草稿箱',
+      '多平台发布',
+      '飞书云文档',
+    ]);
+    expect(tabs[0].classList.contains('is-active')).toBe(true);
+  });
+
+  it('should show frontmatter autofill sources and mark manual edits', () => {
+    view.getFrontmatterPublishMeta = vi.fn(() => ({
+      title: '属性标题',
+      excerpt: '属性摘要',
+      coverSrc: 'data:image/png;base64,abc',
+    }));
+    view.getFirstImageFromArticle = vi.fn(() => null);
+
+    view.showSyncModal();
+
+    const modal = getLastModal();
+    const titleInput = modal.contentEl.querySelector('.wechat-modal-title-input');
+    const digestInput = modal.contentEl.querySelector('.wechat-modal-digest-input');
+    const titleSource = modal.contentEl.querySelector('.wechat-autofill-source[data-field="title"]');
+    const digestSource = modal.contentEl.querySelector('.wechat-autofill-source[data-field="digest"]');
+    const help = modal.contentEl.querySelector('.wechat-autofill-help[data-mode="article"]');
+
+    expect(titleInput.value).toBe('属性标题');
+    expect(digestInput.value).toBe('属性摘要');
+    expect(titleSource.textContent).toBe('来自笔记属性 title');
+    expect(digestSource.textContent).toBe('来自笔记属性 excerpt');
+    expect(help).not.toBeNull();
+    expect(help.querySelector('summary').textContent).toBe('自动填充');
+    expect(help.textContent).toContain('title: 文章标题');
+
+    titleInput.value = '手动标题';
+    titleInput.dispatchEvent(new Event('input'));
+    digestInput.value = '手动摘要';
+    digestInput.dispatchEvent(new Event('input'));
+
+    expect(titleSource.textContent).toBe('已修改');
+    expect(digestSource.textContent).toBe('已修改');
+  });
+
+  it('should copy the frontmatter example from the autofill help', async () => {
+    view.getFrontmatterPublishMeta = vi.fn(() => ({
+      excerpt: '',
+      coverSrc: 'data:image/png;base64,abc',
+    }));
+    view.getFirstImageFromArticle = vi.fn(() => null);
+    view.showSyncModal();
+
+    const modal = getLastModal();
+    const help = modal.contentEl.querySelector('.wechat-autofill-help[data-mode="article"]');
+    const copyBtn = help.querySelector('.wechat-autofill-help-copy');
+    const originalClipboard = navigator.clipboard;
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    navigator.clipboard = { writeText };
+
+    try {
+      await copyBtn.onclick();
+      expect(writeText).toHaveBeenCalledWith(expect.stringContaining('title: 文章标题'));
+      expect(copyBtn.textContent).toBe('已复制');
+    } finally {
+      navigator.clipboard = originalClipboard;
+    }
+  });
+
   it('should route card mode to the card publish modal before the missing render guard', () => {
     view.previewMode = 'card';
     view.currentHtml = null;

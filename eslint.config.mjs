@@ -315,6 +315,7 @@ export default [
       "views/publish-modal/multi-platform-modal-ui.js",
       "views/publish-modal/multi-platform-policy.js",
       "views/publish-modal/publish-context.js",
+      "views/publish-modal/publish-autofill-ui.js",
       "views/publish-modal/sticker-publish-content.js",
       "views/publish-modal/wechat.js",
       "views/publish-modal/wechat-account-state.js",
