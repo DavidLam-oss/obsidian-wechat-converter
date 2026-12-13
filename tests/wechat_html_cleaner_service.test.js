@@ -27,6 +27,7 @@
 
 import { describe, it, expect } from 'vitest';
 const { cleanHtmlForDraft } = require('../services/wechat-html-cleaner');
+const { LIST_HANGING_INDENT } = require('../themes/apple-theme-config');
 
 describe('Wechat HTML Cleaner Service', () => {
   it('should keep list label and body on one line in a simple case', () => {
@@ -131,9 +132,26 @@ describe('Wechat HTML Cleaner Service', () => {
 
       expect(output).not.toContain('<ul');
       expect(output).not.toContain('<span>• </span>');
-      expect(output).toContain('text-indent: -20px');
+      expect(output).toContain(`text-indent: -${LIST_HANGING_INDENT.task}px`);
+      expect(output).not.toContain('text-indent: -20px');
       expect(output).toContain('待办任务项');
       expect(output).toContain('已完成任务项');
+    });
+
+    it('优雅主题任务复选框与无序列表标记使用同一安全悬挂缩进', () => {
+      const input = `
+        <section style="font-family: 'Times New Roman', Georgia, 'SimSun', serif;">
+          <ul>
+            <li style="list-style-type: none; margin-left: -20px;"><span>☐</span> 待办任务项</li>
+          </ul>
+        </section>
+      `;
+      const output = cleanHtmlForDraft(input);
+
+      expect(LIST_HANGING_INDENT.task).toBe(LIST_HANGING_INDENT.unordered);
+      expect(output).toContain('padding-left: 20px');
+      expect(output).toContain(`text-indent: -${LIST_HANGING_INDENT.task}px`);
+      expect(output).not.toContain('text-indent: -20px');
     });
 
     it('should keep leading strong label and list text in same paragraph flow', () => {

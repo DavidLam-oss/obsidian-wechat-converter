@@ -100,6 +100,7 @@ import {
   THEME_COLORS_DEEP,
   FONT_SIZES,
   FONTS,
+  LIST_HANGING_INDENT,
   THEME_CONFIGS,
   SPACING,
   RADIUS,
@@ -467,7 +468,7 @@ class AppleTheme {
       case 'li':
         return `font-size: ${sizes.base}px; line-height: ${effectiveLineHeight}; color: ${textColor}; margin: 4px 0;${effectiveLetterSpacing ? ` letter-spacing: ${effectiveLetterSpacing}px;` : ''}`;
       case 'li-task':
-        return `font-size: ${sizes.base}px; line-height: ${effectiveLineHeight}; color: ${textColor}; margin: 4px 0; list-style-type: none; margin-left: -20px;`;
+        return `font-size: ${sizes.base}px; line-height: ${effectiveLineHeight}; color: ${textColor}; margin: 4px 0; list-style-type: none; margin-left: -${LIST_HANGING_INDENT.task}px;`;
       case 'li p':
         return `margin: 0; padding: 0; line-height: ${effectiveLineHeight};`;
 

@@ -102,6 +102,18 @@ const LIST_INDENT = {
   'monospace': 32,
 };
 
+/**
+ * 列表标记的悬挂偏移（px）。
+ * padding-left 与 hanging indent 的差值就是标记距离正文左缘的安全内边距。
+ * 任务复选框宽度与无序列表圆点接近，因此共用同一悬挂偏移，避免负缩进吃满整段 padding。
+ * @type {Record<'unordered' | 'ordered' | 'task', number>}
+ */
+const LIST_HANGING_INDENT = {
+  unordered: 14,
+  ordered: 18,
+  task: 14,
+};
+
 const DEFAULT_LIST_INDENT = LIST_INDENT['sans-serif'];
 
 /**
@@ -356,6 +368,7 @@ export {
   FONT_SIZES,
   FONTS,
   LIST_INDENT,
+  LIST_HANGING_INDENT,
   resolveListIndent,
   THEME_CONFIGS,
   SPACING,

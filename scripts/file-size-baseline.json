@@ -24,7 +24,7 @@
   "generatedBytes": {
     "main.js": 2207000,
     "services/ai-layout-runtime/generated-skills.js": 47423,
-    "services/generated-embedded-deps.js": 428006,
+    "services/generated-embedded-deps.js": 428120,
     "styles.css": 299861
   },
   "waivers": {
@@ -37,6 +37,11 @@
       "max": 52200,
       "reason": "AI 排版内置技能快照随技能库增长。预留约 10% 余量，避免每新增一个技能都触发上限告警。",
       "date": "2026-10-16"
+    },
+    "services/generated-embedded-deps.js": {
+      "max": 428120,
+      "reason": "任务列表悬挂缩进统一为主题共享常量，嵌入式主题生成物同步增加约 114 字节。",
+      "date": "2026-12-13"
     },
     "styles.css": {
       "max": 300000,

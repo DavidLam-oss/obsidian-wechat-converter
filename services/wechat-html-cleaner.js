@@ -26,7 +26,7 @@
 */
 
 import { createHtmlContainer, getActiveDocument } from './dom-utils.js';
-import { resolveDraftListIndent } from './wechat-list-indent.js';
+import { resolveDraftListIndent, resolveListHangingIndent } from './wechat-list-indent.js';
 import { cleanHtmlWhitespaceForWechat } from './wechat-whitespace-cleaner.js';
 
 /**
@@ -646,7 +646,7 @@ export function cleanHtmlForDraft(html) {
 
         // 列表缩进取自共享的 resolveListIndent（与 themes/apple-theme.js 同源），
         // 保证预览与公众号发布后缩进一致；等宽字体自动获得更大的左内边距。
-        const hangingIndent = isTask ? -20 : (isOrdered ? -18 : -14);
+        const hangingIndent = -resolveListHangingIndent(isTask, isOrdered);
         const paddingLeft = Math.max(1, depth) * listIndent;
 
         /** @type {ChildNode[]} */
