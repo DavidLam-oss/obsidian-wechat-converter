@@ -4,9 +4,9 @@
 
 **Technical writing with elegance and pure focus. Longform formatting · Multi-page image cards · Cross-platform publishing.**
 
-An all-in-one publishing and formatting plugin for Obsidian. It not only solves the "last mile" problem of formatting notes for WeChat Official Accounts and Feishu Cloud Documents, but now also introduces the **Multi-page Image Card Studio (Card Mode)** and one-click multi-platform distribution to Zhihu, Juejin, Xiaohongshu, and CSDN via the companion browser extension.
+An all-in-one publishing and formatting plugin for Obsidian. It not only solves the "last mile" problem of formatting notes for WeChat Official Accounts and Feishu Cloud Documents, but now also introduces the **Multi-page Image Card Studio (Card Mode)** with one-click WeChat image-post drafts, plus multi-platform distribution to Zhihu, Juejin, Xiaohongshu, and CSDN via the companion browser extension.
 
-![Version](https://img.shields.io/badge/version-2.12.13-blue)
+![Version](https://img.shields.io/badge/version-2.13.1-blue)
 ![Obsidian](https://img.shields.io/badge/Obsidian-1.4.0+-purple)
 ![License](https://img.shields.io/badge/license-MIT-green)
 ![Chrome Companion](https://img.shields.io/badge/Chrome%20Companion-Obsidian%20Publisher%20%E2%80%A2%20Available-7c3aed)
@@ -23,15 +23,15 @@ Switch effortlessly between three publishing modes at the top of the converter p
 ```
                     ┌─ 📱 Longform Article ──► WeChat Official Account (Rich HTML / Direct Draft Sync)
                     │
-Obsidian Notes ─────┼─ 🎴 Knowledge Cards ──► Multi-page Image Cards (Xiaohongshu / Moments / Social)
+Obsidian Notes ─────┼─ 🎴 Knowledge Cards ──► Multi-page Image Cards (WeChat Image Drafts / Xiaohongshu / Moments / Social)
                     │
                     └─ 🚀 Multi-Platform ────► Feishu Docs + Browser Extension to Zhihu/Juejin/CSDN
 ```
 
 | Mode | Best For | Core Highlights |
 | :--- | :--- | :--- |
-| **📱 Longform Article** | In-depth guides, tech articles, tutorials | Sub-millisecond mobile preview, wash-resistant LaTeX SVG formulas, rasterized Mermaid diagrams, Mac-style code blocks, direct sync to WeChat drafts. |
-| **🎴 Knowledge Cards** *(✨ New)* | Xiaohongshu posts, WeChat Moments, Twitter/X cards | 6 curated themes, 3 social aspect ratios (3:4 / 3:5 / 9:16), independent cover picker (AI generation / Unsplash / local illustrations), lossless batch export. |
+| **📱 Longform Article** | In-depth guides, tech articles, tutorials | Sub-millisecond mobile preview, host MathJax CHTML formula preview with wash-resistant PNG output, rasterized Mermaid diagrams, Mac-style code blocks, direct sync to WeChat drafts. |
+| **🎴 Knowledge Cards** *(✨ New)* | WeChat image posts, Xiaohongshu posts, WeChat Moments, Twitter/X cards | 6 curated themes, 3 social aspect ratios (3:4 / 3:5 / 9:16), independent cover picker (AI generation / Unsplash / local illustrations), lossless batch export, one-click WeChat image-post draft. |
 | **🚀 Multi-Platform** | Team knowledge base, cross-network distribution | Native Feishu docx OpenAPI sync with in-place overwrite; seamless distribution to Chinese blogging platforms via browser extension without storing credentials in Obsidian. |
 
 ---
@@ -66,6 +66,8 @@ Designed with rich contrast and typography for social sharing:
   - Direct search via Unsplash with bilingual keyword support.
   - Built-in AI generation workshop to summarize key takeaways and generate stylized imagery (3D Clay, Cyberpunk, Warm Sketch, etc.).
 - **High-Fidelity Off-screen Export**: One-click copy of individual cards directly to clipboard, or batch export all pages into PNG files without disk residue or cloud dependency.
+- **One-Click WeChat Image Draft**: Uploads selected pages in order as a WeChat `newspic` draft with title, caption, and first-page cover. It creates a draft only and never publishes automatically; local card export remains available.
+- **Frontmatter Autofill**: Card titles use `title`; captions prefer `description`, then `excerpt`; all values remain editable before publishing.
 
 <table>
   <tr>
@@ -86,10 +88,12 @@ Designed with rich contrast and typography for social sharing:
 
 - **Sub-millisecond Real-time Preview**: Faithful iPhone frame preview matching the exact reader perspective on mobile devices, with bidirectional synchronized scrolling.
 - **Wash-Resistant Formatting**:
-  - **LaTeX Math Formulas**: Renders `$E=mc^2$` and `$$...$$` into sharp vector SVG graphics that cannot be stripped by WeChat's editor.
+  - **LaTeX Math Formulas**: Follows Obsidian-native `$E=mc^2$` and `$$...$$`; preview uses the host MathJax CHTML runtime, while copy, multi-platform export, and WeChat draft sync rasterize formulas into high-resolution PNGs that survive WeChat's editor.
   - **Mermaid Diagrams**: Auto-rasterized to PNG upon export to bypass WeChat's SVG payload limits while preserving original diagram themes.
   - **Mac-style Code Blocks**: Pixel-perfect window header and line numbers matching the preview.
   - **Scrollable Containers**: Wide tables and image blocks (`> [!image-swipe]`) remain horizontally scrollable on mobile.
+- **A Much Lighter Bundle**: Formula preview no longer ships a second MathJax runtime. `main.js` dropped from about 3.90 MB to 2.20 MB, and the embedded dependency snapshot from about 2.15 MB to 0.43 MB, while keeping formula rasterization and draft gates intact.
+- **Frontmatter Autofill**: Article publish dialogs prefill title, excerpt, and cover from note properties; every value remains editable.
 - **Direct WeChat Draft Box Sync**:
   - Supports multiple WeChat accounts (up to 5).
   - High-concurrency image upload with automatic retry and idempotency protection.
@@ -131,7 +135,7 @@ Designed with rich contrast and typography for social sharing:
 1. **Open Plugin**: Click the 🪄 icon on the left ribbon, or press `Cmd/Ctrl + P` and search for `Open Wechat Converter`.
 2. **Select Mode**:
    - For WeChat articles: Use **Longform Mode**, check the live preview, then click **[📋 Copy to WeChat]** or **[🚀 Sync Draft]**.
-   - For social cards: Switch to **Card Mode**, customize theme & ratio, then copy individual cards or click **[Export Cards]**.
+   - For social cards: Switch to **Card Mode**, customize theme & ratio, then copy individual cards, click **[Export Cards]**, or click **[Send to WeChat Draft]** to create an image-post draft.
    - For Feishu or other platforms: Click **[Publish & Distribute]** to send drafts.
 
 ---
@@ -152,6 +156,38 @@ Designed with rich contrast and typography for social sharing:
 - Enable in the right-hand style settings panel.
 - Strictly safe: transforms only during rendering and copy; **never mutates your source Markdown notes**.
 - Automatically protects code blocks, inline code, URLs, math, and function calls.
+</details>
+
+<details>
+<summary><b>🗂️ Publishing Frontmatter</b></summary>
+
+```yaml
+---
+title: Article title
+excerpt: Article summary
+description: Card caption
+cover: assets/cover.png
+---
+```
+
+| Field | Used For | Fallback Order |
+| :--- | :--- | :--- |
+| `title` | Article, card, or image-post title | Article/image post: file name; card: first H1 → file name |
+| `excerpt` | Article summary; fallback caption for Card Mode | Article: first 45 characters; card: first paragraph |
+| `description` | Preferred Card Mode caption | `excerpt` → first paragraph |
+| `cover` | Article cover as a vault-relative image path | First body image (or pick from WeChat material library in the dialog) |
+
+- Card Mode covers are selected or generated in the card workspace and do not use `cover`.
+- These fields only prefill the publish dialog and can always be overridden; apart from optional post-publish cleanup that removes published assets, the plugin does not rewrite source frontmatter.
+</details>
+
+<details>
+<summary><b>📦 Why Is the Main Bundle Smaller?</b></summary>
+
+- Formula preview now uses the host Obsidian MathJax CHTML runtime instead of bundling a second MathJax runtime.
+- Copy, multi-platform export, and WeChat draft sync still rasterize formulas to PNG, preserving wash resistance and draft gates.
+- `main.js` is about 3.90 MB → 2.20 MB; `services/generated-embedded-deps.js` is about 2.15 MB → 0.43 MB.
+- Code blocks, Mermaid, images, tables, and other non-math features are unchanged.
 </details>
 
 <details>
