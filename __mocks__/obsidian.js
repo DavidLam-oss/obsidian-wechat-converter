@@ -359,6 +359,19 @@ module.exports = {
       el.innerHTML = `<p>${safe}</p>`;
     },
   },
+  loadMathJax: async () => {},
+  renderMath: (source, display) => {
+    const container = document.createElement('mjx-container');
+    container.setAttribute('class', 'MathJax');
+    container.setAttribute('jax', 'CHTML');
+    if (display) container.setAttribute('display', 'true');
+    const math = document.createElement('mjx-math');
+    math.setAttribute('data-latex', String(source || ''));
+    math.textContent = String(source || '');
+    container.appendChild(math);
+    return container;
+  },
+  finishRenderMath: async () => {},
   PluginSettingTab: class {
     constructor(app, plugin) {
       this.app = app;

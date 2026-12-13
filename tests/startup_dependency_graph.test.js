@@ -52,7 +52,7 @@ const EXTERNALS = [
 const LAZY_RUNTIME_TARGETS = [
   ["markdown-it", "lib/markdown-it.min.js"],
   ["highlight.js", "lib/highlight.min.js"],
-  ["MathJax 插件", "lib/mathjax-plugin.js"],
+  ["宿主公式插件", "services/markdown-it-math.js"],
   ["AppleTheme", "themes/apple-theme.js"],
   ["converter", "converter.js"],
 ];

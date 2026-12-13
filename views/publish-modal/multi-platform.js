@@ -55,6 +55,8 @@ import {
 
 import { stripMarkdownFrontmatter } from '../../services/markdown-utils.js';
 import {
+  DEFAULT_MAX_IMAGE_SIZE_BYTES,
+  DEFAULT_MAX_TOTAL_IMAGE_SIZE_BYTES,
   findAssetForCover,
   formatArticleImageWarnings,
   resolveArticleImages,
@@ -79,6 +81,7 @@ import {
   downloadMaterialCoverAsBridgeAsset,
 } from './multi-platform-cover-assets.js';
 import {
+  inspectMultiPlatformHtml,
   resolveMultiPlatformExportSanitizeOptions,
 } from '../../services/multi-platform-html-cleaner.js';
 import { renderMultiPlatformModalUI } from './multi-platform-modal-ui.js';
@@ -114,7 +117,7 @@ const QUOTA_POLICY = 'truncate';
  * @typedef {{ path: string, basename: string }} FileLike
  * @typedef {{ title?: string, cover?: string }} PublishMetaLike
  * @typedef {{ markdown: string, assets: BridgeAssetLike[], cover?: string, firstImageSrc?: string, warnings?: unknown[] }} ResolvedImagesLike
- * @typedef {{ app?: unknown, previewMode?: string, currentHtml?: string, lastResolvedMarkdown?: string, sessionCoverBase64?: string, sessionThumbMediaId?: string, wechatMaterialCoverAssetCache?: Map<string, MaterialCoverCacheEntryLike>, articleStates: Map<string, Record<string, unknown>>, plugin: PluginLike, getMissingRenderNotice: () => string, preparePublishModalShell: (modal: PublishModalLike, options: Record<string, unknown>) => void, createPublishModeTabs: (modal: PublishModalLike, mode: string) => { wechatTab: ModalContentElementLike }, showSyncModal: (options: Record<string, unknown>) => void, openPluginSettings: () => boolean, getPublishContextFile: () => FileLike | null, getFrontmatterPublishMeta: (file: FileLike | null) => PublishMetaLike, resolveArticleHtmlSource: (options: { target: 'multi-platform' }) => { html: string, layoutMode: 'native'|'ai', sourceKind: 'base'|'ai-export' } | null, getFirstImageFromArticle: () => string, prepareHtmlForWechatsyncArticleViaBridge: (html: string, assets: BridgeAssetLike[], options?: { stripEngagementCard?: boolean, stripImageCaption?: boolean }) => Promise<string>, generateCoverThumbnailFromAsset: (asset: BridgeAssetLike) => Promise<string>, getWechatsyncTaskSnapshot: (bridge: BridgeLike, syncId: string) => Promise<unknown>, showMultiPlatformQuotaBlockedModal: (options: Record<string, unknown>) => void, showWechatsyncEnqueueAcceptedModal: (options: Record<string, unknown>) => void, showMultiPlatformSyncResultModal: (options: Record<string, unknown>) => void }} PublishViewLike
+ * @typedef {{ app?: unknown, previewMode?: string, currentHtml?: string, lastResolvedMarkdown?: string, sessionCoverBase64?: string, sessionThumbMediaId?: string, wechatMaterialCoverAssetCache?: Map<string, MaterialCoverCacheEntryLike>, articleStates: Map<string, Record<string, unknown>>, plugin: PluginLike, getMissingRenderNotice: () => string, preparePublishModalShell: (modal: PublishModalLike, options: Record<string, unknown>) => void, createPublishModeTabs: (modal: PublishModalLike, mode: string) => { wechatTab: ModalContentElementLike }, showSyncModal: (options: Record<string, unknown>) => void, openPluginSettings: () => boolean, getPublishContextFile: () => FileLike | null, getFrontmatterPublishMeta: (file: FileLike | null) => PublishMetaLike, resolveArticleHtmlSource: (options: { target: 'multi-platform' }) => { html: string, layoutMode: 'native'|'ai', sourceKind: 'base'|'ai-export' } | null, getFirstImageFromArticle: () => string, convertMathToBridgeAssets: (html: string, assets: BridgeAssetLike[], options?: Record<string, unknown>) => Promise<{ html: string, assets: BridgeAssetLike[], mathAssets: BridgeAssetLike[], converted: number }>, prepareHtmlForWechatsyncArticleViaBridge: (html: string, assets: BridgeAssetLike[], options?: { stripEngagementCard?: boolean, stripImageCaption?: boolean }) => Promise<string>, generateCoverThumbnailFromAsset: (asset: BridgeAssetLike) => Promise<string>, getWechatsyncTaskSnapshot: (bridge: BridgeLike, syncId: string) => Promise<unknown>, showMultiPlatformQuotaBlockedModal: (options: Record<string, unknown>) => void, showWechatsyncEnqueueAcceptedModal: (options: Record<string, unknown>) => void, showMultiPlatformSyncResultModal: (options: Record<string, unknown>) => void }} PublishViewLike
  */
 
 /**
@@ -397,7 +400,7 @@ async function showMultiPlatformPublishModal(view, options = {}) {
         throw new Error(`本地图片处理失败：${formatArticleImageWarnings(resolvedImages.warnings)}`);
       }
       const markdown = resolvedImages.markdown;
-      const assets = resolvedImages.assets;
+      let assets = resolvedImages.assets;
       const fallbackCover = view.getFirstImageFromArticle();
       let cover = resolvedImages.cover
         || resolvedImages.firstImageSrc
@@ -409,6 +412,13 @@ async function showMultiPlatformPublishModal(view, options = {}) {
         });
         cover = materialCover.cover;
       }
+      const mathConversion = await view.convertMathToBridgeAssets(exportHtml, assets, {
+        width: 760,
+        notePath: activeFile?.path || '',
+        maxImageSizeBytes: DEFAULT_MAX_IMAGE_SIZE_BYTES,
+        maxTotalImageSizeBytes: DEFAULT_MAX_TOTAL_IMAGE_SIZE_BYTES,
+      });
+      assets = mathConversion.assets;
       // Bridge flow: do NOT inline base64 (assets[] carries bytes
       // separately). The ViaBridge variant maps app:// img srcs to
       // asset://<id> using the assets[] metadata directly. Sticking with
@@ -416,7 +426,18 @@ async function showMultiPlatformPublishModal(view, options = {}) {
       // every local image and break extension-side retry on redacted
       // base64.
       const sanitizeOptions = resolveMultiPlatformExportSanitizeOptions(view);
-      const content = await view.prepareHtmlForWechatsyncArticleViaBridge(exportHtml, assets, sanitizeOptions);
+      const content = await view.prepareHtmlForWechatsyncArticleViaBridge(mathConversion.html, assets, sanitizeOptions);
+
+      const payloadInspection = inspectMultiPlatformHtml(content, {
+        strictBase64: mathConversion.converted > 0,
+      });
+      if (!payloadInspection.ok) {
+        const details = payloadInspection.blocking.map((issue) => issue.message).join('；');
+        throw new Error(`多平台正文检查未通过：${details}`);
+      }
+      if (payloadInspection.warnings.length > 0) {
+        console.warn('[Wechatsync] multi-platform payload warnings', payloadInspection.warnings);
+      }
 
       // Invariant guard (handover §3.2): bridge content[] must never carry
       // inline base64 image bytes — assets[] is the single source of truth

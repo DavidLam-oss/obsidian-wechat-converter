@@ -92,7 +92,16 @@ async onSyncToWechat() {
       coverUploadCache: this.coverUploadCache,
       videoUploadCache: this.videoUploadCache,
       processAllImages: (html, api, progressCallback, options) => this.processAllImages(String(html || ''), api, progressCallback, options),
-      processMathFormulas: (html, api, progressCallback) => this.processMathFormulas(String(html || ''), api, progressCallback),
+      processMathFormulas: (html, api, progressCallback) => this.processMathFormulas(
+        String(html || ''),
+        api,
+        progressCallback,
+        {
+          cacheNamespace: account.id || '',
+          themeContext: this.buildMathCacheContext?.({ layoutMode: exportSource.layoutMode }) || '',
+          width: 800,
+        },
+      ),
       prepareHtmlForDraft: (html) => this.prepareHtmlForWechatDraft(String(html || ''), {
         layoutMode: exportSource.layoutMode,
       }),

@@ -3,14 +3,14 @@
   "waiverNote": "`waivers` is the only sanctioned escape hatch for raising a bound. Each entry needs `max` (the new ceiling, must be >= the intended value) and `reason` (>= 10 chars). Adding one is an explicit, reviewable decision: the diff is the audit trail. Entries whose reason is missing or too short are ignored, and the bound stays frozen.",
   "softLimit": 800,
   "files": {
-    "converter.js": 1554,
+    "converter.js": 1492,
     "services/ai-layout/generation.js": 1030,
     "services/ai-layout/prompt-context.js": 927,
     "services/article-image-assets.js": 1067,
     "services/card-themes.js": 861,
     "services/feishu-api.js": 801,
     "services/obsidian-triplet-renderer-images.js": 813,
-    "services/obsidian-triplet-renderer.js": 951,
+    "services/obsidian-triplet-renderer.js": 946,
     "services/wechat-html-cleaner.js": 799,
     "services/wechatsync-bridge.js": 1520,
     "styles/ai-layout.css": 835,
@@ -22,16 +22,16 @@
     "views/settings/multi-platform-tab.js": 904
   },
   "generatedBytes": {
-    "main.js": 4100000,
-    "services/ai-layout-runtime/generated-skills.js": 52200,
-    "services/generated-embedded-deps.js": 2350000,
-    "styles.css": 300000
+    "main.js": 2207000,
+    "services/ai-layout-runtime/generated-skills.js": 47423,
+    "services/generated-embedded-deps.js": 428120,
+    "styles.css": 299861
   },
   "waivers": {
     "main.js": {
-      "max": 4100000,
-      "reason": "Phase 3 裁减 MathJax 及 Juice 依赖后收紧天花板，在当前 ~3.79MB 基础上预留约 8% 余量。",
-      "date": "2026-10-17"
+      "max": 2207000,
+      "reason": "修复未闭合 $$ 吞正文与价格文本误判，统一行内 dollar 公式边界判断，保留宿主 MathJax 导出链路所需的回归代码。",
+      "date": "2026-12-13"
     },
     "services/ai-layout-runtime/generated-skills.js": {
       "max": 52200,
@@ -39,9 +39,9 @@
       "date": "2026-10-16"
     },
     "services/generated-embedded-deps.js": {
-      "max": 2350000,
-      "reason": "Phase 3 裁剪 MathJax 宏包与 Juice 客户端后收紧快照天花板，在当前 ~2.15MB 基础上预留约 9% 余量。",
-      "date": "2026-10-17"
+      "max": 428120,
+      "reason": "任务列表悬挂缩进统一为主题共享常量，嵌入式主题生成物同步增加约 114 字节。",
+      "date": "2026-12-13"
     },
     "styles.css": {
       "max": 300000,

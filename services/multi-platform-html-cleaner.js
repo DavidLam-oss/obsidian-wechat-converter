@@ -9,8 +9,10 @@
 
 ## 输出
 
-输出 `resolveMultiPlatformExportSanitizeOptions` 和 `stripMultiPlatformUnsupportedElements`，
-在「文章模式且对应开关开启」时，按条件剥离 `.owc-engagement-card` 一键三连卡片与 `figure figcaption` 图片说明文字。
+输出 `resolveMultiPlatformExportSanitizeOptions`、`stripMultiPlatformUnsupportedElements`
+和 `inspectMultiPlatformHtml`，在「文章模式且对应开关开启」时，按条件剥离
+`.owc-engagement-card` 一键三连卡片与 `figure figcaption` 图片说明文字；并在入队前
+检查未转换公式与内联 base64。
 
 ## 定位
 
@@ -122,4 +124,56 @@ export function stripMultiPlatformUnsupportedElements(root, options = undefined)
       if (typeof el.remove === 'function') el.remove();
     });
   }
+}
+
+/**
+ * @typedef {{
+ *   code: string,
+ *   severity: 'blocking'|'warning',
+ *   message: string,
+ *   count: number,
+ * }} MultiPlatformHtmlIssue
+ */
+
+/**
+ * 多平台 payload 入队前的纯检查，不修改 HTML。
+ *
+ * `mjx-container` 始终阻断：Bridge 正文只能包含图片或 `asset://<id>`。
+ * 内联 base64 默认只提醒；公式转换发生时才启用 strict 模式，避免把
+ * “公式已转图但其他图片漏进 base64”静默发给扩展。
+ *
+ * @param {unknown} html
+ * @param {{ strictBase64?: boolean }} [options]
+ * @returns {{ ok: boolean, blocking: MultiPlatformHtmlIssue[], warnings: MultiPlatformHtmlIssue[], issues: MultiPlatformHtmlIssue[] }}
+ */
+export function inspectMultiPlatformHtml(html, options = {}) {
+  const source = String(html || '');
+  /** @type {MultiPlatformHtmlIssue[]} */
+  const issues = [];
+  const mathMatches = source.match(/<mjx-container\b|\bdata-owc-math\s*=/gi) || [];
+  if (mathMatches.length > 0) {
+    issues.push({
+      code: 'math_html_residue',
+      severity: 'blocking',
+      message: '多平台正文仍包含未转换的 MathJax CHTML',
+      count: mathMatches.length,
+    });
+  }
+  const base64Matches = source.match(/data:image\/[a-z0-9.+-]+;base64,/gi) || [];
+  if (base64Matches.length > 0) {
+    issues.push({
+      code: 'inline_base64_image',
+      severity: options.strictBase64 === true ? 'blocking' : 'warning',
+      message: '多平台正文包含内联 base64 图片',
+      count: base64Matches.length,
+    });
+  }
+  const blocking = issues.filter((issue) => issue.severity === 'blocking');
+  const warnings = issues.filter((issue) => issue.severity === 'warning');
+  return {
+    ok: blocking.length === 0,
+    blocking,
+    warnings,
+    issues,
+  };
 }

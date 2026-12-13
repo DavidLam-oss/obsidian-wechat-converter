@@ -9,7 +9,7 @@
 
 ## 输出
 
-输出 `stripMarkdownFrontmatter`、`parseFencedBlockDelimiter`、`splitMarkdownCodeSegments`，供视图层生成预览或发布 HTML。
+输出 `stripMarkdownFrontmatter`、`parseFencedBlockDelimiter`、`splitMarkdownCodeSegments`、`escapeUnclosedBlockMathOpeners`，供视图层生成预览或发布 HTML。
 
 ## 定位
 
@@ -23,6 +23,7 @@
 
 - 修改逻辑后同步更新本文件说明书，并检查 services 的文件夹 README 是否仍准确。
 - 保持职责边界清晰，跨层行为优先通过既有服务、视图或测试 helper 协作。
+- 未闭合的块级 `$$` 必须转义后再交给 Obsidian 渲染，避免吞掉后续段落。
 */
 
 export function stripMarkdownFrontmatter(markdown = '') {
@@ -175,4 +176,46 @@ export function splitMarkdownCodeSegments(markdown, converter) {
   }
   if (cursor < source.length) segments.push(...splitInlineCode(source.slice(cursor)));
   return segments.length ? segments : [{ text: source, isCode: false }];
+}
+
+/**
+ * Obsidian treats an unmatched block-level `$$` as the opening of a math block
+ * and may consume the rest of the document. Pair delimiter-only lines so a
+ * still-valid block is left to the host renderer, then escape the trailing
+ * unpaired opener. Fenced code is ignored.
+ * @param {string} text
+ * @returns {string}
+ */
+export function escapeUnclosedBlockMathOpeners(text) {
+  const source = String(text || '');
+  if (!source.includes('$$')) return source;
+
+  const lines = source.split('\n');
+  /** @type {number[]} */
+  const delimiterLines = [];
+  /** @type {{ marker: string, length: number } | null} */
+  let fenceState = null;
+
+  for (let index = 0; index < lines.length; index += 1) {
+    const line = lines[index];
+    const fence = parseFencedBlockDelimiter(line);
+    if (fence) {
+      if (!fenceState) {
+        fenceState = fence;
+      } else if (fence.marker === fenceState.marker && fence.length >= fenceState.length) {
+        fenceState = null;
+      }
+      continue;
+    }
+    if (fenceState) continue;
+    if (/^(?:[ \t]{0,3}>[ \t]?)*[ \t]{0,3}\$\$[ \t]*$/.test(line)) {
+      delimiterLines.push(index);
+    }
+  }
+
+  if (delimiterLines.length % 2 === 0) return source;
+
+  const unclosedLine = delimiterLines[delimiterLines.length - 1];
+  lines[unclosedLine] = lines[unclosedLine].replace(/\$\$/, '\\$\\$');
+  return lines.join('\n');
 }

@@ -310,6 +310,7 @@ function resolveCalloutSemanticColor(type, fallbackColor) {
 }
 
 const APPLE_CONVERTER_GLOBAL = /** @type {Record<string, unknown>} */ (typeof window !== 'undefined' ? window : {});
+let warnedMissingMathTagBridge = false;
 
 /**
  * @param {string} name
@@ -1236,81 +1237,18 @@ ${macHeader}
    */
   fixMathJaxTags(html) {
     if (!html.includes('mjx-container')) return html;
-
-    // Fix: Remove assistive MathML (hidden text that shows up in WeChat)
-    html = html.replace(/<mjx-assistive-mml[^>]*>[\s\S]*?<\/mjx-assistive-mml>/gi, '');
-
-    /**
-     * @param {string} markup
-     * @returns {string}
-     */
-    const normalizeMathPositionStyles = (markup) => String(markup || '').replace(
-      /style="([^"]*)"/gi,
-      (_match, styleText) => {
-        let style = String(styleText || '');
-        let topValue = null;
-        style = style.replace(/(^|;)\s*top\s*:\s*([^;"]+)\s*;?/i, (_m, prefix, value) => {
-          topValue = String(value || '').trim();
-          return String(prefix || '');
-        });
-        if (!topValue) return `style="${style}"`;
-
-        if (/transform\s*:/i.test(style)) {
-          style = style.replace(
-            /transform\s*:\s*([^;"]+)/i,
-            (_m, value) => `transform:${String(value || '').trim()} translateY(${topValue})`
-          );
-        } else {
-          style = `${style}${style.trim().endsWith(';') || !style.trim() ? '' : ';'}transform: translateY(${topValue});`;
-        }
-        return `style="${style}"`;
-      }
+    const mathPlugin = /** @type {{ fixMathJaxTags?: unknown } | null} */ (
+      getRuntimeDependency('ObsidianWechatMath')
     );
-
-    /**
-     * @param {string} markup
-     * @param {string} extraStyle
-     * @returns {string}
-     */
-    const appendSvgStyle = (markup, extraStyle) => String(markup || '').replace(/<svg([^>]*)>/i, (_m, svgAttrs) => {
-      const attrs = String(svgAttrs || '');
-      if (attrs.includes('style="')) {
-        return `<svg${attrs.replace('style="', `style="${extraStyle}`)}>`;
+    const tagFixer = mathPlugin?.fixMathJaxTags;
+    if (typeof tagFixer !== 'function') {
+      if (!warnedMissingMathTagBridge) {
+        warnedMissingMathTagBridge = true;
+        console.warn('MathJax tag bridge is unavailable; formula containers will be preserved as-is');
       }
-      return `<svg${attrs} style="${extraStyle}">`;
-    });
-
-    // Replace <mjx-container> with <section> (block) or <span> (inline)
-    // WeChat strips custom tags like mjx-container but keeps SVG content
-    return html.replace(/<mjx-container([^>]*)>(.*?)<\/mjx-container>/gs, (_match, attrs, content) => {
-      const containerAttrs = String(attrs || '');
-      let mathContent = String(content || '');
-      // Check for block display mode
-      // MathJax 3 usually adds display="true" or class="MathJax CtxtMenu_Attached_0" with separate style
-      const isBlock = containerAttrs.includes('display="true"') || containerAttrs.includes('display: true');
-
-      const tag = isBlock ? 'section' : 'span';
-
-      // Inline math needs vertical alignment adjustment
-      // Block math needs centering and scaling (not scrolling) as per WeChat behavior
-      const style = isBlock
-        ? 'display:block; width:100%; margin:1em auto; text-align:center; max-width:100%; overflow-x:auto; -webkit-overflow-scrolling:touch;'
-        : 'display:inline-block; vertical-align:middle; transform:translateY(-0.12em); margin:0 1px; line-height:1;';
-
-      mathContent = normalizeMathPositionStyles(mathContent);
-
-      // 关键修复：给块级公式的 SVG 添加 max-width: 100% 和 height: auto
-      // 这样在手机上预览时，公式会按比例缩小以适应屏幕，而不是被遮挡或需要滚动
-      // 这符合微信公众号的默认渲染行为
-      if (isBlock) {
-        mathContent = appendSvgStyle(mathContent, 'display:block; margin:0 auto; max-width:100%; height:auto; ');
-      } else {
-        mathContent = mathContent.replace(/vertical-align\s*:\s*[^;"]+;?/gi, '');
-        mathContent = appendSvgStyle(mathContent, 'display:inline-block; max-width:300vw !important; height:auto; vertical-align:middle; ');
-      }
-
-      return `<${tag} data-owc-math="${isBlock ? 'block' : 'inline'}" style="${style}">${mathContent}</${tag}>`;
-    });
+      return html;
+    }
+    return String(Reflect.apply(tagFixer, null, [html]));
   }
 
   /**

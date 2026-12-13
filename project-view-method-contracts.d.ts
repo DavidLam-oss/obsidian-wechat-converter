@@ -422,7 +422,41 @@ interface AppleStyleViewContract {
     /**
      * @param {HTMLElement | null} root
      */
-    enhanceHtmlForWechatPublishing(root: HTMLElement | null): Promise<void>;
+    enhanceHtmlForWechatPublishing(root: HTMLElement | null, options?: { target?: "copy" | "draft" }): Promise<void>;
+    /**
+     * @param {Record<string, unknown>} [options]
+     */
+    buildMathCacheContext(options?: Record<string, unknown>): string;
+    clearMathCaches(): void;
+    /**
+     * @param {Element | null | undefined} root
+     * @param {Record<string, unknown>} [options]
+     */
+    convertMathToDataUrls(root: Element | null | undefined, options?: Record<string, unknown>): Promise<{ converted: number }>;
+    /**
+     * @param {string} html
+     * @param {unknown[]} [assets]
+     * @param {Record<string, unknown>} [options]
+     */
+    convertMathToBridgeAssets(html: string, assets?: unknown[], options?: Record<string, unknown>): Promise<{
+        html: string;
+        assets: unknown[];
+        mathAssets: unknown[];
+        converted: number;
+    }>;
+    /**
+     * @param {Element} element
+     * @param {Record<string, unknown>} [options]
+     */
+    rasterizeMathContainer(element: Element, options?: Record<string, unknown>): Promise<{
+        blob: Blob;
+        width: number;
+        height: number;
+    }>;
+    /**
+     * @param {Blob} blob
+     */
+    blobToBase64(blob: Blob): Promise<string>;
     /**
      * @param {string} html
      * @returns {Promise<string>}

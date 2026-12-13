@@ -17,7 +17,7 @@
 
 ## 依赖
 
-关键依赖：`fs`、`path`、`../../lib/markdown-it.min.js`、`../../lib/highlight.min.js`、`../../lib/mathjax-plugin.js`。
+关键依赖：`fs`、`path`、`../../lib/markdown-it.min.js`、`../../lib/highlight.min.js`、`../../services/markdown-it-math.js`。
 
 ## 维护规则
 
@@ -28,10 +28,17 @@
 const fs = require('fs');
 const path = require('path');
 const { getBundledThemeSource } = require('./theme-runtime-source.js');
+const { attachMathJaxTagBridge } = require('../../services/math-jax-tags.js');
 
 function ensureDomGlobals() {
   if (typeof window === 'undefined') {
     global.window = global;
+  }
+  if (typeof global.require !== 'function') {
+    global.require = require;
+  }
+  if (typeof window.require !== 'function') {
+    window.require = require;
   }
 }
 
@@ -51,8 +58,6 @@ function bootstrapLegacyRuntime() {
     window.hljs = global.hljs;
   }
 
-  require('../../lib/mathjax-plugin.js');
-
   if (!window.AppleTheme) {
     const themeCode = getBundledThemeSource();
     (0, eval)(themeCode);
@@ -63,11 +68,25 @@ function bootstrapLegacyRuntime() {
   }
 }
 
+async function ensureHostMathRuntime() {
+  ensureDomGlobals();
+  if (typeof window.ObsidianWechatMath !== 'function') {
+    const mathModule = await import('../../services/markdown-it-math.js');
+    const mathPlugin = mathModule.default || mathModule.markdownItMath;
+    window.ObsidianWechatMath = mathPlugin;
+    global.ObsidianWechatMath = mathPlugin;
+  }
+  attachMathJaxTagBridge(window.ObsidianWechatMath);
+  const { ensureMathJaxLoaded } = await import('../../services/math-renderer.js');
+  await ensureMathJaxLoaded();
+}
+
 async function createLegacyConverter({
   sourcePath = '',
   themeOptions = {},
 } = {}) {
   bootstrapLegacyRuntime();
+  await ensureHostMathRuntime();
 
   const theme = new window.AppleTheme({
     theme: 'wechat',
@@ -87,5 +106,6 @@ async function createLegacyConverter({
 
 module.exports = {
   bootstrapLegacyRuntime,
+  ensureHostMathRuntime,
   createLegacyConverter,
 };

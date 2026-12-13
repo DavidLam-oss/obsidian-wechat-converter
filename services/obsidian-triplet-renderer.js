@@ -28,11 +28,13 @@
 import { serializeObsidianRenderedHtml } from './obsidian-triplet-serializer.js';
 import { normalizeRenderedDomPunctuation } from './chinese-punctuation.js';
 import { findAllElements, getActiveDocument, getActiveWindowValue } from './dom-utils.js';
-import { parseFencedBlockDelimiter, splitMarkdownCodeSegments } from './markdown-utils.js';
+import { escapeUnclosedBlockMathOpeners, parseFencedBlockDelimiter, splitMarkdownCodeSegments } from './markdown-utils.js';
 import { materializePastedExcalidrawSvg, normalizeAdjacentMarkdownBlockHeadings } from './native-renderer.js';
 import { getImageCaptionFromPath, materializeLocalMarkdownImages, preprocessImageSwipeCallouts } from './obsidian-triplet-renderer-images.js';
 import { preProcessVideoEmbeds } from './obsidian-triplet-renderer-videos.js';
 import { mountTripletRenderHost, releaseTripletRenderHost } from './triplet-render-host.js';
+import { fallbackUnlessMathHostUnavailable } from './math-host-error.js';
+import { replaceInlineDollarMath } from './math-delimiter-rules.js';
 import {
   countMermaidFencesInMarkdown,
   countPendingMermaidHosts,
@@ -588,27 +590,22 @@ function preRenderMathFormulas(markdown, converter) {
         const cleaned = rendered.replace(/^<p>|<\/p>$/g, '').trim();
         formulas.push({ placeholder, rendered: cleaned, isBlock: true });
         return placeholder;
-      } catch {
-        return match;
-      }
+      } catch (error) { return fallbackUnlessMathHostUnavailable(error, match); }
     });
 
-    // Then, handle inline math ($...$) - single $ not $$.
-    const inlineMathPattern = /(^|[^$])\$(?!\$)([^$\n]+?)\$(?!\$)/g;
-    processed = processed.replace(inlineMathPattern, (match, prefix, formula) => {
+    // Then, handle inline math ($...$) with the same delimiter rules as markdown-it.
+    processed = replaceInlineDollarMath(processed, (formula, match) => {
       const placeholder = generateMathPlaceholder('INLINE');
       try {
         const rendered = converter.md.renderInline(`$${formula}$`);
         formulas.push({ placeholder, rendered, isBlock: false });
-        return `${prefix}${placeholder}`;
-      } catch {
-        return match;
-      }
+        return placeholder;
+      } catch (error) { return fallbackUnlessMathHostUnavailable(error, match); }
     });
     return processed;
   }).join('');
 
-  return { markdown: output, formulas };
+  return { markdown: escapeUnclosedBlockMathOpeners(output), formulas };
 }
 
 /**
@@ -622,7 +619,6 @@ function preRenderMathFormulas(markdown, converter) {
 function preprocessMarkdownForTriplet(markdown, converter) {
   let output = preprocessImageSwipeCallouts(materializePastedExcalidrawSvg(markdown, converter));
   output = normalizeAdjacentMarkdownBlockHeadings(output).replace(/^[\t ]+(\$\$)/gm, '$1');
-
   // Pre-process and protect video embeds to avoid detached DOM media requests crashing Electron
   const { markdown: videoProcessed, videos } = preProcessVideoEmbeds(output);
   output = normalizeAdjacentMarkdownBlockHeadings(materializeLocalMarkdownImages(videoProcessed.replace(/!\[\[([^[\]|]+)(?:\|([^[\]]+))?]]/g, (_match, imagePath, alt) => {
@@ -633,7 +629,6 @@ function preprocessMarkdownForTriplet(markdown, converter) {
   if (converter && typeof converter.stripFrontmatter === 'function') {
     output = converter.stripFrontmatter(output);
   }
-
   // Pre-render math formulas using markdown-it + MathJax before Obsidian renders
   // This is needed because Obsidian's MarkdownRenderer.renderMarkdown doesn't render LaTeX
   const { markdown: mathProcessed, formulas: mathFormulas } = preRenderMathFormulas(output, converter);

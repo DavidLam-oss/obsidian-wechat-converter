@@ -26,6 +26,7 @@
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import {
+  inspectMultiPlatformHtml,
   resolveMultiPlatformExportSanitizeOptions,
   stripMultiPlatformUnsupportedElements,
 } from '../services/multi-platform-html-cleaner.js';
@@ -137,6 +138,32 @@ describe('services/multi-platform-html-cleaner & multi-platform export gating', 
     });
     expect(untouched.querySelector('.owc-engagement-card')).not.toBeNull();
     expect(untouched.querySelector('figure figcaption')?.textContent).toBe('diagram.png');
+  });
+
+  it('inspects final multi-platform HTML for CHTML residue and inline base64', () => {
+    expect(inspectMultiPlatformHtml('<p>ok</p>')).toEqual(expect.objectContaining({
+      ok: true,
+      blocking: [],
+    }));
+
+    const mathResidue = inspectMultiPlatformHtml(
+      '<mjx-container jax="CHTML"><mjx-math></mjx-math></mjx-container>',
+      { strictBase64: true }
+    );
+    expect(mathResidue.ok).toBe(false);
+    expect(mathResidue.blocking.map((issue) => issue.code)).toContain('math_html_residue');
+
+    const base64 = '<img src="data:image/png;base64,AAAA">';
+    const warning = inspectMultiPlatformHtml(base64);
+    expect(warning.ok).toBe(true);
+    expect(warning.warnings[0]).toEqual(expect.objectContaining({
+      code: 'inline_base64_image',
+      count: 1,
+    }));
+
+    const strict = inspectMultiPlatformHtml(base64, { strictBase64: true });
+    expect(strict.ok).toBe(false);
+    expect(strict.blocking[0].code).toBe('inline_base64_image');
   });
 
   it('applies conditional stripping inside multi-platform bridge publish without affecting WeChat draft path', async () => {

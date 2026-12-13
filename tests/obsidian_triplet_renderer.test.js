@@ -26,17 +26,21 @@
 */
 
 import { describe, it, expect, vi } from 'vitest';
-vi.mock('obsidian', () => ({
-  MarkdownRenderer: {
-    async renderMarkdown(markdown, el) {
-      const safe = String(markdown || '')
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;');
-      el.innerHTML = `<p>${safe}</p>`;
+vi.mock('obsidian', async (importOriginal) => {
+  const actual = await importOriginal();
+  return {
+    ...actual,
+    MarkdownRenderer: {
+      async renderMarkdown(markdown, el) {
+        const safe = String(markdown || '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;');
+        el.innerHTML = `<p>${safe}</p>`;
+      },
     },
-  },
-}));
+  };
+});
 
 const { createLegacyConverter } = require('./helpers/render-runtime');
 const { renderMermaidCodeBlocks, convertRenderedMermaidDiagramsToImages } = require('../services/rendered-mermaid');

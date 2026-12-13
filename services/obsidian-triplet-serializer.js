@@ -27,6 +27,7 @@
 
 import { getActiveDocument } from './dom-utils.js';
 import { getTagStyle, setInlineStyleIfMissing } from './obsidian-triplet-serializer-utils.js';
+import { LIST_HANGING_INDENT } from '../themes/apple-theme-config.js';
 import {
   convertImageSwipeBlocks,
   convertObsidianImageSwipeCallouts,
@@ -172,7 +173,7 @@ function formatTaskListItems(container, converter) {
   if (!activeDocument) return;
 
   const themeColor = converter.theme?.getThemeColorValue?.() || '#576b95';
-  const liTaskStyle = getTagStyle(converter, 'li-task') || 'list-style-type: none; margin-left: -20px;';
+  const liTaskStyle = getTagStyle(converter, 'li-task') || `list-style-type: none; margin-left: -${LIST_HANGING_INDENT.task}px;`;
 
   container.querySelectorAll('li').forEach((li) => {
     let target = li;

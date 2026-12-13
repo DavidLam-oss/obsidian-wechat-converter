@@ -103,6 +103,32 @@ describe('Obsidian Triplet Serializer core', () => {
     expect(html).not.toContain('language-mermaid');
   });
 
+  it('should preserve CHTML math containers, classes and attributes', () => {
+    const root = document.createElement('div');
+    root.innerHTML = [
+      '<p>Energy ',
+      '<mjx-container class="MathJax" jax="CHTML" display="true">',
+      '<mjx-math class="MJX-TEX">',
+      '<mjx-mi class="mjx-i"><mjx-c class="mjx-c1D438"></mjx-c></mjx-mi>',
+      '</mjx-math>',
+      '</mjx-container>',
+      '</p>',
+    ].join('');
+
+    const html = serializeObsidianRenderedHtml({ root, converter });
+    const container = document.createElement('div');
+    container.innerHTML = html;
+    const math = container.querySelector('mjx-container');
+    const mathTree = container.querySelector('mjx-math');
+    const glyph = container.querySelector('mjx-c');
+
+    expect(math).not.toBeNull();
+    expect(math.getAttribute('jax')).toBe('CHTML');
+    expect(math.getAttribute('class')).toContain('MathJax');
+    expect(mathTree.getAttribute('class')).toBe('MJX-TEX');
+    expect(glyph.getAttribute('class')).toBe('mjx-c1D438');
+  });
+
   it('should inline a stable warm highlight style without overriding text color', () => {
     const root = document.createElement('div');
     root.innerHTML = [

@@ -36,7 +36,6 @@ const CHECK_MODE = process.argv.includes('--check');
 const SOURCE_FILES = {
   markdownIt: path.join(ROOT, 'lib', 'markdown-it.min.js'),
   highlight: path.join(ROOT, 'lib', 'highlight.min.js'),
-  mathjax: path.join(ROOT, 'lib', 'mathjax-plugin.js'),
   theme: path.join(ROOT, 'themes', 'apple-theme.js'),
   converter: path.join(ROOT, 'converter.js'),
 };
@@ -76,69 +75,6 @@ async function ensureOrGenerateDeps() {
   fs.writeFileSync(hljsDest, hljsCode, 'utf8');
   console.log('[generate-embedded-deps] Generated lib/highlight.min.js via esbuild');
 
-  // 3. Bundle mathjax-plugin.js
-  const mathEntry = path.join(ROOT, 'lib', 'math-entry.js');
-  const mathDest = SOURCE_FILES.mathjax;
-  if (!fs.existsSync(mathEntry)) {
-    throw new Error('Missing lib/math-entry.js for MathJax bundling.');
-  }
-  console.log('[generate-embedded-deps] Bundling MathJax plugin...');
-  const banner = `/* Obsidian WeChat MathJax Plugin (Bundled) */`;
-  const mathResult = await esbuild.build({
-    entryPoints: [mathEntry],
-    bundle: true,
-    write: false,
-    format: 'iife',
-    minify: true,
-    banner: { js: banner },
-    platform: 'browser',
-    define: {
-      'process.env.NODE_ENV': '"production"',
-      'PACKAGE_VERSION': '"3.2.2"'
-    },
-    external: ['katex'],
-    plugins: [
-      {
-        name: 'package-json-stub',
-        setup(build) {
-          build.onResolve({ filter: /package\.json$/ }, args => {
-            return { path: args.path, namespace: 'package-json-stub' }
-          })
-          build.onLoad({ filter: /.*/, namespace: 'package-json-stub' }, () => {
-            return {
-              contents: JSON.stringify({ version: "0.0.0" }),
-              loader: 'json',
-            }
-          })
-        },
-      }
-    ]
-  });
-  const mathRaw = mathResult.outputFiles[0].text;
-  const targetPattern = /MathJax\.loader\.preLoad\(/g;
-
-  let matchCount = 0;
-  mathRaw.replace(targetPattern, () => {
-    matchCount++;
-    return '';
-  });
-
-  let sanitized = mathRaw;
-  if (matchCount > 0) {
-    sanitized = mathRaw.replace(
-      targetPattern,
-      '(typeof MathJax.loader.preLoaded === "function" ? MathJax.loader.preLoaded : (typeof MathJax.loader.preLoad === "function" ? MathJax.loader.preLoad : function(){})).call(MathJax.loader, '
-    );
-    console.log(`[generate-embedded-deps] Successfully applied safe loader shim (${matchCount} hits) to lib/mathjax-plugin.js`);
-  } else {
-    console.log('[generate-embedded-deps] No MathJax.loader.preLoad found in bundle, skipping shim.');
-  }
-
-  if (/MathJax\.loader\.preLoad\(/.test(sanitized)) {
-    throw new Error('[Build Error] 产物中仍存在未净化的 MathJax.loader.preLoad 裸调用！');
-  }
-
-  fs.writeFileSync(mathDest, sanitized, 'utf8');
 }
 
 function readSource(filePath) {

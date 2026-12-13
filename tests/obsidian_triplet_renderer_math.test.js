@@ -26,23 +26,31 @@
 */
 
 import { describe, it, expect, vi } from 'vitest';
-vi.mock('obsidian', () => ({
-  MarkdownRenderer: {
-    async renderMarkdown(markdown, el) {
-      const safe = String(markdown || '')
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;');
-      el.innerHTML = `<p>${safe}</p>`;
+import { MathHostUnavailableError } from '../services/math-host-error.js';
+vi.mock('obsidian', async (importOriginal) => {
+  const actual = await importOriginal();
+  return {
+    ...actual,
+    MarkdownRenderer: {
+      async renderMarkdown(markdown, el) {
+        const safe = String(markdown || '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;');
+        el.innerHTML = `<p>${safe}</p>`;
+      },
     },
-  },
-}));
+  };
+});
 
 const { createLegacyConverter } = require('./helpers/render-runtime');
 const {
   preprocessMarkdownForTriplet,
   renderObsidianTripletMarkdown,
 } = require('../services/obsidian-triplet-renderer');
+const {
+  renderUnresolvedMathFormulas,
+} = require('../services/obsidian-triplet-serializer-parity');
 
 describe('Obsidian Triplet Renderer math', () => {
   it('should preserve inline and block math markers inside fenced code blocks', async () => {
@@ -136,9 +144,10 @@ describe('Obsidian Triplet Renderer math', () => {
       markdownRenderer: { renderMarkdown },
     });
 
-    // Block math should render to mjx-container or section with SVG
-    expect(html).toMatch(/mjx-container|<svg/);
-    expect(html).toContain('text-align:center');
+    expect(html).toContain('<mjx-container');
+    expect(html).toContain('data-owc-math-display="block"');
+    expect(html).toContain('display="true"');
+    expect(html).toMatch(/text-align:\s*center/);
   });
 
   it('should render blockquote block math without quote marker artifacts', async () => {
@@ -206,10 +215,8 @@ describe('Obsidian Triplet Renderer math', () => {
       markdownRenderer: { renderMarkdown },
     });
 
-    // All three formulas should be rendered (check for SVG or mjx-container)
-    // Note: fixMathJaxTags converts mjx-container to span/section, so check for svg
-    const svgMatches = html.match(/<svg/g) || [];
-    expect(svgMatches.length).toBeGreaterThanOrEqual(3);
+    const mathMatches = html.match(/<mjx-container/g) || [];
+    expect(mathMatches.length).toBeGreaterThanOrEqual(3);
   });
 
   it('should handle mixed inline and block math in preprocessing', async () => {
@@ -251,7 +258,7 @@ describe('Obsidian Triplet Renderer math', () => {
     expect(html).toMatch(/mjx-container|<svg/);
   });
 
-  it('should nudge inline math formulas upward in preview output', async () => {
+  it('should normalize inline CHTML without replacing the host baseline', async () => {
     const converter = await createLegacyConverter();
 
     const renderMarkdown = vi.fn(async (markdown, el) => {
@@ -268,8 +275,9 @@ describe('Obsidian Triplet Renderer math', () => {
       preserveSvgStyleTags: true,
     });
 
-    expect(html).toContain('vertical-align:middle');
-    expect(html).toContain('translateY(-0.12em)');
+    expect(html).toContain('data-owc-math-normalized="1"');
+    expect(html).toMatch(/display:\s*inline-block/);
+    expect(html).not.toContain('translateY(-0.12em)');
   });
 
   it('should handle empty or invalid math gracefully', async () => {
@@ -290,6 +298,135 @@ describe('Obsidian Triplet Renderer math', () => {
 
     // Should not crash, content should be preserved
     expect(html).toContain('Price');
+  });
+
+  it('should escape an unclosed block opener before handing markdown to Obsidian', async () => {
+    const converter = await createLegacyConverter();
+    const input = [
+      '未闭合块级：',
+      '$$',
+      '这一行和后面的文字仍应正常显示，不能因为缺少闭合的 `$$` 而报错或截断文章。',
+      '',
+      '未闭合测试结束，下面这句仍应正常显示：结束。',
+    ].join('\n');
+
+    const result = preprocessMarkdownForTriplet(input, converter);
+
+    expect(result.mathFormulas).toHaveLength(0);
+    expect(result.markdown).toContain('\\$\\$');
+    expect(result.markdown).not.toMatch(/^ {0,3}\$\$/m);
+    expect(result.markdown).toContain('`$$`');
+    expect(result.markdown).toContain('未闭合测试结束，下面这句仍应正常显示：结束。');
+  });
+
+  it('should render following paragraphs after an unclosed block opener', async () => {
+    const converter = await createLegacyConverter();
+    let rendererInput = '';
+
+    const renderMarkdown = vi.fn(async (markdown, el) => {
+      rendererInput = markdown;
+      el.innerHTML = converter.md.render(markdown);
+    });
+
+    const html = await renderObsidianTripletMarkdown({
+      app: {},
+      converter,
+      markdown: [
+        '未闭合块级：',
+        '$$',
+        '这一行和后面的文字仍应正常显示。',
+        '',
+        '未闭合测试结束，下面这句仍应正常显示：结束。',
+      ].join('\n'),
+      sourcePath: 'note.md',
+      markdownRenderer: { renderMarkdown },
+    });
+
+    expect(rendererInput).not.toMatch(/^ {0,3}\$\$/m);
+    expect(rendererInput).toContain('\\$\\$');
+    expect(html).toContain('这一行和后面的文字仍应正常显示。');
+    expect(html).toContain('未闭合测试结束，下面这句仍应正常显示：结束。');
+  });
+
+  it('should escape an unclosed block opener inside a blockquote', async () => {
+    const converter = await createLegacyConverter();
+
+    const result = preprocessMarkdownForTriplet([
+      '> 未闭合块级：',
+      '> $$',
+      '> 后续段落仍然必须显示。',
+    ].join('\n'), converter);
+
+    expect(result.markdown).toContain('> \\$\\$');
+    expect(result.markdown).not.toMatch(/^>[ \t]*\$\$/m);
+    expect(result.markdown).toContain('后续段落仍然必须显示。');
+  });
+
+  it('should leave paired block delimiters for the host when inline code prevents pre-rendering', async () => {
+    const converter = await createLegacyConverter();
+
+    const result = preprocessMarkdownForTriplet([
+      '$$',
+      '\\text{`x`}',
+      '$$',
+    ].join('\n'), converter);
+
+    expect(result.markdown).not.toContain('\\$\\$');
+    expect(result.markdown).toContain('$$');
+  });
+
+  it('should preserve consecutive currency amounts with Chinese punctuation', async () => {
+    const converter = await createLegacyConverter();
+    const markdown = '价格文本：$5、$10、$100，不应被当成行内公式。';
+    const result = preprocessMarkdownForTriplet(markdown, converter);
+
+    expect(result.mathFormulas).toHaveLength(0);
+    expect(result.markdown).toContain('$5');
+    expect(result.markdown).toContain('$10');
+    expect(result.markdown).toContain('$100');
+  });
+
+  it('should rethrow host-unavailable errors from pre-rendering', () => {
+    const converter = {
+      md: {
+        render() {
+          throw new MathHostUnavailableError('host math unavailable');
+        },
+      },
+    };
+
+    expect(() => preprocessMarkdownForTriplet('$$x$$', converter))
+      .toThrow(MathHostUnavailableError);
+  });
+
+  it('should rethrow host-unavailable errors while resolving math text nodes', () => {
+    const container = document.createElement('div');
+    container.innerHTML = '<p>Energy $E=mc^2$</p>';
+    const converter = {
+      md: {
+        renderInline() {
+          throw new MathHostUnavailableError('host math unavailable');
+        },
+      },
+    };
+
+    expect(() => renderUnresolvedMathFormulas(container, converter))
+      .toThrow(MathHostUnavailableError);
+  });
+
+  it('should keep original text for content-level formula errors', () => {
+    const container = document.createElement('div');
+    container.innerHTML = '<p>Energy $E=mc^2$</p>';
+    const converter = {
+      md: {
+        renderInline() {
+          throw new Error('bad tex');
+        },
+      },
+    };
+
+    expect(() => renderUnresolvedMathFormulas(container, converter)).not.toThrow();
+    expect(container.textContent).toContain('$E=mc^2$');
   });
 
   it('should preserve placeholders through real markdown-it rendering and inject correctly', async () => {
@@ -382,30 +519,34 @@ describe('Obsidian Triplet Renderer math', () => {
     expect(html2).not.toMatch(/\u200B\w+_\d+_[a-z0-9]+_(BLOCK|INLINE)\u200B/);
   });
 
-  it('should render matrix/array dividing lines and borders with inlined stroke styles', async () => {
+  it('should delegate matrix/array TeX intact to the host renderer', async () => {
     const converter = await createLegacyConverter();
     const input = '$$\\begin{array}{c|c} 1 & 2 \\\\ \\hline 3 & 4 \\end{array}$$';
     const rendered = converter.md.render(input);
-    expect(rendered).toMatch(/<line[^>]*data-line[^>]*style="[^"]*stroke-width:\s*70px[^"]*"/);
-    expect(rendered).toMatch(/<line[^>]*data-line[^>]*style="[^"]*fill:\s*none[^"]*"/);
+    expect(rendered).toContain('<mjx-container');
+    expect(rendered).toContain('\\begin{array}');
+    expect(rendered).toContain('\\hline');
   });
 
-  it('should render cancel and extpfeil macros without undefined error', async () => {
+  it('should delegate cancel and extpfeil macros without local errors', async () => {
     const converter = await createLegacyConverter();
     const input = '$\\cancel{x}$ and $\\xlongequal[below]{above}$';
     const rendered = converter.md.render(input);
     expect(rendered).not.toContain('merror');
     expect(rendered).toMatch(/mjx-container/);
-    expect(rendered).toContain('data-c');
+    expect(rendered).toContain('data-owc-math-tex="\\cancel{x}"');
+    expect(rendered).toContain('data-owc-math-tex="\\xlongequal[below]{above}"');
   });
 
-  it('should isolate newcommand macros across separate converter instances', async () => {
+  it('should delegate newcommand source to the host without local rewriting', async () => {
     const [c1, c2] = await Promise.all([createLegacyConverter(), createLegacyConverter()]);
     c1.md.render('$$\\newcommand{\\mysecretmacro}{SECRET}$$');
     const out1 = c1.md.render('$\\mysecretmacro$');
     const out2 = c2.md.render('$\\mysecretmacro$');
-    expect(out1).toContain('data-c="1D446"'); // Math italic 'S' from SECRET
-    expect(out2).not.toContain('data-c="1D446"');
+    expect(out1).toContain('data-owc-math-tex="\\mysecretmacro"');
+    expect(out2).toContain('data-owc-math-tex="\\mysecretmacro"');
+    expect(out1).not.toContain('SECRET</mjx-math>');
+    expect(out2).not.toContain('SECRET</mjx-math>');
   });
 });
 

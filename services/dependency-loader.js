@@ -17,7 +17,7 @@
 
 ## 依赖
 
-关键依赖：`../lib/markdown-it.min.js`、`../lib/highlight.min.js`、`../lib/mathjax-plugin.js`、`../themes/apple-theme.js`、`../converter.js`。本模块在首次渲染时加载这些依赖；实际启动图还受其它模块的静态引用影响。
+关键依赖：`../lib/markdown-it.min.js`、`../lib/highlight.min.js`、`./markdown-it-math.js`、`../themes/apple-theme.js`、`../converter.js`。本模块在首次渲染时加载这些依赖；实际启动图还受其它模块的静态引用影响。
 
 ## 维护规则
 
@@ -26,6 +26,7 @@
 */
 
 import { findCustomTheme, compileCustomThemeToAppleConfig } from './custom-theme-adapter.js';
+import { attachMathJaxTagBridge } from './math-jax-tags.js';
 
 /**
  * @typedef {Record<string, unknown> & { window?: RuntimeGlobal }} RuntimeGlobal
@@ -74,6 +75,23 @@ function asConstructor(value) {
 /** @type {((markdownIt: unknown) => void) | null} */
 let cachedMathPlugin = null;
 
+/**
+ * @returns {Promise<((markdownIt: unknown) => void) | null>}
+ */
+async function loadMathPlugin() {
+  if (cachedMathPlugin) return cachedMathPlugin;
+
+  const mathModule = await import('./markdown-it-math.js');
+  const mathPlugin = mathModule.default || mathModule.markdownItMath || null;
+
+  if (typeof mathPlugin === 'function') {
+    cachedMathPlugin = /** @type {(markdownIt: unknown) => void} */ (mathPlugin);
+    attachMathJaxTagBridge(cachedMathPlugin);
+    return cachedMathPlugin;
+  }
+  return null;
+}
+
 async function loadRuntimeDependencies() {
   const runtimeGlobal = getRuntimeGlobal();
   if (!runtimeGlobal) {
@@ -98,15 +116,10 @@ async function loadRuntimeDependencies() {
     assignRuntimeGlobal('hljs', highlightLibrary);
   }
 
-  if (typeof getRuntimeValue(runtimeGlobal, 'ObsidianWechatMath') === 'undefined') {
-    await import('../lib/mathjax-plugin.js');
-    const mathPlugin = getRuntimeValue(runtimeGlobal, 'ObsidianWechatMath')
-      || getRuntimeValue(runtimeGlobal.window || null, 'ObsidianWechatMath')
-      || cachedMathPlugin;
-    if (typeof mathPlugin === 'function') {
-      cachedMathPlugin = mathPlugin;
-      assignRuntimeGlobal('ObsidianWechatMath', mathPlugin);
-    }
+  const mathPlugin = await loadMathPlugin();
+  if (typeof mathPlugin === 'function') {
+    attachMathJaxTagBridge(mathPlugin);
+    assignRuntimeGlobal('ObsidianWechatMath', mathPlugin);
   }
 
   if (typeof getRuntimeValue(runtimeGlobal, 'AppleTheme') === 'undefined') {
@@ -129,7 +142,7 @@ async function loadRuntimeDependencies() {
 
   if (typeof getRuntimeValue(runtimeGlobal, 'markdownit') !== 'function') throw new Error('markdown-it failed to load');
   if (typeof getRuntimeValue(runtimeGlobal, 'hljs') === 'undefined') throw new Error('highlight.js failed to load');
-  if (typeof getRuntimeValue(runtimeGlobal, 'ObsidianWechatMath') !== 'function') throw new Error('MathJax failed to load');
+  if (typeof getRuntimeValue(runtimeGlobal, 'ObsidianWechatMath') !== 'function') throw new Error('Host math plugin failed to load');
   if (typeof getRuntimeValue(runtimeGlobal, 'AppleTheme') !== 'function') throw new Error('AppleTheme failed to load');
   if (typeof getRuntimeValue(runtimeGlobal, 'AppleStyleConverter') !== 'function') throw new Error('AppleStyleConverter failed to load');
 }

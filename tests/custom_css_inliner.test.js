@@ -133,6 +133,31 @@ describe('custom-css-inliner', () => {
       const html = '<p>hello</p>';
       expect(inlineCustomCss(html, 'p { width: expression(1); }')).toBe(html);
     });
+
+    it('不会把自定义 CSS 内联进 CHTML 公式子树', () => {
+      const html = [
+        '<p>text ',
+        '<mjx-container class="MathJax" jax="CHTML">',
+        '<mjx-math class="MJX-TEX"><mjx-mi class="mjx-i"><mjx-c class="mjx-c1D465"></mjx-c></mjx-mi></mjx-math>',
+        '</mjx-container>',
+        '</p>',
+      ].join('');
+      const result = inlineCustomCss(html, [
+        'p { font-family: "Comic Sans"; }',
+        'mjx-c { color: red; }',
+      ].join('\n'));
+      const container = document.createElement('div');
+      container.innerHTML = result;
+      const paragraph = container.querySelector('p');
+      const mathContainer = container.querySelector('mjx-container');
+      const glyph = container.querySelector('mjx-c');
+
+      expect(paragraph.getAttribute('style')).toContain('font-family');
+      expect(mathContainer.getAttribute('style')).toBeNull();
+      expect(mathContainer.getAttribute('jax')).toBe('CHTML');
+      expect(glyph.getAttribute('style')).toBeNull();
+      expect(glyph.getAttribute('class')).toBe('mjx-c1D465');
+    });
   });
 
   describe('resolveCustomCssFromSettings', () => {

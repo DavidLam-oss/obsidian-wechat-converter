@@ -57,8 +57,8 @@ This file provides guidance to Codex when working with code in this repository.
   - `wechat-sync.js` and `sync-context.js`: draft sync orchestration and user-facing sync messaging.
 - **Generated embedded dependency snapshot**: `services/generated-embedded-deps.js`
   This is generated. If you change embedded runtime sources such as `converter.js` or `themes/apple-theme.js`, regenerate it before building or testing.
-- **Math bundle**: `lib/mathjax-plugin.js`
-  Built via `scripts/generate-embedded-deps.mjs` and embedded into the runtime.
+- **Math rendering**: `services/math-renderer.js`
+  Uses the Obsidian host `loadMathJax` / `renderMath` / `finishRenderMath` APIs. Preview keeps CHTML; copy, multi-platform export, and WeChat draft sync rasterize formulas to PNG. No MathJax runtime is bundled.
 
 ## Current Product Behavior To Keep In Mind
 - Live preview is a first-class feature; the plugin is expected to feel close to WYSIWYG for WeChat publishing.

@@ -26,41 +26,16 @@
 */
 
 import { describe, it, expect, beforeAll } from 'vitest';
-import fs from 'fs';
-import path from 'path';
 import { preprocessMarkdownForNative } from '../services/native-renderer';
+import { LIST_HANGING_INDENT } from '../themes/apple-theme-config';
 
-const { getBundledThemeSource } = require('./helpers/theme-runtime-source.js');
+const { createLegacyConverter } = require('./helpers/render-runtime.js');
 
 describe('Task List Rendering & Styling', () => {
   let converter;
 
   beforeAll(async () => {
-    if (typeof window === 'undefined') {
-      global.window = global;
-    }
-
-    global.markdownit = require('../lib/markdown-it.min.js');
-    global.hljs = require('../lib/highlight.min.js');
-    require('../lib/mathjax-plugin.js');
-
-    const themeCode = getBundledThemeSource();
-    const converterCode = fs.readFileSync(path.resolve(__dirname, '../converter.js'), 'utf8');
-    (0, eval)(themeCode);
-    (0, eval)(converterCode);
-
-    const theme = new window.AppleTheme({
-      theme: 'wechat',
-      themeColor: 'blue',
-      fontSize: 3,
-      macCodeBlock: true,
-      codeLineNumber: true,
-      sidePadding: 16,
-      coloredHeader: false,
-    });
-
-    converter = new window.AppleStyleConverter(theme, '', true, null, '');
-    await converter.initMarkdownIt();
+    converter = await createLegacyConverter();
   });
 
   it('should render unchecked task list item correctly with custom styled checkbox and list-style: none', async () => {
@@ -70,9 +45,9 @@ describe('Task List Rendering & Styling', () => {
 
     const html = await converter.convert(preprocessed);
     
-    // Check that list-style-type: none and margin-left: -20px are applied to the <li> element
+    // Check that list-style-type: none and the shared safe hanging indent are applied to the <li> element
     expect(html).toContain('list-style-type: none');
-    expect(html).toContain('margin-left: -20px');
+    expect(html).toContain(`margin-left: -${LIST_HANGING_INDENT.task}px`);
 
     // Check that the checkbox is styled in a span with the theme color
     expect(html).toContain('<span style="display: inline-block; font-size: 1.15em; font-weight: bold; margin-right: 6px; vertical-align: -0.05em; color: #0366d6; line-height: 1;">☐</span>');
@@ -88,7 +63,7 @@ describe('Task List Rendering & Styling', () => {
 
     // Check list item styling
     expect(html).toContain('list-style-type: none');
-    expect(html).toContain('margin-left: -20px');
+    expect(html).toContain(`margin-left: -${LIST_HANGING_INDENT.task}px`);
 
     // Check checkbox styling
     expect(html).toContain('<span style="display: inline-block; font-size: 1.15em; font-weight: bold; margin-right: 6px; vertical-align: -0.05em; color: #8f959e; line-height: 1;">☑</span>');
@@ -108,5 +83,20 @@ describe('Task List Rendering & Styling', () => {
     // Check that both strong text and regular text are wrapped inside the strikethrough span
     expect(html).toContain('<span style="text-decoration: line-through; color: #8f959e;"><strong');
     expect(html).toContain('重要</strong> 任务事项</span>');
+  });
+
+  it('should keep the serif theme task checkbox inside the list gutter', async () => {
+    const serifConverter = await createLegacyConverter({
+      themeOptions: { theme: 'serif', fontFamily: 'serif' },
+    });
+    const input = preprocessMarkdownForNative('- [ ] 优雅主题待办');
+    const html = await serifConverter.convert(input);
+    const container = document.createElement('div');
+    container.innerHTML = html;
+
+    const list = container.querySelector('ul');
+    const taskItem = container.querySelector('li');
+    expect(list?.getAttribute('style')).toContain('padding-left: 20px');
+    expect(taskItem?.getAttribute('style')).toContain(`margin-left: -${LIST_HANGING_INDENT.task}px`);
   });
 });

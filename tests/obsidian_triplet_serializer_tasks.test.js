@@ -26,6 +26,7 @@
 */
 
 import { describe, it, expect, beforeAll } from 'vitest';
+import { LIST_HANGING_INDENT } from '../themes/apple-theme-config';
 const { serializeObsidianRenderedHtml } = require('../services/obsidian-triplet-serializer');
 const { createLegacyConverter } = require('./helpers/render-runtime');
 
@@ -56,7 +57,7 @@ describe('Obsidian Triplet Serializer task lists', () => {
     // Unchecked list item asserts
     const uncheckedLi = liElements[0];
     expect(uncheckedLi.getAttribute('style')).toContain('list-style-type: none');
-    expect(uncheckedLi.getAttribute('style')).toContain('margin-left: -20px');
+    expect(uncheckedLi.getAttribute('style')).toContain(`margin-left: -${LIST_HANGING_INDENT.task}px`);
     expect(uncheckedLi.querySelector('span')?.getAttribute('style')).toContain('color: #0366d6');
     expect(uncheckedLi.querySelector('span')?.textContent).toBe('☐');
     expect(uncheckedLi.textContent).toContain('待办任务');
@@ -64,7 +65,7 @@ describe('Obsidian Triplet Serializer task lists', () => {
     // Checked list item asserts
     const checkedLi = liElements[1];
     expect(checkedLi.getAttribute('style')).toContain('list-style-type: none');
-    expect(checkedLi.getAttribute('style')).toContain('margin-left: -20px');
+    expect(checkedLi.getAttribute('style')).toContain(`margin-left: -${LIST_HANGING_INDENT.task}px`);
     expect(checkedLi.querySelector('span')?.getAttribute('style')).toContain('color: #8f959e');
     expect(checkedLi.querySelector('span')?.textContent).toBe('☑');
 
