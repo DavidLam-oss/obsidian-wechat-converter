@@ -29,9 +29,11 @@ import { describe, it, expect, vi } from 'vitest';
 import {
   MathExportError,
   assertNoMathContainers,
+  containsMathContainers,
   convertMathContainersToBridgeAssets,
   convertMathContainersToDataUrls,
   findMathRoots,
+  isChtmlMathContainer,
   prepareMathContainersForCapture,
 } from '../services/math-export.js';
 
@@ -95,6 +97,25 @@ describe('math export service', () => {
       'chtml',
       'chtml',
     ]);
+  });
+
+  it('distinguishes CHTML containers from legacy SVG containers', () => {
+    const root = makeRoot([
+      '<mjx-container jax="SVG"><svg></svg></mjx-container>',
+      '<mjx-container jax="CHTML"><mjx-math></mjx-math></mjx-container>',
+      '<mjx-container><mjx-math></mjx-math></mjx-container>',
+    ].join(''));
+    const containers = root.querySelectorAll('mjx-container');
+
+    expect(isChtmlMathContainer(containers[0])).toBe(false);
+    expect(isChtmlMathContainer(containers[1])).toBe(true);
+    expect(isChtmlMathContainer(containers[2])).toBe(true);
+  });
+
+  it('ignores math-like markup inside code samples', () => {
+    expect(containsMathContainers('<pre><mjx-container></mjx-container></pre>')).toBe(false);
+    expect(containsMathContainers('<code><span data-owc-math="inline"></span></code>')).toBe(false);
+    expect(containsMathContainers('<pre>x</pre><mjx-container></mjx-container>')).toBe(true);
   });
 
   it('records display mode and pre-normalization vertical alignment idempotently', () => {
@@ -260,6 +281,28 @@ describe('math export service', () => {
 
     expect(secondCapture).not.toHaveBeenCalled();
     expect(second.querySelector('img')?.getAttribute('src')).toBe(PNG_DATA_URL);
+  });
+
+  it('does not reuse a cached image when only the post-200-character TeX tail differs', async () => {
+    const prefix = 'x'.repeat(200);
+    const root = makeRoot([
+      `<p>${chtml(prefix, { inner: '<mjx-math><mjx-mi>tail-a</mjx-mi></mjx-math>' })}</p>`,
+      `<p>${chtml(prefix, { inner: '<mjx-math><mjx-mi>tail-b</mjx-mi></mjx-math>' })}</p>`,
+    ].join(''));
+    root.querySelectorAll('mjx-container').forEach((element) => setRect(element));
+    const captureMath = vi.fn(async () => pngBlob());
+
+    await convertMathContainersToDataUrls(root, {
+      captureMath,
+      blobToDataUrl: async () => PNG_DATA_URL,
+      dataUrlCache: new Map(),
+    });
+
+    const images = Array.from(root.querySelectorAll('img'));
+    expect(captureMath).toHaveBeenCalledTimes(2);
+    expect(images).toHaveLength(2);
+    expect(images[0].getAttribute('data-owc-math-fingerprint'))
+      .not.toBe(images[1].getAttribute('data-owc-math-fingerprint'));
   });
 
   it('produces Bridge assets with an isolated math namespace and no inline base64', async () => {

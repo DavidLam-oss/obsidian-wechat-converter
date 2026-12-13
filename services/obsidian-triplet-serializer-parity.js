@@ -138,7 +138,9 @@ function looksLikeMathSvg(svg) {
 function normalizeMathPresentation(container) {
   if (!container) return;
 
-  const blockStyle = 'display:block; width:100%; margin:1em auto; text-align:center; max-width:100%; overflow-x:auto; -webkit-overflow-scrolling:touch;';
+  // `text-align-last` is inherited. The paragraph leaf style uses `left`, so a
+  // block formula must reset it or its single math line ignores `text-align:center`.
+  const blockStyle = 'display:block; width:100%; margin:1em auto; text-align:center; text-align-last:auto; max-width:100%; overflow-x:auto; -webkit-overflow-scrolling:touch;';
   const inlineStyle = 'display:inline-block; vertical-align:middle; transform:translateY(-0.12em); margin:0 1px; line-height:1;';
   const chtmlInlineStyle = 'display:inline-block; margin:0 1px; line-height:1;';
 

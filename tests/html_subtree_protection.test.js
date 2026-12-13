@@ -66,6 +66,17 @@ describe('html-subtree-protection', () => {
     expect(protection.restore(html)).toBe(html);
   });
 
+  it('short-circuits absent simple tag selectors before DOM parsing', () => {
+    const html = '<p>plain</p>';
+    const protection = protectHtmlSubtrees(html, {
+      selector: 'mjx-container',
+      markerAttribute: 'data-test-protected',
+    });
+
+    expect(protection.html).toBe(html);
+    expect(protection.restore(html)).toBe(html);
+  });
+
   it('fails open for empty input or missing selector', () => {
     expect(protectHtmlSubtrees('', { selector: 'p' }).html).toBe('');
     const html = '<p>plain</p>';

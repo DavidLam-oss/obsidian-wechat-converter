@@ -70,6 +70,22 @@ describe("card-document 基础契约", () => {
     });
   });
 
+  it("AI bracket 公式先归一化再按公式省略，源字符串保持不变", () => {
+    const inlineSource = "正文 \\(E=mc^2\\) 后续";
+    const inline = createCardDocument(inlineSource);
+
+    expect(inline.source).toBe(inlineSource);
+    expect(inline.omissionSummary.inlineFormula).toBe(1);
+    expect(inline.blocks.some((block) => block.omitReason === OmitReason.INLINE_FORMULA)).toBe(true);
+
+    const blockSource = "\\[\n\\int_0^1 x dx\n\\]";
+    const block = createCardDocument(blockSource);
+
+    expect(block.source).toBe(blockSource);
+    expect(block.omissionSummary.blockFormula).toBe(1);
+    expect(block.blocks.some((blockItem) => blockItem.omitReason === OmitReason.BLOCK_FORMULA)).toBe(true);
+  });
+
   it("不支持的自定义 HTML 块：省略并诊断为 unsupportedEmbed，不静默丢弃", () => {
     const doc = createCardDocument("# 标题\n\n<div onclick=\"x\">html</div>\n\n正文。\n");
     const htmlBlocks = omitBlocks(doc).filter((b) => b.omitReason === OmitReason.UNSUPPORTED_EMBED);

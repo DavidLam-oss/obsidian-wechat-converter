@@ -30,7 +30,8 @@
 */
 
 import { findMathRoots } from './math-export.js';
-import { getActiveDocument, getActiveWindow } from './dom-utils.js';
+import { getActiveDocument } from './dom-utils.js';
+import { buildMathFingerprint } from './math-fingerprint.js';
 
 const INLINE_MATH_IMAGE_STYLE = 'display:inline-block; max-width:100%; height:auto; margin:0 1px;';
 const BLOCK_MATH_WRAP_STYLE = 'display:block; width:100%; margin:1em auto; text-align:center; max-width:100%;';
@@ -87,20 +88,6 @@ function truncate(value, max) {
 }
 
 /**
- * @param {string} value
- * @returns {string}
- */
-function fallbackHash(value) {
-  let hash = 0x811c9dc5;
-  const source = String(value || '');
-  for (let index = 0; index < source.length; index += 1) {
-    hash ^= source.charCodeAt(index);
-    hash = Math.imul(hash, 0x01000193);
-  }
-  return (hash >>> 0).toString(16).padStart(8, '0');
-}
-
-/**
  * 只返回宿主 CHTML 根，旧 SVG 由 wechat-media 的既有分支处理。
  *
  * @param {Element | Document | null | undefined} root
@@ -113,51 +100,22 @@ export function collectChtmlMathRoots(root) {
 }
 
 /**
- * 缓存键必须隔离账号与最终样式；公式 HTML、MathJax 版本和 CHTML 样式表也参与哈希。
+ * 缓存键必须隔离账号与最终样式；完整公式 DOM、computed 样式、MathJax 版本和
+ * CHTML 样式表都由共享 fingerprint helper 覆盖。
  *
  * @param {ChtmlMathInfo} info
  * @param {Record<string, unknown>} [options]
  * @returns {string}
  */
 export function buildChtmlMathCacheKey(info, options = {}) {
-  const element = info.element;
-  const win = getActiveWindow();
-  const doc = getActiveDocument();
-  const winRecord = /** @type {Record<string, unknown> | null} */ (win);
-  const mathJax = /** @type {Record<string, unknown> | null} */ (
-    winRecord?.['MathJax'] || null
-  );
-  const mathJaxVersion = typeof mathJax?.['version'] === 'string' ? mathJax['version'] : '';
-  /** @type {CSSStyleDeclaration | null} */
-  let computed = null;
-  try {
-    computed = win?.getComputedStyle?.(element) || null;
-  } catch {
-    computed = null;
-  }
-  const signature = JSON.stringify([
-    info.kind,
-    info.isBlock ? 'block' : 'inline',
-    info.tex,
-    element.getAttribute('style') || '',
-    element.getAttribute('jax') || '',
-    element.getAttribute('display') || '',
-    element.getAttribute('data-owc-math-variant') || '',
-    computed?.color || '',
-    computed?.fontSize || '',
-    computed?.fontFamily || '',
-    computed?.verticalAlign || '',
-    doc?.getElementById?.('MJX-CHTML-styles')?.textContent?.length || 0,
-    mathJaxVersion,
-    Number(options.width) || 800,
-    String(options.cacheNamespace || ''),
-    String(options.themeContext || ''),
-  ]);
-  const simpleHash = /** @type {((value: string) => string) | undefined} */ (options.simpleHash);
-  const hash = typeof simpleHash === 'function'
-    ? String(simpleHash(signature))
-    : fallbackHash(signature);
-  return `wechat-math:v1:${String(options.cacheNamespace || '')}:${hash}`;
+  const fingerprint = buildMathFingerprint(info, {
+    ...options,
+    width: Number(options.width) || 800,
+    cacheNamespace: String(options.cacheNamespace || ''),
+    cacheContext: String(options.cacheContext || options.themeContext || ''),
+    themeContext: String(options.themeContext || ''),
+  });
+  return `wechat-math:v2:${String(options.cacheNamespace || '')}:${fingerprint}`;
 }
 
 /**

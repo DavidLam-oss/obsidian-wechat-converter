@@ -46,6 +46,7 @@ import {
   captureMathInfo,
 } from './math-capture.js';
 import { getActiveDocument, getActiveWindow } from './dom-utils.js';
+import { buildMathFingerprint } from './math-fingerprint.js';
 import { MathExportError } from './math-export-error.js';
 
 /* eslint-disable @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-argument, @typescript-eslint/no-unsafe-return -- reason: 本模块跨越宿主 DOM、动态 import 与 Bridge 动态对象边界，运行时类型由结构校验和测试保证 */
@@ -60,6 +61,7 @@ export { MathExportError };
 
 const MATH_SELECTOR = 'mjx-container, [data-owc-math]';
 const MATH_IMAGE_ATTR = 'data-owc-math-image';
+const MATH_CONTAINER_PATTERN = /<mjx-container\b|\bdata-owc-math\s*=/i;
 
 /**
  * @param {unknown} value
@@ -86,7 +88,12 @@ function isElementLike(root) {
  */
 export function containsMathContainers(htmlOrRoot) {
   if (typeof htmlOrRoot === 'string') {
-    return /<mjx-container\b|\bdata-owc-math\s*=/i.test(htmlOrRoot);
+    const source = String(htmlOrRoot);
+    if (!MATH_CONTAINER_PATTERN.test(source)) return false;
+    const withoutCodeSamples = source
+      .replace(/<pre\b[\s\S]*?<\/pre\s*>/gi, '')
+      .replace(/<code\b[\s\S]*?<\/code\s*>/gi, '');
+    return MATH_CONTAINER_PATTERN.test(withoutCodeSamples);
   }
   if (!isElementLike(htmlOrRoot)) return false;
   return Boolean(htmlOrRoot.querySelector(MATH_SELECTOR));
@@ -157,7 +164,7 @@ function inferBlockMath(element) {
  * @param {Element} element
  * @returns {boolean}
  */
-function isChtmlContainer(element) {
+export function isChtmlMathContainer(element) {
   const jax = toText(element.getAttribute('jax')).trim().toLowerCase();
   if (jax === 'chtml') return true;
   if (element.querySelector('mjx-math')) return true;
@@ -195,7 +202,7 @@ export function findMathRoots(root) {
     const parentMath = element.parentElement?.closest?.(MATH_SELECTOR);
     if (parentMath) return;
     if (element.tagName?.toLowerCase() === 'mjx-container') {
-      results.push(createMathInfo(element, isChtmlContainer(element) ? 'chtml' : 'svg'));
+      results.push(createMathInfo(element, isChtmlMathContainer(element) ? 'chtml' : 'svg'));
       return;
     }
     const hasSvg = element.tagName?.toLowerCase() === 'svg' || Boolean(element.querySelector?.('svg'));
@@ -220,44 +227,6 @@ export function prepareMathContainersForCapture(root) {
       element.setAttribute('data-owc-math-valign', valign);
     }
   });
-}
-
-/**
- * @param {string} value
- * @returns {string}
- */
-function hashText(value) {
-  let hash = 0x811c9dc5;
-  const source = String(value || '');
-  for (let index = 0; index < source.length; index += 1) {
-    hash ^= source.charCodeAt(index);
-    hash = Math.imul(hash, 0x01000193);
-  }
-  return (hash >>> 0).toString(16).padStart(8, '0');
-}
-
-/**
- * @param {{ kind: string, isBlock: boolean, tex: string, element: Element }} info
- * @param {Record<string, unknown>} options
- * @returns {string}
- */
-function buildFingerprint(info, options) {
-  const win = getActiveWindow();
-  const doc = getActiveDocument();
-  const mathVersion = toText(win?.['MathJax']?.['version']);
-  const chtmlStyles = toText(doc?.getElementById?.('MJX-CHTML-styles')?.textContent);
-  return hashText([
-    info.kind,
-    info.isBlock ? 'block' : 'inline',
-    info.tex,
-    info.element.getAttribute('style') || '',
-    info.element.getAttribute('jax') || '',
-    info.element.getAttribute('display') || '',
-    toText(options.width),
-    mathVersion,
-    chtmlStyles.length,
-    toText(options.cacheContext),
-  ].join('|'));
 }
 
 /**
@@ -462,7 +431,7 @@ export async function convertMathContainersToDataUrls(root, options = {}) {
     /** @type {Array<{ info: ReturnType<typeof createMathInfo>, result: { width: number, height: number, dataUrl: string }, index: number }>} */
     const completed = [];
     await pMap(roots, async ({ info, index: itemIndex }) => {
-      const fingerprint = buildFingerprint(info, options);
+      const fingerprint = buildMathFingerprint(info, options);
       const cached = dataUrlCache?.get(fingerprint);
       if (cached?.dataUrl) {
         completed.push({ info, result: cached, index: itemIndex });
@@ -491,7 +460,7 @@ export async function convertMathContainersToDataUrls(root, options = {}) {
     }, 3);
     completed.sort((left, right) => left.index - right.index);
     for (const { info, result } of completed) {
-      replaceMathRoot(info, result.dataUrl, result, buildFingerprint(info, options));
+      replaceMathRoot(info, result.dataUrl, result, buildMathFingerprint(info, options));
     }
     return { converted: completed.length };
   });
@@ -517,7 +486,7 @@ export async function convertMathContainersToBridgeAssets(root, options = {}) {
     /** @type {Array<{ info: ReturnType<typeof createMathInfo>, fingerprint: string, index: number }>} */
     const completed = [];
     await pMap(roots, async ({ info, index: itemIndex }) => {
-      const fingerprint = buildFingerprint(info, options);
+      const fingerprint = buildMathFingerprint(info, options);
       if (!captured.has(fingerprint)) {
         captured.set(fingerprint, (async () => {
           const result = await captureMathInfo(info, options);

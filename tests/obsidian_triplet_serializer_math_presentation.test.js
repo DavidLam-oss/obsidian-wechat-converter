@@ -62,9 +62,11 @@ describe('math presentation normalization', () => {
 
   it('normalizes block CHTML without adding inline offsets', () => {
     const container = createContainer([
+      '<p style="text-align:justify;text-align-last:left;">',
       '<mjx-container jax="CHTML" display="true">',
       '<mjx-math></mjx-math>',
       '</mjx-container>',
+      '</p>',
     ].join(''));
     const math = container.querySelector('mjx-container');
 
@@ -73,6 +75,8 @@ describe('math presentation normalization', () => {
 
     expect(math.getAttribute('style')).toContain('width: 100%');
     expect(math.getAttribute('style')).toContain('overflow-x: auto');
+    expect(math.getAttribute('style')).toContain('text-align: center');
+    expect(math.getAttribute('style')).toContain('text-align-last: auto');
     expect(math.getAttribute('style')).not.toContain('translateY');
   });
 

@@ -66,6 +66,19 @@ describe('render pipeline host math', () => {
     expect(finishRenderMath).toHaveBeenCalledTimes(1);
   });
 
+  it('normalizes bracket math before host preload and rendering', async () => {
+    const loadMathJax = vi.spyOn(obsidianApi, 'loadMathJax').mockResolvedValue(undefined);
+    const finishRenderMath = vi.spyOn(obsidianApi, 'finishRenderMath').mockResolvedValue(undefined);
+    const nativeRenderer = vi.fn(async () => '<section><mjx-container jax="CHTML"></mjx-container></section>');
+    const pipeline = new NativeRenderPipeline({ nativeRenderer });
+
+    await pipeline.renderForPreview('Energy is \\(E=mc^2\\).');
+
+    expect(nativeRenderer).toHaveBeenCalledWith('Energy is $E=mc^2$.', {});
+    expect(loadMathJax).toHaveBeenCalledTimes(1);
+    expect(finishRenderMath).toHaveBeenCalledTimes(1);
+  });
+
   it('does not touch the host when the markdown has no dollar sign', async () => {
     obsidianApi.loadMathJax = undefined;
     obsidianApi.renderMath = undefined;
@@ -75,6 +88,46 @@ describe('render pipeline host math', () => {
     });
 
     await expect(pipeline.renderForPreview('plain text')).resolves.toContain('plain');
+  });
+
+  it('does not load host math for price text or code samples', async () => {
+    const loadMathJax = vi.spyOn(obsidianApi, 'loadMathJax').mockResolvedValue(undefined);
+    const finishRenderMath = vi.spyOn(obsidianApi, 'finishRenderMath').mockResolvedValue(undefined);
+    const pipeline = new NativeRenderPipeline({
+      nativeRenderer: async () => '<section>plain</section>',
+    });
+
+    await pipeline.renderForPreview('Price $5 and $10, not math.');
+    await pipeline.renderForPreview(['```md', '$x$', '```'].join('\n'));
+
+    expect(loadMathJax).not.toHaveBeenCalled();
+    expect(finishRenderMath).not.toHaveBeenCalled();
+  });
+
+  it('loads host math for multi-line block formulas', async () => {
+    const loadMathJax = vi.spyOn(obsidianApi, 'loadMathJax').mockResolvedValue(undefined);
+    const finishRenderMath = vi.spyOn(obsidianApi, 'finishRenderMath').mockResolvedValue(undefined);
+    const pipeline = new NativeRenderPipeline({
+      nativeRenderer: async () => '<section><mjx-container jax="CHTML"></mjx-container></section>',
+    });
+
+    await pipeline.renderForPreview(['$$', 'E=mc^2', '$$'].join('\n'));
+
+    expect(loadMathJax).toHaveBeenCalledTimes(1);
+    expect(finishRenderMath).toHaveBeenCalledTimes(1);
+  });
+
+  it('loads host math for formulas inside list continuation indentation', async () => {
+    const loadMathJax = vi.spyOn(obsidianApi, 'loadMathJax').mockResolvedValue(undefined);
+    const finishRenderMath = vi.spyOn(obsidianApi, 'finishRenderMath').mockResolvedValue(undefined);
+    const pipeline = new NativeRenderPipeline({
+      nativeRenderer: async () => '<section><mjx-container jax="CHTML"></mjx-container></section>',
+    });
+
+    await pipeline.renderForPreview('- item\n    $x$');
+
+    expect(loadMathJax).toHaveBeenCalledTimes(1);
+    expect(finishRenderMath).toHaveBeenCalledTimes(1);
   });
 
   it('ignores the removed legacy switch and always uses host math', async () => {

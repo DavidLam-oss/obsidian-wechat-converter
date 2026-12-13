@@ -32,6 +32,7 @@ import {
   containsMathContainers,
   convertMathContainersToBridgeAssets,
   convertMathContainersToDataUrls,
+  isChtmlMathContainer,
 } from '../../services/math-export.js';
 import { captureMathInfo } from '../../services/math-capture.js';
 import { ensureMathJaxLoaded } from '../../services/math-renderer.js';
@@ -49,7 +50,11 @@ import {
  * @returns {boolean}
  */
 function hasChtmlContainers(root) {
-  return Boolean(root && typeof root.querySelector === 'function' && root.querySelector('mjx-container'));
+  return Boolean(
+    root
+    && typeof root.querySelectorAll === 'function'
+    && Array.from(root.querySelectorAll('mjx-container')).some(isChtmlMathContainer),
+  );
 }
 
 /** @type {Record<string, unknown> & ThisType<unknown>} */

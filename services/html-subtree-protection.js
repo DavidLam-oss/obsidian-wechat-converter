@@ -44,6 +44,12 @@ export function protectHtmlSubtrees(html, options = {}) {
     return { html: source, restore: (targetHtml) => targetHtml };
   }
 
+  // 单标签选择器可先用字符串探测跳过 DOM 解析；无命中时结果必然为空。
+  if (/^[A-Za-z][A-Za-z0-9-]*$/.test(selector)
+    && !source.toLowerCase().includes(`<${selector.toLowerCase()}`)) {
+    return { html: source, restore: (targetHtml) => targetHtml };
+  }
+
   const doc = new DOMParser().parseFromString(
     `<div id="owc-subtree-protection-root">${source}</div>`,
     'text/html'

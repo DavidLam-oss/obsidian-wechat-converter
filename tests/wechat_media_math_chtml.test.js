@@ -139,6 +139,27 @@ describe('Wechat media - CHTML math', () => {
     expect(otherTheme.uploadImage).toHaveBeenCalledTimes(1);
   });
 
+  it('does not reuse an upload when only the post-200-character TeX tail differs', async () => {
+    const prefix = 'x'.repeat(200);
+    const html = [
+      `<mjx-container jax="CHTML" data-owc-math-tex="${prefix}">`,
+      '<mjx-math><mjx-mi>tail-a</mjx-mi></mjx-math>',
+      '</mjx-container>',
+      `<mjx-container jax="CHTML" data-owc-math-tex="${prefix}">`,
+      '<mjx-math><mjx-mi>tail-b</mjx-mi></mjx-math>',
+      '</mjx-container>',
+    ].join('');
+    const { options, uploadImage } = createOptions();
+
+    const output = await processMathFormulas({ html, ...options });
+    const fingerprints = Array.from(output.matchAll(/data-owc-math-fingerprint="([^"]+)"/g))
+      .map((match) => match[1]);
+
+    expect(uploadImage).toHaveBeenCalledTimes(2);
+    expect(fingerprints).toHaveLength(2);
+    expect(fingerprints[0]).not.toBe(fingerprints[1]);
+  });
+
   it('combines CHTML and legacy SVG progress and replaces both kinds', async () => {
     const html = [
       '<div>',
