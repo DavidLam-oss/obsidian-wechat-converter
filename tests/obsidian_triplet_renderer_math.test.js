@@ -300,6 +300,92 @@ describe('Obsidian Triplet Renderer math', () => {
     expect(html).toContain('Price');
   });
 
+  it('should escape an unclosed block opener before handing markdown to Obsidian', async () => {
+    const converter = await createLegacyConverter();
+    const input = [
+      '未闭合块级：',
+      '$$',
+      '这一行和后面的文字仍应正常显示，不能因为缺少闭合的 `$$` 而报错或截断文章。',
+      '',
+      '未闭合测试结束，下面这句仍应正常显示：结束。',
+    ].join('\n');
+
+    const result = preprocessMarkdownForTriplet(input, converter);
+
+    expect(result.mathFormulas).toHaveLength(0);
+    expect(result.markdown).toContain('\\$\\$');
+    expect(result.markdown).not.toMatch(/^ {0,3}\$\$/m);
+    expect(result.markdown).toContain('`$$`');
+    expect(result.markdown).toContain('未闭合测试结束，下面这句仍应正常显示：结束。');
+  });
+
+  it('should render following paragraphs after an unclosed block opener', async () => {
+    const converter = await createLegacyConverter();
+    let rendererInput = '';
+
+    const renderMarkdown = vi.fn(async (markdown, el) => {
+      rendererInput = markdown;
+      el.innerHTML = converter.md.render(markdown);
+    });
+
+    const html = await renderObsidianTripletMarkdown({
+      app: {},
+      converter,
+      markdown: [
+        '未闭合块级：',
+        '$$',
+        '这一行和后面的文字仍应正常显示。',
+        '',
+        '未闭合测试结束，下面这句仍应正常显示：结束。',
+      ].join('\n'),
+      sourcePath: 'note.md',
+      markdownRenderer: { renderMarkdown },
+    });
+
+    expect(rendererInput).not.toMatch(/^ {0,3}\$\$/m);
+    expect(rendererInput).toContain('\\$\\$');
+    expect(html).toContain('这一行和后面的文字仍应正常显示。');
+    expect(html).toContain('未闭合测试结束，下面这句仍应正常显示：结束。');
+  });
+
+  it('should escape an unclosed block opener inside a blockquote', async () => {
+    const converter = await createLegacyConverter();
+
+    const result = preprocessMarkdownForTriplet([
+      '> 未闭合块级：',
+      '> $$',
+      '> 后续段落仍然必须显示。',
+    ].join('\n'), converter);
+
+    expect(result.markdown).toContain('> \\$\\$');
+    expect(result.markdown).not.toMatch(/^>[ \t]*\$\$/m);
+    expect(result.markdown).toContain('后续段落仍然必须显示。');
+  });
+
+  it('should leave paired block delimiters for the host when inline code prevents pre-rendering', async () => {
+    const converter = await createLegacyConverter();
+
+    const result = preprocessMarkdownForTriplet([
+      '$$',
+      '\\text{`x`}',
+      '$$',
+    ].join('\n'), converter);
+
+    expect(result.markdown).not.toContain('\\$\\$');
+    expect(result.markdown).toContain('$$');
+  });
+
+  it('should preserve consecutive currency amounts with Chinese punctuation', async () => {
+    const converter = await createLegacyConverter();
+    const markdown = '价格文本：$5、$10、$100，不应被当成行内公式。';
+    const result = preprocessMarkdownForTriplet(markdown, converter);
+
+    expect(result.mathFormulas).toHaveLength(0);
+    expect(result.markdown).toContain('$5');
+    expect(result.markdown).toContain('$10');
+    expect(result.markdown).toContain('$100');
+  });
+
   it('should rethrow host-unavailable errors from pre-rendering', () => {
     const converter = {
       md: {

@@ -23,12 +23,14 @@
 
 - 本轮只支持 `$...$` 与 `$$...$$`，不扩展 bracket 定界符。
 - 保留 `\$` 转义、代码块和行内代码中的 `$` 不解析。
+- 未闭合的 `$$` 必须回退为普通文本，不能吞掉后续段落。
 - CHTML 容器必须写 `data-owc-math-tex`，供后续导出生成 alt。
 */
 
 /* eslint-disable @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-argument -- reason: markdown-it 的 StateInline/StateBlock 在 JS 类型环境中无法解析，插件规则沿用项目既有边界 */
 
 import { renderMathHtml } from './math-renderer.js';
+import { getInlineMathDelimiterState } from './math-delimiter-rules.js';
 
 const MAX_MATH_TEX_ATTRIBUTE_LENGTH = 200;
 
@@ -77,34 +79,13 @@ function decorateMathContainer(html, tex, display) {
 
 /**
  * @param {import('markdown-it').StateInline} state
- * @param {number} pos
- * @returns {{ can_open: boolean, can_close: boolean }}
- */
-function isValidDelim(state, pos) {
-  const max = state.posMax;
-  let can_open = true;
-  let can_close = true;
-  const prevChar = pos > 0 ? state.src.charCodeAt(pos - 1) : -1;
-  const nextChar = pos + 1 <= max ? state.src.charCodeAt(pos + 1) : -1;
-
-  if (prevChar === 0x20 || prevChar === 0x09 || (nextChar >= 0x30 && nextChar <= 0x39)) {
-    can_close = false;
-  }
-  if (nextChar === 0x20 || nextChar === 0x09) {
-    can_open = false;
-  }
-  return { can_open, can_close };
-}
-
-/**
- * @param {import('markdown-it').StateInline} state
  * @param {boolean} silent
  * @returns {boolean}
  */
 function mathInline(state, silent) {
   if (state.src[state.pos] !== '$') return false;
 
-  const res = isValidDelim(state, state.pos);
+  const res = getInlineMathDelimiterState(state.src, state.pos, state.posMax);
   if (!res.can_open) {
     if (!silent) state.pending += '$';
     state.pos += 1;
@@ -132,7 +113,7 @@ function mathInline(state, silent) {
     return true;
   }
 
-  if (!isValidDelim(state, match).can_close) {
+  if (!getInlineMathDelimiterState(state.src, match, state.posMax).can_close) {
     if (!silent) state.pending += '$';
     state.pos = start;
     return true;
@@ -185,6 +166,8 @@ function mathBlock(state, start, end, silent) {
       found = true;
     }
   }
+
+  if (!found) return false;
 
   state.line = next + 1;
   const token = state.push('math_block', 'math', 0);

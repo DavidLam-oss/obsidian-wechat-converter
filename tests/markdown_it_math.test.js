@@ -82,6 +82,29 @@ describe('markdown-it host math', () => {
     expect(md.render('Unclosed $x stays text.')).not.toContain('<mjx-container');
   });
 
+  it('preserves consecutive currency amounts separated by Chinese punctuation', () => {
+    const html = createMarkdown().render('价格文本：$5、$10、$100，不应被当成行内公式。');
+
+    expect(html).not.toContain('<mjx-container');
+    expect(html).toContain('$5');
+    expect(html).toContain('$10');
+    expect(html).toContain('$100');
+  });
+
+  it('leaves an unclosed block opening as text without swallowing following paragraphs', () => {
+    const html = createMarkdown().render([
+      '未闭合块级：',
+      '$$',
+      '这一段不应该变成公式。',
+      '',
+      '后续段落仍然必须显示。',
+    ].join('\n'));
+
+    expect(html).not.toContain('<mjx-container');
+    expect(html).toContain('这一段不应该变成公式。');
+    expect(html).toContain('后续段落仍然必须显示。');
+  });
+
   it('does not parse dollars inside code spans or fenced blocks', () => {
     const md = createMarkdown();
     const html = md.render([
