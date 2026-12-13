@@ -106,6 +106,7 @@ function listTrackedSourceFiles() {
     .split("\0")
     .filter(Boolean)
     .map((entry) => entry.split(path.sep).join("/"))
+    .filter((relativePath) => fs.existsSync(path.join(ROOT, relativePath)))
     .filter(isGovernedSource)
     .sort();
 }

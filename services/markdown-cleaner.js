@@ -481,14 +481,6 @@ function cleanMarkdownToPlainText(markdown, options = {}) {
     counts.math += 1;
     return formatMathFallback(content, true);
   });
-  text = text.replace(/\\\[([\s\S]*?)\\\]/g, (_match, content) => {
-    counts.math += 1;
-    return formatMathFallback(content, true);
-  });
-  text = text.replace(/\\\(([^)\n]*?)\\\)/g, (_match, content) => {
-    counts.math += 1;
-    return formatMathFallback(content);
-  });
   const inlineMath = convertInlineMath(text);
   text = inlineMath.text;
   counts.math += inlineMath.count;

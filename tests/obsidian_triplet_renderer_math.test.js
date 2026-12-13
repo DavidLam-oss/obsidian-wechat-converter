@@ -105,42 +105,6 @@ describe('Obsidian Triplet Renderer math', () => {
     expect(result.markdown).not.toContain('$outside$');
   });
 
-  it('should normalize AI bracket math before pre-rendering', async () => {
-    const converter = await createLegacyConverter();
-    const input = [
-      'Inline \\(E=mc^2\\)',
-      '',
-      '\\[',
-      '\\int_0^1 x^2 dx',
-      '\\]',
-    ].join('\n');
-
-    const result = preprocessMarkdownForTriplet(input, converter);
-
-    expect(result.mathFormulas).toHaveLength(2);
-    expect(result.markdown).not.toContain('\\(E=mc^2\\)');
-    expect(result.markdown).not.toContain('\\[');
-  });
-
-  it('should render AI bracket math through the full triplet renderer', async () => {
-    const converter = await createLegacyConverter();
-    const renderMarkdown = vi.fn(async (markdown, el) => {
-      el.innerHTML = `<p>${markdown}</p>`;
-    });
-
-    const html = await renderObsidianTripletMarkdown({
-      app: {},
-      converter,
-      markdown: 'Inline \\(E=mc^2\\).\n\n\\[\n\\int_0^1 x^2 dx\n\\]',
-      sourcePath: 'note.md',
-      markdownRenderer: { renderMarkdown },
-    });
-
-    expect(html).toMatch(/mjx-container/);
-    expect(html).not.toContain('\\(E=mc^2\\)');
-    expect(html).not.toContain('\\[');
-  });
-
   it('should render unresolved inline math formulas via markdown-it MathJax', async () => {
     const converter = await createLegacyConverter();
 

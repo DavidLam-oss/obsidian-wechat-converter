@@ -30,7 +30,7 @@ import { interpolateMarkdownVariables } from './frontmatter-interpolator.js';
 import { decorateArticleHeadings } from './heading-style-renderer.js';
 import { findCustomTheme, getCustomThemeCss } from './custom-theme-adapter.js';
 import { ensureMathJaxLoaded, finishMathRender } from './math-renderer.js';
-import { hasPairedDollarMath, normalizeMathDelimiters } from './math-delimiter-compat.js';
+import { hasPairedDollarMath } from './math-source.js';
 
 /**
  * @typedef {{
@@ -75,8 +75,6 @@ export class NativeRenderPipeline {
         highlightUnresolved: !context.isExport,
       });
     }
-
-    inputMarkdown = normalizeMathDelimiters(inputMarkdown).markdown;
 
     const renderHostMath = hasPairedDollarMath(inputMarkdown);
     if (renderHostMath) {

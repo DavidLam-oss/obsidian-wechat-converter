@@ -1,5 +1,10 @@
 # Math Rendering Test
 
+## Supported Syntax
+
+- Only Obsidian-native `$...$` (inline) and `$$...$$` (block) are supported.
+- `\(...\)` and `\[...\]` are not normalized or rendered as formulas; Obsidian itself does not treat them as math delimiters.
+
 ## Expected Pipeline
 
 - Preview: host MathJax CHTML (`<mjx-container jax="CHTML">`).

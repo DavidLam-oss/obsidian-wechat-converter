@@ -31,7 +31,6 @@ Markdown 源字符串；options：`markdownIt`（可选注入实例）。
 ## 依赖
 
 `markdown-it`（仅 md.parse 的 token 流与 map 源定位；由卡片运行时适配层按需取得，不在本文件顶层加载）。
-`./math-delimiter-compat.js`（仅把 AI bracket 公式归一化为 dollar 语法，不改源 Markdown）。
 
 ## 维护规则
 
@@ -40,7 +39,6 @@ Markdown 源字符串；options：`markdownIt`（可选注入实例）。
 */
 
 import { getCardMarkdownItFactory } from "./card-markdown-runtime.js";
-import { normalizeMathDelimiters } from "./math-delimiter-compat.js";
 
 /* markdown-it 为无类型 JS 包（token/map 结构按运行时形态处理）， TS 服务器推断为 any；
    输出结构已由本文件头部 JSDoc 契约与 card_document.test.js 断言约束，此处关闭 unsafe-* 检查 */
@@ -284,8 +282,7 @@ function collectImages(parseLines, relStart, relEnd, bodyOffset = 0) {
  */
 export function createCardDocument(markdown, options = {}) {
   const source = String(markdown ?? "");
-  const normalizedSource = normalizeMathDelimiters(source).markdown;
-  const lines = normalizedSource.split(/\r?\n/);
+  const lines = source.split(/\r?\n/);
 
   const fmRange = detectFrontmatterRange(lines);
   const frontmatter = fmRange

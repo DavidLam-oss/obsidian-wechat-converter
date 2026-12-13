@@ -225,7 +225,7 @@ export default [
       "services/markdown-cleaner.js",
       "services/markdown-it-math.js",
       "services/math-capture.js",
-      "services/math-delimiter-compat.js",
+      "services/math-source.js",
       "services/math-export-error.js",
       "services/math-export.js",
       "services/math-fingerprint.js",

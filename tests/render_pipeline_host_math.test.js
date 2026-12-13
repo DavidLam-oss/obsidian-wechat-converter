@@ -66,17 +66,17 @@ describe('render pipeline host math', () => {
     expect(finishRenderMath).toHaveBeenCalledTimes(1);
   });
 
-  it('normalizes bracket math before host preload and rendering', async () => {
+  it('does not normalize bracket math or load host math for it', async () => {
     const loadMathJax = vi.spyOn(obsidianApi, 'loadMathJax').mockResolvedValue(undefined);
     const finishRenderMath = vi.spyOn(obsidianApi, 'finishRenderMath').mockResolvedValue(undefined);
-    const nativeRenderer = vi.fn(async () => '<section><mjx-container jax="CHTML"></mjx-container></section>');
+    const nativeRenderer = vi.fn(async (markdown) => `<section>${markdown}</section>`);
     const pipeline = new NativeRenderPipeline({ nativeRenderer });
 
     await pipeline.renderForPreview('Energy is \\(E=mc^2\\).');
 
-    expect(nativeRenderer).toHaveBeenCalledWith('Energy is $E=mc^2$.', {});
-    expect(loadMathJax).toHaveBeenCalledTimes(1);
-    expect(finishRenderMath).toHaveBeenCalledTimes(1);
+    expect(nativeRenderer).toHaveBeenCalledWith('Energy is \\(E=mc^2\\).', {});
+    expect(loadMathJax).not.toHaveBeenCalled();
+    expect(finishRenderMath).not.toHaveBeenCalled();
   });
 
   it('does not touch the host when the markdown has no dollar sign', async () => {

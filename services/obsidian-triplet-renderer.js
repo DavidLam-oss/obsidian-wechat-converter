@@ -34,7 +34,6 @@ import { getImageCaptionFromPath, materializeLocalMarkdownImages, preprocessImag
 import { preProcessVideoEmbeds } from './obsidian-triplet-renderer-videos.js';
 import { mountTripletRenderHost, releaseTripletRenderHost } from './triplet-render-host.js';
 import { fallbackUnlessMathHostUnavailable } from './math-host-error.js';
-import { normalizeMathDelimiters } from './math-delimiter-compat.js';
 import {
   countMermaidFencesInMarkdown,
   countPendingMermaidHosts,
@@ -630,7 +629,6 @@ function preprocessMarkdownForTriplet(markdown, converter) {
   if (converter && typeof converter.stripFrontmatter === 'function') {
     output = converter.stripFrontmatter(output);
   }
-  output = normalizeMathDelimiters(output).markdown;
   // Pre-render math formulas using markdown-it + MathJax before Obsidian renders
   // This is needed because Obsidian's MarkdownRenderer.renderMarkdown doesn't render LaTeX
   const { markdown: mathProcessed, formulas: mathFormulas } = preRenderMathFormulas(output, converter);
