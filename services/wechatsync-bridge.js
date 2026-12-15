@@ -57,6 +57,7 @@ import {
   readRequestBody,
 } from './wechatsync-bridge-runtime.js';
 import { mergePendingClientRegistry } from './wechatsync-pairing-registry.js';
+import { buildWechatsyncArticle } from './wechatsync-article-payload.js';
 // Cap on the persisted connected-clients registry (distinct from the
 // concurrent-session cap above). A misbehaving extension that mints a
 // fresh extensionInstanceId on every reconnect would otherwise grow the
@@ -89,7 +90,7 @@ const MAX_CONNECTED_CLIENT_REGISTRY = 20;
  * @typedef {{ timeoutMs?: number }} BridgeRequestOptionsLike
  * @typedef {{ forceRefresh?: boolean, timeoutMs?: number }} BridgeListPlatformsOptionsLike
  * @typedef {{ timeoutMs?: number }} BridgeTimeoutOptionsLike
- * @typedef {{ platforms?: unknown, title?: unknown, markdown?: unknown, content?: unknown, cover?: unknown, coverThumbnail?: unknown, assets?: unknown, quotaPolicy?: unknown, timeoutMs?: number, source?: string }} BridgeArticleOptionsLike
+ * @typedef {{ platforms?: unknown, title?: unknown, markdown?: unknown, content?: unknown, desc?: unknown, publishFormat?: 'article'|'image_note', cover?: unknown, coverThumbnail?: unknown, assets?: unknown, quotaPolicy?: unknown, timeoutMs?: number, source?: string }} BridgeArticleOptionsLike
  * @typedef {{ WebSocketServer?: WebSocketServerCtorLike | null, http?: BridgeHttpModuleLike | null, httpLoader?: () => Promise<BridgeHttpModuleLike | null>, port?: number, token?: string, requestTimeoutMs?: number, connectTimeoutMs?: number, helloTimeoutMs?: number, allowRemote?: boolean, originAllowlist?: Array<string | RegExp> | null, serverVersion?: string, logger?: BridgeLoggerLike, idFactory?: () => string, connectionIdFactory?: () => string, onClientRegistryChange?: ((clients: ConnectedClientLike[]) => void) | null, onPairingRegistryChange?: ((registry: { pairedClients: PairedClientLike[], pendingClients: PendingPairingLike[] }) => void) | null, initialConnectedClients?: ConnectedClientLike[], initialPairedClients?: PairedClientLike[], initialPendingClients?: PendingPairingLike[], maxClients?: number }} BridgeServiceOptionsLike
  */
 
@@ -1320,9 +1321,8 @@ function createWechatSyncBridgeService(options = {}) {
   }
 
   /** @param {BridgeArticleOptionsLike} options */
-  function syncArticle({ platforms, title, markdown, content, cover, coverThumbnail, assets, quotaPolicy, timeoutMs = DEFAULT_SYNC_REQUEST_TIMEOUT_MS }) {
-    const article = { title, markdown, content, cover, assets };
-    if (coverThumbnail) article.coverThumbnail = coverThumbnail;
+  function syncArticle({ platforms, title, markdown, content, desc, publishFormat, cover, coverThumbnail, assets, quotaPolicy, timeoutMs = DEFAULT_SYNC_REQUEST_TIMEOUT_MS }) {
+    const article = buildWechatsyncArticle({ title, markdown, content, desc, publishFormat, cover, coverThumbnail, assets });
     /** @type {Record<string, unknown>} */
     const params = { platforms, article };
     // SPEC-3 (Extension >= 2.8.0): quotaPolicy is forwarded so the
@@ -1336,20 +1336,8 @@ function createWechatSyncBridgeService(options = {}) {
   }
 
   /** @param {BridgeArticleOptionsLike} options */
-  function enqueueSyncArticle({
-    platforms,
-    title,
-    markdown,
-    content,
-    cover,
-    coverThumbnail,
-    assets,
-    source = 'obsidian',
-    quotaPolicy,
-    timeoutMs = 10000,
-  }) {
-    const article = { title, markdown, content, cover, assets };
-    if (coverThumbnail) article.coverThumbnail = coverThumbnail;
+  function enqueueSyncArticle({ platforms, title, markdown, content, desc, publishFormat, cover, coverThumbnail, assets, source = 'obsidian', quotaPolicy, timeoutMs = 10000 }) {
+    const article = buildWechatsyncArticle({ title, markdown, content, desc, publishFormat, cover, coverThumbnail, assets });
     /** @type {Record<string, unknown>} */
     const params = { platforms, source, article };
     if (quotaPolicy === 'block' || quotaPolicy === 'truncate') {
@@ -1400,9 +1388,8 @@ function createWechatSyncBridgeService(options = {}) {
   }
 
   /** @param {BridgeArticleOptionsLike} options */
-  function sendArticle({ platforms, title, markdown, content, cover, coverThumbnail, assets, quotaPolicy }) {
-    const article = { title, markdown, content, cover, assets };
-    if (coverThumbnail) article.coverThumbnail = coverThumbnail;
+  function sendArticle({ platforms, title, markdown, content, desc, publishFormat, cover, coverThumbnail, assets, quotaPolicy }) {
+    const article = buildWechatsyncArticle({ title, markdown, content, desc, publishFormat, cover, coverThumbnail, assets });
     /** @type {Record<string, unknown>} */
     const params = { platforms, article };
     if (quotaPolicy === 'block' || quotaPolicy === 'truncate') {

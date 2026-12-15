@@ -231,6 +231,7 @@ export function normalizeWechatSyncCapabilities(value = {}) {
   const source = asRecord(value);
   const knownKeys = [
     'enqueueSyncArticle',
+    'xiaohongshuImageNote',
     'listSupportedPlatforms',
     'checkAuth',
     'getSyncTask',

@@ -46,6 +46,7 @@ import {
   RATIO_PRESETS,
   capturePage,
   computeCardPixelSize,
+  readPngSize,
   releasePageStyle,
   renderCardPages,
 } from '../../services/card-render-engine.js';
@@ -280,6 +281,21 @@ export function createCardPublishBridge(options = {}) {
   }
 
   /**
+   * CSS 尺寸取整与 3x 捕获可能差 1px（如 9:16），以实际 PNG 头为准。
+   * @param {Blob} blob
+   * @returns {Promise<{ width: number, height: number } | null>}
+   */
+  async function readCapturedSize(blob) {
+    try {
+      const header = blob?.slice?.(0, 24);
+      if (!header || typeof header.arrayBuffer !== 'function') return null;
+      return readPngSize(new Uint8Array(await header.arrayBuffer()));
+    } catch {
+      return null;
+    }
+  }
+
+  /**
    * @param {Record<string, any>} context
    * @param {{
    *   pageIds: string[],
@@ -320,13 +336,14 @@ export function createCardPublishBridge(options = {}) {
         }
         const blob = await captureTarget(target, CARD_PUBLISH_CAPTURE_SCALE, signal);
         const contentHash = await hashBlob(blob);
+        const capturedSize = await readCapturedSize(blob) || renderSession.pixelSize;
         const item = {
           pageId,
           ordinal: index + 1,
           blob,
           bytes: blob.size,
-          width: renderSession.pixelSize.width,
-          height: renderSession.pixelSize.height,
+          width: capturedSize.width,
+          height: capturedSize.height,
           fingerprint: buildFingerprint(context.sourcePath, context.layoutKey, pageId, contentHash),
           isCover: index === 0,
         };

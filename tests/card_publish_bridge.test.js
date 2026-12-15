@@ -171,6 +171,31 @@ describe('card-publish-bridge - lifecycle', () => {
     expect(harness.resetSession).toHaveBeenCalledTimes(1);
   });
 
+  it('uses actual PNG dimensions when CSS rounding and pixel size differ by one pixel', async () => {
+    const pngHeader = new Uint8Array(24);
+    pngHeader.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+    new DataView(pngHeader.buffer).setUint32(16, 1125);
+    new DataView(pngHeader.buffer).setUint32(20, 2001);
+    const capturedBlob = {
+      size: pngHeader.length,
+      type: 'image/png',
+      slice: () => ({
+        arrayBuffer: async () => pngHeader.buffer,
+      }),
+    };
+    const harness = createBridgeHarness({
+      capturePage: vi.fn().mockResolvedValue(capturedBlob),
+    });
+    const sizes = [];
+    await harness.bridge.run(context(), {
+      pageIds: ['page-1'],
+      onPage: async (item) => {
+        sizes.push({ width: item.width, height: item.height });
+      },
+    });
+    expect(sizes).toEqual([{ width: 1125, height: 2001 }]);
+  });
+
   it('stops uploading when a page capture fails and still releases resources', async () => {
     const capturePage = vi.fn()
       .mockResolvedValueOnce(new Blob(['ok'], { type: 'image/png' }))
