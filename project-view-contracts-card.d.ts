@@ -250,6 +250,10 @@ interface AppleStyleViewContract {
     createCardPublishApi(account: Record<string, unknown>): unknown;
     /** 卡片发布：提交当前弹窗表单，只创建 newspic 草稿 */
     startCardPublish(values?: Record<string, unknown>, controller?: unknown, context?: Record<string, unknown>): Promise<void>;
+    /** 卡片图文发布：提交选中的逐页资产到已声明支持的异步扩展任务 */
+    sendCardImageNote(values: Record<string, unknown>, context: Record<string, unknown>, pageIds: string[], controller: unknown, attempt: Record<string, unknown>): Promise<void>;
+    /** 当前 WebSocket 主连接是否声明支持图文草稿 */
+    isCardImageNoteSupported(): boolean;
     /** 卡片发布：关闭专用弹窗（关闭语义由 handleCardPublishModalClose 判断） */
     closeCardPublishModal(): void;
     /** 卡片发布：关闭时的取消/uncertain 分流 */
