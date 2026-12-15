@@ -24,6 +24,7 @@
 
 - 状态区默认隐藏，只有带 .is-visible 才显示；不确定态使用 warning 色。
 - 弹窗不展示封面或封面选择；选页标题、操作与页面网格共用整行空间。
+- 桌面端弹窗高度随内容自适应，仅在内容超限时由主体区域滚动。
 - 页列表使用紧凑网格，内部滚动；底部操作区复用共享发布底栏，移动端自动降为两列。
 - 不依赖全局 .hidden，本弹窗自己的 .is-hidden 明确隐藏。
 */
@@ -39,8 +40,8 @@
 
 @media (min-width: 601px) {
   .wechat-publish-shell .modal-content.icard-publish-content {
-    height: min(84vh, 820px);
-    min-height: min(84vh, 600px);
+    height: auto;
+    min-height: 0;
     max-height: min(84vh, 820px);
   }
 }
@@ -78,6 +79,38 @@
 
 .icard-publish-section[hidden] {
   display: none;
+}
+
+.icard-publish-target-hint {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 9px 12px;
+  color: var(--text-normal);
+  font-size: 12px;
+  line-height: 1.5;
+  background: color-mix(in srgb, var(--text-warning) 10%, transparent);
+  border-radius: var(--apple-radius-md, 8px);
+}
+
+.icard-publish-target-hint[hidden] {
+  display: none;
+}
+
+.icard-publish-target-hint-icon {
+  display: inline-flex;
+  flex: 0 0 auto;
+  margin-top: 1px;
+  color: var(--apple-warning, #ff9500);
+}
+
+.icard-publish-target-hint-icon .svg-icon {
+  width: 14px;
+  height: 14px;
+}
+
+.icard-publish-target-hint-text {
+  min-width: 0;
 }
 
 .icard-publish-label {

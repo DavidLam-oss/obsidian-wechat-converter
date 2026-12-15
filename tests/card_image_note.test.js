@@ -76,12 +76,16 @@ describe('card image-note request', () => {
     expect(modal.contentEl.querySelectorAll('.icard-publish-target-tab')).toHaveLength(2);
     expect(modal.contentEl.querySelector('.icard-publish-target-tab[data-target="wechat"]').classList.contains('is-active')).toBe(true);
     expect(modal.contentEl.querySelector('.icard-publish-account').hidden).toBe(false);
+    expect(modal.contentEl.querySelector('.icard-publish-target-hint').hidden).toBe(true);
+    expect(modal.contentEl.querySelector('.icard-publish-target-hint').textContent).toBe('');
     expect(modal.contentEl.querySelector('.icard-publish-create').disabled).toBe(true);
     const xhsTab = modal.contentEl.querySelector('.icard-publish-target-tab[data-target="xiaohongshu"]');
     xhsTab.click();
     expect(xhsTab.classList.contains('is-active')).toBe(true);
     expect(xhsTab.getAttribute('aria-pressed')).toBe('true');
     expect(modal.contentEl.querySelector('.icard-publish-account').hidden).toBe(true);
+    expect(modal.contentEl.querySelector('.icard-publish-target-hint').hidden).toBe(true);
+    expect(modal.contentEl.querySelector('.icard-publish-target-hint').textContent).toBe('');
     expect(modal.contentEl.querySelector('.icard-publish-create').textContent).toBe('投递小红书图文草稿');
     expect(modal.contentEl.querySelector('.icard-publish-create').disabled).toBe(false);
 
@@ -89,8 +93,10 @@ describe('card image-note request', () => {
     view.plugin.getWechatSyncBridgeService = () => ({ getActiveClientDescriptor: () => ({ status: 'connected', capabilities: { xiaohongshuImageNote: false } }) });
     wechatTab.click();
     xhsTab.click();
-    expect(modal.contentEl.querySelector('.icard-publish-target-hint').textContent)
-      .toBe('当前配套浏览器扩展不支持小红书图文消息，请升级到最新版本。');
+    expect(modal.contentEl.querySelector('.icard-publish-target-hint-text').textContent)
+      .toBe('当前配套浏览器插件版本不支持小红书图文消息，请升级到最新版本。');
+    expect(modal.contentEl.querySelector('.icard-publish-target-hint-icon')).toBeTruthy();
+    expect(modal.contentEl.querySelector('.icard-publish-target-hint').hidden).toBe(false);
     expect(modal.contentEl.querySelector('.icard-publish-create').disabled).toBe(true);
   });
 
@@ -183,9 +189,11 @@ describe('card image-note request', () => {
     expect(button.disabled).toBe(false);
     xhsTab.click();
     expect(modal.contentEl.querySelector('.icard-publish-target-hint').textContent).toContain('电脑端');
+    expect(modal.contentEl.querySelector('.icard-publish-target-hint').hidden).toBe(false);
     expect(button.disabled).toBe(true);
     wechatTab.click();
     expect(modal.contentEl.querySelector('.icard-publish-account').hidden).toBe(false);
+    expect(modal.contentEl.querySelector('.icard-publish-target-hint').hidden).toBe(true);
     expect(button.disabled).toBe(false);
   });
 
@@ -269,12 +277,14 @@ describe('card image-note request', () => {
     const xhsTab = modal.contentEl.querySelector('.icard-publish-target-tab[data-target="xiaohongshu"]');
     xhsTab.click();
     expect(modal.contentEl.querySelector('.icard-publish-target-hint').textContent).toContain('电脑端');
+    expect(modal.contentEl.querySelector('.icard-publish-target-hint').hidden).toBe(false);
     const submit = modal.contentEl.querySelector('.icard-publish-create');
     expect(submit.disabled).toBe(true);
     expect(xhsTab.textContent).toContain('需电脑端');
     expect(view.plugin.getWechatSyncBridgeService).not.toHaveBeenCalled();
     wechatTab.click();
     expect(modal.contentEl.querySelector('.icard-publish-account').hidden).toBe(false);
+    expect(modal.contentEl.querySelector('.icard-publish-target-hint').hidden).toBe(true);
     expect(submit.disabled).toBe(false);
   });
 

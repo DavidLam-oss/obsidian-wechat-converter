@@ -96,6 +96,16 @@ describe('stylesheet source structure', () => {
     expect(overlayRule).not.toMatch(/top:\s*48px/);
   });
 
+  it('lets the desktop card publish modal size to its content up to a cap', () => {
+    const cardPublish = readProjectFile('styles/card-publish.css');
+    const rule = cardPublish.match(/@media \(min-width: 601px\)\s*\{\s*\.wechat-publish-shell \.modal-content\.icard-publish-content\s*\{(?<body>[\s\S]*?)\n\s*\}/s)?.groups?.body || '';
+
+    expect(rule).toMatch(/height:\s*auto/);
+    expect(rule).toMatch(/min-height:\s*0/);
+    expect(rule).toMatch(/max-height:\s*min\(84vh, 820px\)/);
+    expect(rule).not.toMatch(/(?:^|\n)\s*height:\s*min\(84vh/);
+  });
+
   it('keeps the AI layout heading within the compact settings hierarchy', () => {
     const aiLayout = readProjectFile('styles/ai-layout.css');
     const titleRule = aiLayout.match(/\.apple-ai-layout-title\s*\{(?<body>[\s\S]*?)\n\}/)?.groups?.body || '';

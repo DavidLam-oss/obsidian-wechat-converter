@@ -119,7 +119,7 @@ isCardImageNoteSupported() {
 
 async sendCardImageNote(values = {}, context, pageIds, controller, attempt) {
   if (isMobileClient(this.app)) {
-    const message = '移动端无法连接配套浏览器扩展。请在电脑端 Obsidian 和浏览器中使用小红书图文发布。';
+    const message = '移动端无法连接配套浏览器插件。请在电脑端 Obsidian 和浏览器中使用小红书图文发布。';
     controller?.setFailed?.(message);
     new Notice(message, 10000);
     return;
@@ -128,11 +128,11 @@ async sendCardImageNote(values = {}, context, pageIds, controller, attempt) {
   if (state.cardPublishAttempt !== attempt || attempt?.settling) return;
   const bridge = this.plugin?.getWechatSyncBridgeService?.();
   if (!bridge || typeof bridge.enqueueSyncArticle !== 'function') {
-    controller?.setFailed?.('浏览器扩展连接不可用，请检查连接后重试。');
+    controller?.setFailed?.('浏览器插件连接不可用，请检查连接后重试。');
     return;
   }
   if (!this.isCardImageNoteSupported()) {
-    controller?.setFailed?.('当前配套浏览器扩展不支持小红书图文消息，请升级到最新版本后重试。');
+    controller?.setFailed?.('当前配套浏览器插件版本不支持小红书图文消息，请升级到最新版本后重试。');
     return;
   }
   const startingClient = bridge.getActiveClientDescriptor?.();
@@ -183,11 +183,11 @@ async sendCardImageNote(values = {}, context, pageIds, controller, attempt) {
     if (totalBytes > CARD_IMAGE_NOTE_MAX_TOTAL_BYTES) {
       throw new Error('本次卡片图片总大小超过 24 MiB，请减少页面后重试');
     }
-    if (!this.isCardImageNoteSupported()) throw new Error('当前连接的浏览器扩展已改变或不再支持图文草稿；未投递，请刷新后重试。');
+    if (!this.isCardImageNoteSupported()) throw new Error('当前连接的浏览器插件已改变或不再支持图文草稿；未投递，请刷新后重试。');
     const currentClient = bridge.getActiveClientDescriptor?.();
     const currentConnectionId = String(currentClient?.connectionId || currentClient?.extensionInstanceId || '');
     if (startingConnectionId && currentConnectionId !== startingConnectionId) {
-      throw new Error('浏览器扩展连接已变更，未投递图文草稿；请确认当前浏览器后重试。');
+      throw new Error('浏览器插件连接已变更，未投递图文草稿；请确认当前浏览器后重试。');
     }
     attempt.status = 'enqueuing';
     controller?.setProgress?.({ stage: 'enqueuing', current: assets.length, total: assets.length });
@@ -205,11 +205,11 @@ async sendCardImageNote(values = {}, context, pageIds, controller, attempt) {
     const result = await bridge.enqueueSyncArticle({
       platforms: ['xiaohongshu'], article, source: 'obsidian',
     }, { timeoutMs: 120000 });
-    if (result?.accepted === false) throw new Error(String(result.message || '浏览器扩展拒绝了图文任务。'));
+    if (result?.accepted === false) throw new Error(String(result.message || '浏览器插件拒绝了图文任务。'));
     const acceptedSyncId = String(result?.syncId || '').trim();
-    if (!acceptedSyncId) throw Object.assign(new Error('浏览器扩展未返回任务 ID，请先检查其任务历史，勿直接重复发送。'), { state: 'uncertain' });
+    if (!acceptedSyncId) throw Object.assign(new Error('浏览器插件未返回任务 ID，请先检查其任务历史，勿直接重复发送。'), { state: 'uncertain' });
     attempt.status = 'pending';
-    const pendingMessage = `已投递 ${assets.length} 张卡片，任务 ${acceptedSyncId}。这表示浏览器任务已接收，不代表草稿已保存。请在扩展任务和小红书草稿箱核对，确认前勿重新投递。`;
+    const pendingMessage = `已投递 ${assets.length} 张卡片，任务 ${acceptedSyncId}。这表示浏览器任务已接收，不代表草稿已保存。请在插件任务和小红书草稿箱核对，确认前勿重新投递。`;
     state.cardImageNotePending = {
       layoutKey: attempt.uncertainKey,
       syncId: acceptedSyncId,
@@ -228,13 +228,13 @@ async sendCardImageNote(values = {}, context, pageIds, controller, attempt) {
       });
       await this.plugin.saveSettings();
     } catch {
-      new Notice('图文任务已投递，但记录本地最近任务失败；请在浏览器扩展任务中查看结果。', 8000);
+      new Notice('图文任务已投递，但记录本地最近任务失败；请在浏览器插件任务中查看结果。', 8000);
     }
   } catch (error) {
     const uncertain = error?.state === 'uncertain';
     attempt.status = uncertain ? 'uncertain' : (error?.name === 'AbortError' ? 'canceled' : 'failed');
     if (uncertain) {
-      const message = `结果未知：${readableMessage(error)}请检查浏览器扩展任务和小红书草稿箱后再决定是否重发。`;
+      const message = `结果未知：${readableMessage(error)}请检查浏览器插件任务和小红书草稿箱后再决定是否重发。`;
       state.cardImageNotePending = {
         layoutKey: attempt.uncertainKey,
         syncId: '',
@@ -242,7 +242,7 @@ async sendCardImageNote(values = {}, context, pageIds, controller, attempt) {
         message,
       };
       controller?.setPending?.(message);
-    } else if (error?.name === 'AbortError') controller?.setCanceled?.('已取消图文投递，未提交到浏览器扩展。');
+    } else if (error?.name === 'AbortError') controller?.setCanceled?.('已取消图文投递，未提交到浏览器插件。');
     else controller?.setFailed?.(readableMessage(error));
     if (attempt.modalClosed) new Notice(`小红书图文任务：${readableMessage(error)}`, 10000);
   } finally {
@@ -393,13 +393,13 @@ async startCardPublish(values = {}, controller = null, frozenContext = null) {
 
   if (values.target === 'xiaohongshu') {
     if (isMobileClient(this.app)) {
-      const message = '移动端无法连接配套浏览器扩展。请在电脑端 Obsidian 和浏览器中使用小红书图文发布。';
+      const message = '移动端无法连接配套浏览器插件。请在电脑端 Obsidian 和浏览器中使用小红书图文发布。';
       controller?.setFailed?.(message);
       new Notice(message, 10000);
       return;
     }
     if (!this.isCardImageNoteSupported()) {
-      controller?.setFailed?.('当前配套浏览器扩展不支持小红书图文消息，请升级到最新版本后重试。');
+      controller?.setFailed?.('当前配套浏览器插件版本不支持小红书图文消息，请升级到最新版本后重试。');
       return;
     }
     const allPageIds = Array.isArray(context.allPageIds) ? context.allPageIds.map(String) : [];
@@ -638,9 +638,9 @@ handleCardPublishModalClose(attempt) {
       layoutKey: attempt.uncertainKey,
       syncId: '',
       title: String(attempt.title || ''),
-      message: '图文任务发送结果未知。请先检查浏览器扩展任务和小红书草稿箱，避免重复投递。',
+      message: '图文任务发送结果未知。请先检查浏览器插件任务和小红书草稿箱，避免重复投递。',
     };
-    new Notice('图文任务发送结果未知，请检查扩展任务和草稿箱后再继续。', 12000);
+    new Notice('图文任务发送结果未知，请检查插件任务和草稿箱后再继续。', 12000);
     return;
   }
   if (RUNNING_STATES.has(attempt.status)) {

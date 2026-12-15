@@ -162,9 +162,12 @@ export function renderCardPublishContent(view, options) {
   const body = modal.contentEl.createDiv({ cls: 'icard-publish-body' });
 
   const targetHint = body.createDiv({
-    cls: 'setting-item-description icard-publish-section icard-publish-target icard-publish-target-hint',
-    text: '创建公众号图片消息草稿。草稿箱不会自动发布。',
+    cls: 'icard-publish-target-hint',
+    attr: { role: 'status', 'aria-live': 'polite' },
   });
+  const targetHintIcon = targetHint.createSpan({ cls: 'icard-publish-target-hint-icon' });
+  applyIcon(targetHintIcon, 'alert-triangle');
+  const targetHintText = targetHint.createSpan({ cls: 'icard-publish-target-hint-text' });
   const accountSection = body.createDiv({ cls: 'icard-publish-section icard-publish-account' });
   const renderTarget = () => {
     accountSection.hidden = publishTarget !== 'wechat';
@@ -177,13 +180,15 @@ export function renderCardPublishContent(view, options) {
     descLimit.textContent = `/${maxDesc()}`;
     renderPages();
     const imageNoteSupported = isImageNoteSupported();
-    targetHint.textContent = publishTarget === 'xiaohongshu'
+    const hintText = publishTarget === 'xiaohongshu'
       ? mobileClient
-        ? '移动端无法连接配套浏览器扩展。请在电脑端 Obsidian 与浏览器中使用小红书图文发布。微信公众号图片草稿和本地导出仍可使用。'
+        ? '移动端无法连接配套浏览器插件。请在电脑端 Obsidian 与浏览器中使用小红书图文发布。微信公众号图片草稿和本地导出仍可使用。'
         : imageNoteSupported
-          ? '图片将写入图文草稿，结果以浏览器任务状态为准。请在草稿箱检查后自行决定是否发布。'
-          : '当前配套浏览器扩展不支持小红书图文消息，请升级到最新版本。'
-      : '创建公众号图片消息草稿。草稿箱不会自动发布。';
+          ? ''
+          : '当前配套浏览器插件版本不支持小红书图文消息，请升级到最新版本。'
+      : '';
+    targetHintText.textContent = hintText;
+    targetHint.hidden = !hintText;
     updateValidation();
   };
 
@@ -581,7 +586,7 @@ export function renderCardPublishContent(view, options) {
     const imageNote = publishTarget === 'xiaohongshu';
     uncertainTitle.textContent = imageNote ? '图文草稿结果待确认' : '草稿创建结果不确定';
     uncertainDescription.textContent = imageNote
-      ? '任务可能已在浏览器端写入。请先在扩展任务或小红书草稿箱核对，再决定是否重新投递。'
+      ? '任务可能已在浏览器端写入。请先在插件任务或小红书草稿箱核对，再决定是否重新投递。'
       : '请求可能已经到达微信。请先到公众号草稿箱确认，再决定是否重新创建。';
     uncertainLabel.querySelector('span')?.setText?.(imageNote
       ? '我已确认图文草稿尚未写入，允许重新投递'
@@ -597,7 +602,7 @@ export function renderCardPublishContent(view, options) {
     uncertainCheck.checked = false;
     pendingConfirmed = false;
     uncertainTitle.textContent = '任务已投递，结果待核对';
-    uncertainDescription.textContent = '请查看浏览器扩展任务或目标平台草稿箱。状态确认前不要重复投递。';
+    uncertainDescription.textContent = '请查看浏览器插件任务或目标平台草稿箱。状态确认前不要重复投递。';
     uncertainLabel.querySelector('span')?.setText?.('我已核对，确认尚未创建草稿，允许重新投递');
     uncertainBox.classList.add('is-visible');
     errorBox.textContent = '';
