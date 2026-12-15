@@ -76,6 +76,10 @@
   gap: 7px;
 }
 
+.icard-publish-section[hidden] {
+  display: none;
+}
+
 .icard-publish-label {
   color: var(--apple-primary);
   font-size: 12px;

@@ -137,7 +137,7 @@ describe('AppleStyleView - Card Publish Flow', () => {
     view.showCardPublishModal();
 
     const modal = modalMock.getLast();
-    expect(modal.titleEl.textContent).toBe('发到公众号草稿');
+    expect(modal.titleEl.textContent).toBe('发布卡片');
     expect(modal.modalEl.classList.contains('icard-publish-modal')).toBe(true);
     expect(modal.contentEl.querySelectorAll('.icard-publish-page-row')).toHaveLength(2);
     expect(modal.contentEl.querySelector('.icard-publish-title-input').value).toBe('卡片标题');
@@ -275,7 +275,7 @@ describe('AppleStyleView - Card Publish Flow', () => {
     });
     view.showCardPublishModal();
 
-    const select = modalMock.getLast().contentEl.querySelector('select');
+    const select = modalMock.getLast().contentEl.querySelector('.icard-publish-account-select');
     expect(select?.classList.contains('wechat-account-select')).toBe(true);
     expect(select?.classList.contains('icard-publish-account-select')).toBe(true);
     expect(select?.closest('.icard-publish-account')?.querySelector('.icard-publish-label')?.textContent)
@@ -440,16 +440,30 @@ describe('AppleStyleView - Card Publish Flow', () => {
     expect(secondView.cardPublishUncertainLayoutKey).toBe(secondAttempt.uncertainKey);
   });
 
-  it('guides to account setup when no WeChat account is configured', () => {
+  it('keeps WeChat selected without an account and allows the Xiaohongshu target', () => {
     const { view } = createReadyView(AppleStyleView, {
       settings: { wechatAccounts: [], defaultAccountId: '' },
     });
     view.plugin.settings.wechatAccounts = [];
     view.promptConfigureWechatAccount = vi.fn();
+    view.plugin.settings.multiPlatformSync = {
+      enabled: true,
+      connection: { status: 'connected', capabilities: { xiaohongshuImageNote: true } },
+    };
+    view.plugin.getWechatSyncBridgeService = () => ({
+      getActiveClientDescriptor: () => ({ status: 'connected', capabilities: { xiaohongshuImageNote: true } }),
+    });
 
     view.showCardPublishModal();
 
-    expect(view.promptConfigureWechatAccount).toHaveBeenCalledTimes(1);
-    expect(view.cardPublishModal).toBeUndefined();
+    expect(view.promptConfigureWechatAccount).not.toHaveBeenCalled();
+    const modal = modalMock.getLast();
+    expect(view.cardPublishModal).toBeDefined();
+    const xhsTab = modal.contentEl.querySelector('.icard-publish-target-tab[data-target="xiaohongshu"]');
+    expect(xhsTab).toBeTruthy();
+    expect(modal.contentEl.querySelector('.icard-publish-create').disabled).toBe(true);
+    xhsTab.click();
+    expect(modal.contentEl.querySelector('.icard-publish-account').hidden).toBe(true);
+    expect(modal.contentEl.querySelector('.icard-publish-create').disabled).toBe(false);
   });
 });

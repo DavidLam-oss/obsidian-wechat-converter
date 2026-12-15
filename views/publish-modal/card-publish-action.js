@@ -50,6 +50,14 @@ import {
   createCardPublishDraftSession,
 } from '../../services/card-publish-draft.js';
 import { renderCardPublishContent } from './card-publish-content.js';
+import {
+  CARD_IMAGE_NOTE_MAX_TOTAL_BYTES,
+  CARD_IMAGE_NOTE_MAX_TRANSPORT_BYTES,
+  createCardImageNoteAssets,
+  getCardImageNoteTransportBytes,
+  validateCardImageNoteInput,
+} from '../../services/card-image-note.js';
+import { normalizeMultiPlatformSyncSettings } from '../../services/wechatsync-settings.js';
 
 const RUNNING_STATES = new Set(['preparing', 'capturing', 'optimizing', 'uploading', 'creatingDraft']);
 
@@ -99,6 +107,151 @@ function contextFailureMessage(reason) {
 
 /** @type {CardPublishActionMethodsContract & ThisType<AppleStyleViewContract>} */
 export const cardPublishActionMethods = {
+isCardImageNoteSupported() {
+  if (isMobileClient(this.app)) return false;
+  const settings = normalizeMultiPlatformSyncSettings(this.plugin?.settings?.multiPlatformSync);
+  const bridge = this.plugin?.getWechatSyncBridgeService?.();
+  const client = bridge?.getActiveClientDescriptor?.();
+  return settings.enabled === true && Boolean(client)
+    && client?.status !== 'disconnected'
+    && client?.capabilities?.xiaohongshuImageNote === true;
+},
+
+async sendCardImageNote(values = {}, context, pageIds, controller, attempt) {
+  if (isMobileClient(this.app)) {
+    const message = '移动端无法连接配套浏览器扩展。请在电脑端 Obsidian 和浏览器中使用小红书图文发布。';
+    controller?.setFailed?.(message);
+    new Notice(message, 10000);
+    return;
+  }
+  const state = viewState(this);
+  if (state.cardPublishAttempt !== attempt || attempt?.settling) return;
+  const bridge = this.plugin?.getWechatSyncBridgeService?.();
+  if (!bridge || typeof bridge.enqueueSyncArticle !== 'function') {
+    controller?.setFailed?.('浏览器扩展连接不可用，请检查连接后重试。');
+    return;
+  }
+  if (!this.isCardImageNoteSupported()) {
+    controller?.setFailed?.('当前配套浏览器扩展不支持小红书图文消息，请升级到最新版本后重试。');
+    return;
+  }
+  const startingClient = bridge.getActiveClientDescriptor?.();
+  const startingConnectionId = String(startingClient?.connectionId || startingClient?.extensionInstanceId || '');
+  attempt.settling = true;
+  attempt.modalClosed = false;
+  attempt.status = 'preparing';
+  const abortController = new AbortController();
+  attempt.abortController = abortController;
+  attempt.title = '';
+  try {
+    const input = validateCardImageNoteInput({ title: values.title, desc: values.content, images: pageIds });
+    attempt.title = input.title;
+    const assets = [];
+    let totalBytes = 0;
+    let encodedBytes = 0;
+    controller?.setProgress?.({ stage: 'preparing', current: 0, total: input.images.length });
+    await this.runCardPublishBridge(context, {
+      pageIds: input.images.map(String),
+      signal: abortController.signal,
+      onProgress: (event) => {
+        controller?.setProgress?.(event);
+      },
+      onPage: async item => {
+        if (abortController.signal.aborted) throw Object.assign(new Error('已取消图文投递'), { name: 'AbortError' });
+        const pageBytes = Number(item?.blob?.size || item?.bytes || 0);
+        if (totalBytes + pageBytes > CARD_IMAGE_NOTE_MAX_TOTAL_BYTES) {
+          throw new Error('本次卡片图片总大小超过 24 MiB，请减少页面后重试');
+        }
+        const currentAsset = (await createCardImageNoteAssets([item], {
+          blobToBase64: blob => this.blobToBase64(blob),
+        }))[0];
+        const index = item.ordinal - 1;
+        currentAsset.id = `card-${String(index + 1).padStart(2, '0')}`;
+        currentAsset.filename = `card-${String(index + 1).padStart(2, '0')}.${currentAsset.mimeType === 'image/png' ? 'png' : 'jpg'}`;
+        totalBytes += currentAsset.size;
+        encodedBytes += currentAsset.base64.length;
+        if (encodedBytes > CARD_IMAGE_NOTE_MAX_TRANSPORT_BYTES) {
+          throw new Error('本次卡片图片请求超过本地安全上限 36 MiB，请减少页面后重试');
+        }
+        assets.push(currentAsset);
+        controller?.setProgress?.({ stage: 'capturing', current: assets.length, total: input.images.length });
+      },
+    });
+    if (abortController.signal.aborted) throw Object.assign(new Error('已取消图文投递'), { name: 'AbortError' });
+    this.assertCardPublishLayoutCurrent(context);
+    if (assets.length !== pageIds.length) throw new Error('卡片页未完整捕获，未投递图文草稿');
+    if (totalBytes > CARD_IMAGE_NOTE_MAX_TOTAL_BYTES) {
+      throw new Error('本次卡片图片总大小超过 24 MiB，请减少页面后重试');
+    }
+    if (!this.isCardImageNoteSupported()) throw new Error('当前连接的浏览器扩展已改变或不再支持图文草稿；未投递，请刷新后重试。');
+    const currentClient = bridge.getActiveClientDescriptor?.();
+    const currentConnectionId = String(currentClient?.connectionId || currentClient?.extensionInstanceId || '');
+    if (startingConnectionId && currentConnectionId !== startingConnectionId) {
+      throw new Error('浏览器扩展连接已变更，未投递图文草稿；请确认当前浏览器后重试。');
+    }
+    attempt.status = 'enqueuing';
+    controller?.setProgress?.({ stage: 'enqueuing', current: assets.length, total: assets.length });
+    const article = {
+      publishFormat: 'image_note',
+      title: input.title,
+      desc: input.desc,
+      assets,
+      cover: `asset://${assets[0].id}`,
+    };
+    const requestBytes = getCardImageNoteTransportBytes(assets, { title: input.title, desc: input.desc });
+    if (requestBytes > CARD_IMAGE_NOTE_MAX_TRANSPORT_BYTES) {
+      throw new Error(`图片请求约 ${(requestBytes / 1024 / 1024).toFixed(1)} MiB，超过本地安全上限 ${CARD_IMAGE_NOTE_MAX_TRANSPORT_BYTES / 1024 / 1024} MiB。请减页后重试。`);
+    }
+    const result = await bridge.enqueueSyncArticle({
+      platforms: ['xiaohongshu'], article, source: 'obsidian',
+    }, { timeoutMs: 120000 });
+    if (result?.accepted === false) throw new Error(String(result.message || '浏览器扩展拒绝了图文任务。'));
+    const acceptedSyncId = String(result?.syncId || '').trim();
+    if (!acceptedSyncId) throw Object.assign(new Error('浏览器扩展未返回任务 ID，请先检查其任务历史，勿直接重复发送。'), { state: 'uncertain' });
+    attempt.status = 'pending';
+    const pendingMessage = `已投递 ${assets.length} 张卡片，任务 ${acceptedSyncId}。这表示浏览器任务已接收，不代表草稿已保存。请在扩展任务和小红书草稿箱核对，确认前勿重新投递。`;
+    state.cardImageNotePending = {
+      layoutKey: attempt.uncertainKey,
+      syncId: acceptedSyncId,
+      title: input.title,
+      message: pendingMessage,
+    };
+    controller?.setPending?.(pendingMessage);
+    try {
+      const currentSettings = normalizeMultiPlatformSyncSettings(this.plugin.settings.multiPlatformSync);
+      const recentTasks = Array.isArray(currentSettings.recentTasks)
+        ? currentSettings.recentTasks
+        : [];
+      this.plugin.settings.multiPlatformSync = normalizeMultiPlatformSyncSettings({
+        ...currentSettings,
+        recentTasks: [{ syncId: acceptedSyncId, title: input.title, platforms: ['xiaohongshu'], createdAt: Date.now() }, ...recentTasks].slice(0, 10),
+      });
+      await this.plugin.saveSettings();
+    } catch {
+      new Notice('图文任务已投递，但记录本地最近任务失败；请在浏览器扩展任务中查看结果。', 8000);
+    }
+  } catch (error) {
+    const uncertain = error?.state === 'uncertain';
+    attempt.status = uncertain ? 'uncertain' : (error?.name === 'AbortError' ? 'canceled' : 'failed');
+    if (uncertain) {
+      const message = `结果未知：${readableMessage(error)}请检查浏览器扩展任务和小红书草稿箱后再决定是否重发。`;
+      state.cardImageNotePending = {
+        layoutKey: attempt.uncertainKey,
+        syncId: '',
+        title: String(values.title || ''),
+        message,
+      };
+      controller?.setPending?.(message);
+    } else if (error?.name === 'AbortError') controller?.setCanceled?.('已取消图文投递，未提交到浏览器扩展。');
+    else controller?.setFailed?.(readableMessage(error));
+    if (attempt.modalClosed) new Notice(`小红书图文任务：${readableMessage(error)}`, 10000);
+  } finally {
+    attempt.settling = false;
+    attempt.abortController = null;
+  }
+}
+,
+
 /**
  * 打开卡片专用发布弹窗。卡片模式只从这里进入，不经过文章 HTML 拦截。
  * @param {{ modal?: any }} [options]
@@ -128,11 +281,6 @@ showCardPublishModal(options = {}) {
   const accounts = Array.isArray(this.plugin?.settings?.wechatAccounts)
     ? this.plugin.settings.wechatAccounts
     : [];
-  if (accounts.length === 0) {
-    this.promptConfigureWechatAccount();
-    return null;
-  }
-
   const defaults = buildCardPublishDefaults({
     markdown: context.markdown,
     sourcePath: context.sourcePath,
@@ -141,25 +289,27 @@ showCardPublishModal(options = {}) {
   const inheritedSelection = this.getCardPageSelection();
   const initialSelection = inheritedSelection || context.allPageIds;
   const uncertainKey = getUncertainKey(context);
-  const initialUncertain = String(state.cardPublishUncertainLayoutKey || '') === uncertainKey;
+  const imagePending = state.cardImageNotePending?.layoutKey === uncertainKey
+    ? state.cardImageNotePending
+    : null;
+  const initialUncertain = imagePending ? false : String(state.cardPublishUncertainLayoutKey || '') === uncertainKey;
 
   const modal = options.modal || createObsidianModal(this.app);
-  modal.titleEl?.setText?.('发到公众号草稿');
+  modal.titleEl?.setText?.('发布卡片');
   modal.contentEl?.empty?.();
   modal.contentEl?.addClass?.('icard-publish-modal-content');
   modal.modalEl?.addClass?.('icard-publish-modal');
   modal.modalEl?.addClass?.('wechat-publish-shell');
-  if (isMobileClient(this.app)) {
-    modal.modalEl?.addClass?.('icard-publish-modal-mobile');
-  }
 
   const controller = renderCardPublishContent(this, {
     modal,
+    target: imagePending ? 'xiaohongshu' : options.target,
     accounts,
     context,
     defaults,
     initialSelection,
     initialUncertain,
+    initialPending: imagePending,
     onSubmit: (values, nextController) => this.startCardPublish(values, nextController, context),
   });
 
@@ -179,6 +329,7 @@ showCardPublishModal(options = {}) {
     this.handleCardPublishModalClose(attempt);
   };
   if (!options.modal) modal.open();
+  if (imagePending) controller.setPending(imagePending.message);
   return controller;
 }
 ,
@@ -238,6 +389,50 @@ async startCardPublish(values = {}, controller = null, frozenContext = null) {
     new Notice(message);
     controller?.setFailed?.(message);
     return;
+  }
+
+  if (values.target === 'xiaohongshu') {
+    if (isMobileClient(this.app)) {
+      const message = '移动端无法连接配套浏览器扩展。请在电脑端 Obsidian 和浏览器中使用小红书图文发布。';
+      controller?.setFailed?.(message);
+      new Notice(message, 10000);
+      return;
+    }
+    if (!this.isCardImageNoteSupported()) {
+      controller?.setFailed?.('当前配套浏览器扩展不支持小红书图文消息，请升级到最新版本后重试。');
+      return;
+    }
+    const allPageIds = Array.isArray(context.allPageIds) ? context.allPageIds.map(String) : [];
+    const requestedPageIds = Array.isArray(values.selectedPageIds) ? values.selectedPageIds.map(String) : [];
+    const imagePageIds = allPageIds.filter((pageId) => requestedPageIds.includes(pageId));
+    let imageInput;
+    try {
+      imageInput = validateCardImageNoteInput({
+        title: values.title,
+        desc: values.content,
+        images: imagePageIds,
+      });
+    } catch (error) {
+      controller?.setFailed?.(readableMessage(error));
+      return;
+    }
+    if (imageInput.images.length !== requestedPageIds.length) {
+      controller?.setFailed?.('选择的卡片页面已不存在，请重新打开发布弹窗。');
+      return;
+    }
+    let imageAttempt = attempt;
+    if (!imageAttempt || typeof imageAttempt !== 'object') {
+      imageAttempt = {
+        layoutKey: context.layoutKey,
+        uncertainKey: getUncertainKey(context),
+        status: 'idle',
+        modalClosed: false,
+        settling: false,
+        abortController: null,
+      };
+      state.cardPublishAttempt = imageAttempt;
+    }
+    return this.sendCardImageNote(values, context, imageInput.images, controller, imageAttempt);
   }
 
   const validation = validateCardPublishInput({
@@ -435,6 +630,17 @@ handleCardPublishModalClose(attempt) {
     attempt.status = 'uncertain';
     state.cardPublishUncertainLayoutKey = attempt.uncertainKey;
     new Notice('草稿创建请求已发出，关闭弹窗不代表取消。请先到公众号草稿箱确认，避免重复创建。', 12000);
+    return;
+  }
+  if (attempt.status === 'enqueuing') {
+    attempt.status = 'uncertain';
+    state.cardImageNotePending = {
+      layoutKey: attempt.uncertainKey,
+      syncId: '',
+      title: String(attempt.title || ''),
+      message: '图文任务发送结果未知。请先检查浏览器扩展任务和小红书草稿箱，避免重复投递。',
+    };
+    new Notice('图文任务发送结果未知，请检查扩展任务和草稿箱后再继续。', 12000);
     return;
   }
   if (RUNNING_STATES.has(attempt.status)) {

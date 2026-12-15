@@ -1,0 +1,507 @@
+import { describe, expect, it, vi } from 'vitest';
+import { loadInputModule } from './helpers/input-module.cjs';
+import { createObsidianLikeElement } from './helpers/obsidian-dom.js';
+import {
+  CARD_IMAGE_NOTE_MAX_IMAGES,
+  createCardImageNoteAssets,
+  validateCardImageNoteInput,
+} from '../services/card-image-note.js';
+
+const red = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC';
+const blue = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGNgYPgPAAEDAQAIicLsAAAAAElFTkSuQmCC';
+const png = (base64) => new Blob([Uint8Array.from(atob(base64), (char) => char.charCodeAt(0))], { type: 'image/png' });
+
+describe('card image-note request', () => {
+  it('preserves selected image order and duplicate pages with distinct IDs', async () => {
+    const images = [
+      { blob: png(blue), pageId: 'page-2', width: 1, height: 1 },
+      { blob: png(red), pageId: 'page-10', width: 1, height: 1 },
+      { blob: png(red), pageId: 'page-11', width: 1, height: 1 },
+    ];
+    const assets = await createCardImageNoteAssets(images, {
+      blobToBase64: vi.fn(async (blob) => blob === images[0].blob ? blue : red),
+    });
+    expect(assets.map(({ filename, base64 }) => [filename, base64])).toEqual([
+      ['01.png', blue], ['02.png', red], ['03.png', red],
+    ]);
+    expect(new Set(assets.map(({ id }) => id)).size).toBe(3);
+  });
+
+  it('preserves literal emoji, newlines, hashtags and punctuation', () => {
+    const desc = '#话题 a-b_c\n\n🌿 <笔记> & 图片';
+    expect(validateCardImageNoteInput({ title: '卡片', desc, images: [{ blob: png(red) }] }).desc).toBe(desc);
+  });
+
+  it('rejects missing pages, over-limit pages, unsupported images and oversized payloads', async () => {
+    expect(() => validateCardImageNoteInput({ title: '卡片', desc: '说明', images: [] })).toThrow(/1 至/);
+    expect(() => validateCardImageNoteInput({ title: '卡片', desc: '说明', images: Array(CARD_IMAGE_NOTE_MAX_IMAGES + 1).fill({ blob: png(red) }) })).toThrow(/1 至/);
+    await expect(createCardImageNoteAssets([{ blob: new Blob(['not an image'], { type: 'text/plain' }) }], { blobToBase64: vi.fn() })).rejects.toThrow(/PNG\/JPEG/);
+  });
+
+  it('requires explicit current-extension image-note capability and enables the target selector', () => {
+    const obsidian = require('obsidian');
+    class Modal {
+      constructor() {
+        this.titleEl = createObsidianLikeElement('h2');
+        this.contentEl = createObsidianLikeElement('div');
+        this.modalEl = createObsidianLikeElement('div');
+      }
+      open() {}
+      close() { this.onClose?.(); }
+    }
+    obsidian.Modal = Modal;
+    const { AppleStyleView } = loadInputModule();
+    const view = new AppleStyleView({ view: null }, {
+      settings: {
+        wechatAccounts: [], defaultAccountId: '', multiPlatformSync: {
+          enabled: true, connection: { status: 'connected', capabilities: { xiaohongshuImageNote: true } },
+        },
+      },
+      saveSettings: vi.fn(),
+    });
+    view.app = { isMobile: false };
+    obsidian.Platform = { isMobile: false };
+    view.containerEl = createObsidianLikeElement();
+    view.previewMode = 'card';
+    view.cardPreviewPendingInput = { markdown: '# Title\n\nDescription', sourcePath: 'a.md', sourcePathKey: 'a.md' };
+    const session = view.getCardSessions().getSession('a.md');
+    view.cardPreviewOutcome = { ok: true, layoutKey: session.currentLayoutKey(), pages: [createObsidianLikeElement()], coverPage: null };
+    view.plugin.getWechatSyncBridgeService = () => ({ getActiveClientDescriptor: () => ({ status: 'connected', capabilities: { xiaohongshuImageNote: false } }) });
+    expect(view.isCardImageNoteSupported()).toBe(false);
+    view.plugin.getWechatSyncBridgeService = () => ({ getActiveClientDescriptor: () => ({ status: 'connected', capabilities: { xiaohongshuImageNote: true } }) });
+    expect(view.isCardImageNoteSupported()).toBe(true);
+    expect(view.showCardPublishModal()).toBeTruthy();
+    const modal = view.cardPublishModal;
+    expect(modal.contentEl.querySelector('.wechat-publish-mode-tabs.icard-publish-tabs')).toBeTruthy();
+    expect(modal.contentEl.querySelectorAll('.icard-publish-target-tab')).toHaveLength(2);
+    expect(modal.contentEl.querySelector('.icard-publish-target-tab[data-target="wechat"]').classList.contains('is-active')).toBe(true);
+    expect(modal.contentEl.querySelector('.icard-publish-account').hidden).toBe(false);
+    expect(modal.contentEl.querySelector('.icard-publish-create').disabled).toBe(true);
+    const xhsTab = modal.contentEl.querySelector('.icard-publish-target-tab[data-target="xiaohongshu"]');
+    xhsTab.click();
+    expect(xhsTab.classList.contains('is-active')).toBe(true);
+    expect(xhsTab.getAttribute('aria-pressed')).toBe('true');
+    expect(modal.contentEl.querySelector('.icard-publish-account').hidden).toBe(true);
+    expect(modal.contentEl.querySelector('.icard-publish-create').textContent).toBe('投递小红书图文草稿');
+    expect(modal.contentEl.querySelector('.icard-publish-create').disabled).toBe(false);
+
+    const wechatTab = modal.contentEl.querySelector('.icard-publish-target-tab[data-target="wechat"]');
+    view.plugin.getWechatSyncBridgeService = () => ({ getActiveClientDescriptor: () => ({ status: 'connected', capabilities: { xiaohongshuImageNote: false } }) });
+    wechatTab.click();
+    xhsTab.click();
+    expect(modal.contentEl.querySelector('.icard-publish-target-hint').textContent)
+      .toBe('当前配套浏览器扩展不支持小红书图文消息，请升级到最新版本。');
+    expect(modal.contentEl.querySelector('.icard-publish-create').disabled).toBe(true);
+  });
+
+  it('keeps the WeChat account selector under its tab and preserves the selected account after switching', () => {
+    const obsidian = require('obsidian');
+    class Modal {
+      constructor() {
+        this.titleEl = createObsidianLikeElement('h2');
+        this.contentEl = createObsidianLikeElement('div');
+        this.modalEl = createObsidianLikeElement('div');
+      }
+      open() {}
+      close() { this.onClose?.(); }
+    }
+    obsidian.Modal = Modal;
+    const { AppleStyleView } = loadInputModule();
+    const view = new AppleStyleView({ view: null }, {
+      settings: {
+        wechatAccounts: [
+          { id: 'acc-1', name: '账号1', appId: 'wx1', appSecret: 'sec1' },
+          { id: 'acc-2', name: '账号2', appId: 'wx2', appSecret: 'sec2' },
+        ],
+        defaultAccountId: 'acc-1',
+        multiPlatformSync: {
+          enabled: true, connection: { status: 'connected', capabilities: { xiaohongshuImageNote: true } },
+        },
+      },
+      saveSettings: vi.fn(),
+    });
+    view.app = { isMobile: false };
+    obsidian.Platform = { isMobile: false };
+    view.containerEl = createObsidianLikeElement();
+    view.previewMode = 'card';
+    view.cardPreviewPendingInput = { markdown: '# Title\n\nDescription', sourcePath: 'a.md', sourcePathKey: 'a.md' };
+    const session = view.getCardSessions().getSession('a.md');
+    view.cardPreviewOutcome = { ok: true, layoutKey: session.currentLayoutKey(), pages: [createObsidianLikeElement()], coverPage: null };
+    view.plugin.getWechatSyncBridgeService = () => ({
+      getActiveClientDescriptor: () => ({ status: 'connected', capabilities: { xiaohongshuImageNote: true } }),
+    });
+
+    view.showCardPublishModal();
+    const modal = view.cardPublishModal;
+    const accountSection = modal.contentEl.querySelector('.icard-publish-account');
+    const accountSelect = accountSection.querySelector('.icard-publish-account-select');
+    const xhsTab = modal.contentEl.querySelector('.icard-publish-target-tab[data-target="xiaohongshu"]');
+    const wechatTab = modal.contentEl.querySelector('.icard-publish-target-tab[data-target="wechat"]');
+
+    expect(accountSelect).toBeTruthy();
+    expect(accountSection.hidden).toBe(false);
+    accountSelect.value = 'acc-2';
+    accountSelect.dispatchEvent(new Event('change'));
+    xhsTab.click();
+    expect(accountSection.hidden).toBe(true);
+    wechatTab.click();
+    expect(accountSection.hidden).toBe(false);
+    expect(accountSelect.value).toBe('acc-2');
+  });
+
+  it('keeps WeChat card drafts on mobile but directs Xiaohongshu users to a computer', () => {
+    const obsidian = require('obsidian');
+    class Modal {
+      constructor() {
+        this.titleEl = createObsidianLikeElement('h2');
+        this.contentEl = createObsidianLikeElement('div');
+        this.modalEl = createObsidianLikeElement('div');
+      }
+      open() {}
+      close() { this.onClose?.(); }
+    }
+    obsidian.Modal = Modal;
+    const { AppleStyleView } = loadInputModule();
+    const view = new AppleStyleView({ view: null }, {
+      settings: { wechatAccounts: [{ id: 'wx', name: '账号', appId: 'app', appSecret: 'secret' }], defaultAccountId: 'wx' },
+      saveSettings: vi.fn(),
+    });
+    view.app = { isMobile: true };
+    obsidian.Platform = { isMobile: true };
+    view.containerEl = createObsidianLikeElement();
+    view.previewMode = 'card';
+    view.cardPreviewPendingInput = { markdown: '# Mobile card\n\nDescription', sourcePath: 'mobile.md', sourcePathKey: 'mobile.md' };
+    const session = view.getCardSessions().getSession('mobile.md');
+    view.cardPreviewOutcome = { ok: true, layoutKey: session.currentLayoutKey(), pages: [createObsidianLikeElement()], coverPage: null };
+    view.plugin.getWechatSyncBridgeService = () => ({ getActiveClientDescriptor: () => null });
+
+    expect(view.showCardPublishModal()).toBeTruthy();
+    const modal = view.cardPublishModal;
+    const wechatTab = modal.contentEl.querySelector('.icard-publish-target-tab[data-target="wechat"]');
+    const xhsTab = modal.contentEl.querySelector('.icard-publish-target-tab[data-target="xiaohongshu"]');
+    const button = modal.contentEl.querySelector('.icard-publish-create');
+    expect(button.disabled).toBe(false);
+    xhsTab.click();
+    expect(modal.contentEl.querySelector('.icard-publish-target-hint').textContent).toContain('电脑端');
+    expect(button.disabled).toBe(true);
+    wechatTab.click();
+    expect(modal.contentEl.querySelector('.icard-publish-account').hidden).toBe(false);
+    expect(button.disabled).toBe(false);
+  });
+
+  it('blocks only Xiaohongshu while an image-note task is pending, keeping WeChat available', () => {
+    const obsidian = require('obsidian');
+    class Modal {
+      constructor() {
+        this.titleEl = createObsidianLikeElement('h2');
+        this.contentEl = createObsidianLikeElement('div');
+        this.modalEl = createObsidianLikeElement('div');
+      }
+      open() {}
+      close() { this.onClose?.(); }
+    }
+    obsidian.Modal = Modal;
+    obsidian.Platform = { isMobile: false };
+    const { AppleStyleView } = loadInputModule();
+    const view = new AppleStyleView({ view: null }, {
+      settings: {
+        wechatAccounts: [{ id: 'wx', name: '账号', appId: 'app', appSecret: 'secret' }],
+        defaultAccountId: 'wx',
+        multiPlatformSync: { enabled: true },
+      },
+      saveSettings: vi.fn(),
+    });
+    view.app = { isMobile: false };
+    view.containerEl = createObsidianLikeElement();
+    view.previewMode = 'card';
+    view.cardPreviewPendingInput = { markdown: '# Title\n\nDescription', sourcePath: 'a.md', sourcePathKey: 'a.md' };
+    const session = view.getCardSessions().getSession('a.md');
+    view.cardPreviewOutcome = { ok: true, layoutKey: session.currentLayoutKey(), pages: [createObsidianLikeElement()], coverPage: null };
+    view.plugin.getWechatSyncBridgeService = () => ({
+      getActiveClientDescriptor: () => ({ status: 'connected', capabilities: { xiaohongshuImageNote: true } }),
+    });
+    view.showCardPublishModal();
+    const modal = view.cardPublishModal;
+    const wechatTab = modal.contentEl.querySelector('.icard-publish-target-tab[data-target="wechat"]');
+    const xhsTab = modal.contentEl.querySelector('.icard-publish-target-tab[data-target="xiaohongshu"]');
+    const button = modal.contentEl.querySelector('.icard-publish-create');
+    const checkbox = modal.contentEl.querySelector('.icard-publish-uncertain-check input');
+    view.cardPublishController.setPending('已投递，待核对');
+
+    expect(button.disabled).toBe(false);
+    xhsTab.click();
+    expect(button.disabled).toBe(true);
+    checkbox.checked = true;
+    checkbox.dispatchEvent(new Event('change'));
+    expect(button.disabled).toBe(false);
+    wechatTab.click();
+    expect(button.disabled).toBe(false);
+  });
+
+  it('shows the computer message when selected and blocks sending on mobile', async () => {
+    const obsidian = require('obsidian');
+    class Modal {
+      constructor() { this.titleEl = createObsidianLikeElement('h2'); this.contentEl = createObsidianLikeElement('div'); this.modalEl = createObsidianLikeElement('div'); }
+      open() {}
+      close() { this.onClose?.(); }
+    }
+    obsidian.Modal = Modal;
+    obsidian.Platform = { isMobile: true };
+    const { AppleStyleView } = loadInputModule();
+    const view = new AppleStyleView({ view: null }, {
+      settings: {
+        wechatAccounts: [{ id: 'wx', name: '账号', appId: 'app', appSecret: 'secret' }],
+        defaultAccountId: 'wx',
+        multiPlatformSync: { enabled: false },
+      },
+      saveSettings: vi.fn(),
+    });
+    view.app = { isMobile: true };
+    view.containerEl = createObsidianLikeElement();
+    view.previewMode = 'card';
+    view.cardPreviewPendingInput = { markdown: '# Mobile card\n\nDescription', sourcePath: 'mobile.md', sourcePathKey: 'mobile.md' };
+    const session = view.getCardSessions().getSession('mobile.md');
+    view.cardPreviewOutcome = { ok: true, layoutKey: session.currentLayoutKey(), pages: [createObsidianLikeElement()], coverPage: null };
+    view.plugin.getWechatSyncBridgeService = vi.fn(() => { throw new Error('Mobile must not connect to the extension'); });
+    expect(view.showCardPublishModal()).toBeTruthy();
+    const modal = view.cardPublishModal;
+    const wechatTab = modal.contentEl.querySelector('.icard-publish-target-tab[data-target="wechat"]');
+    const xhsTab = modal.contentEl.querySelector('.icard-publish-target-tab[data-target="xiaohongshu"]');
+    xhsTab.click();
+    expect(modal.contentEl.querySelector('.icard-publish-target-hint').textContent).toContain('电脑端');
+    const submit = modal.contentEl.querySelector('.icard-publish-create');
+    expect(submit.disabled).toBe(true);
+    expect(xhsTab.textContent).toContain('需电脑端');
+    expect(view.plugin.getWechatSyncBridgeService).not.toHaveBeenCalled();
+    wechatTab.click();
+    expect(modal.contentEl.querySelector('.icard-publish-account').hidden).toBe(false);
+    expect(submit.disabled).toBe(false);
+  });
+
+  it('shows the 18-card Xiaohongshu limit, then restores WeChat card selection', () => {
+    const obsidian = require('obsidian');
+    class Modal {
+      constructor() { this.titleEl = createObsidianLikeElement('h2'); this.contentEl = createObsidianLikeElement('div'); this.modalEl = createObsidianLikeElement('div'); }
+      open() {}
+      close() { this.onClose?.(); }
+    }
+    obsidian.Modal = Modal;
+    obsidian.Platform = { isMobile: false };
+    const { AppleStyleView } = loadInputModule();
+    const view = new AppleStyleView({ view: null }, {
+      settings: { wechatAccounts: [{ id: 'wx', name: '账号', appId: 'app', appSecret: 'secret' }], defaultAccountId: 'wx' },
+      saveSettings: vi.fn(),
+    });
+    view.app = { isMobile: false };
+    view.containerEl = createObsidianLikeElement();
+    view.previewMode = 'card';
+    const pageIds = Array.from({ length: 20 }, (_, index) => `page-${index + 1}`);
+    view.cardPreviewPendingInput = { markdown: '# Many cards\n\nDescription', sourcePath: 'many.md', sourcePathKey: 'many.md' };
+    const session = view.getCardSessions().getSession('many.md');
+    view.cardPreviewOutcome = { ok: true, layoutKey: session.currentLayoutKey(), pages: pageIds.map(() => createObsidianLikeElement()), coverPage: null };
+    view.plugin.settings.multiPlatformSync = { enabled: true, connection: { status: 'connected' } };
+    view.plugin.getWechatSyncBridgeService = () => ({ getActiveClientDescriptor: () => ({ status: 'connected', capabilities: { xiaohongshuImageNote: true } }) });
+    view.showCardPublishModal();
+    const modal = view.cardPublishModal;
+    const wechatTab = modal.contentEl.querySelector('.icard-publish-target-tab[data-target="wechat"]');
+    const xhsTab = modal.contentEl.querySelector('.icard-publish-target-tab[data-target="xiaohongshu"]');
+    xhsTab.click();
+    expect(modal.contentEl.querySelector('.icard-publish-page-count').textContent).toBe('已选 20/18');
+    expect(modal.contentEl.querySelector('.icard-publish-page-count').classList.contains('is-error')).toBe(true);
+    expect(modal.contentEl.querySelector('.icard-publish-title .icard-publish-count').textContent).toContain('/20');
+    expect(modal.contentEl.querySelector('.icard-publish-content-field .icard-publish-count').textContent).toContain('/1000');
+    expect(modal.contentEl.querySelector('.icard-publish-create').disabled).toBe(true);
+    modal.contentEl.querySelector('.icard-publish-first-20').click();
+    expect(modal.contentEl.querySelector('.icard-publish-page-count').textContent).toBe('已选 18/18');
+    wechatTab.click();
+    expect(modal.contentEl.querySelector('.icard-publish-page-count').textContent).toBe('已选 18/20');
+  });
+});
+
+describe('card image-note action', () => {
+  function createActionHarness() {
+    const obsidian = require('obsidian');
+    obsidian.Modal = class {
+      constructor() {
+        this.titleEl = createObsidianLikeElement('h2');
+        this.contentEl = createObsidianLikeElement('div');
+        this.modalEl = createObsidianLikeElement('div');
+      }
+      open() {}
+      close() { this.onClose?.(); }
+    };
+    obsidian.Platform = { isMobile: false };
+    const { AppleStyleView } = loadInputModule();
+    const view = new AppleStyleView({ view: null }, {
+      settings: {
+        wechatAccounts: [],
+        defaultAccountId: '',
+        multiPlatformSync: { enabled: true },
+      },
+      saveSettings: vi.fn(),
+    });
+    view.app = { isMobile: false };
+    view.plugin.settings.multiPlatformSync = { enabled: true };
+    let descriptor = {
+      connectionId: 'conn-1',
+      status: 'connected',
+      capabilities: { xiaohongshuImageNote: true },
+    };
+    const bridge = {
+      getActiveClientDescriptor: vi.fn(() => descriptor),
+      enqueueSyncArticle: vi.fn(async () => ({ syncId: 'sync-1', accepted: true })),
+    };
+    view.plugin.getWechatSyncBridgeService = () => bridge;
+    view.blobToBase64 = vi.fn(async () => red);
+    view.assertCardPublishLayoutCurrent = vi.fn();
+    view.runCardPublishBridge = vi.fn(async (_context, options) => {
+      for (let index = 0; index < options.pageIds.length; index += 1) {
+        await options.onPage({
+          pageId: options.pageIds[index],
+          ordinal: index + 1,
+          blob: png(red),
+          bytes: 69,
+          width: 1125,
+          height: 1500,
+          fingerprint: `hash-${index}`,
+          isCover: index === 0,
+        });
+      }
+    });
+    const context = {
+      sourcePath: 'notes/a.md',
+      sourcePathKey: 'notes/a.md',
+      layoutKey: 'layout-1',
+      allPageIds: ['page-1', 'page-2'],
+    };
+    const attempt = {
+      layoutKey: 'layout-1',
+      uncertainKey: 'notes/a.md::layout-1',
+      status: 'idle',
+      modalClosed: false,
+      settling: false,
+      abortController: null,
+    };
+    view.cardPublishAttempt = attempt;
+    const controller = {
+      setProgress: vi.fn(),
+      setPending: vi.fn(),
+      setFailed: vi.fn(),
+      setCanceled: vi.fn(),
+    };
+    return {
+      view,
+      bridge,
+      context,
+      attempt,
+      controller,
+      setDescriptor: (next) => { descriptor = next; },
+    };
+  }
+
+  it('sends ordered image_note assets without markdown or local note paths', async () => {
+    const { view, bridge, context, attempt, controller } = createActionHarness();
+    await view.sendCardImageNote(
+      { title: '卡片标题', content: '纯文本配文 #话题\n第二行' },
+      context,
+      ['page-1', 'page-2'],
+      controller,
+      attempt,
+    );
+
+    expect(bridge.enqueueSyncArticle).toHaveBeenCalledTimes(1);
+    const [params] = bridge.enqueueSyncArticle.mock.calls[0];
+    expect(params.platforms).toEqual(['xiaohongshu']);
+    expect(params.source).toBe('obsidian');
+    expect(params.article).toMatchObject({
+      publishFormat: 'image_note',
+      title: '卡片标题',
+      desc: '纯文本配文 #话题\n第二行',
+      cover: 'asset://card-01',
+    });
+    expect(params.article).not.toHaveProperty('markdown');
+    expect(params.article).not.toHaveProperty('content');
+    expect(params.article).not.toHaveProperty('html');
+    expect(params.article.assets.map((asset) => [asset.id, asset.filename])).toEqual([
+      ['card-01', 'card-01.png'],
+      ['card-02', 'card-02.png'],
+    ]);
+    expect(params.article.assets.every((asset) => !('source' in asset) && !('notePath' in asset))).toBe(true);
+    expect(params.article.assets[0].base64).toBe(red);
+    expect(attempt.status).toBe('pending');
+    expect(attempt.title).toBe('卡片标题');
+    expect(controller.setPending).toHaveBeenCalledWith(expect.stringContaining('sync-1'));
+    expect(controller.setFailed).not.toHaveBeenCalled();
+    expect(view.plugin.saveSettings).toHaveBeenCalled();
+  });
+
+  it('blocks on mobile without touching the browser bridge', async () => {
+    const obsidian = require('obsidian');
+    const { view, context, attempt, controller } = createActionHarness();
+    obsidian.Platform = { isMobile: true };
+    view.app = { isMobile: true };
+    view.plugin.getWechatSyncBridgeService = vi.fn();
+
+    await view.sendCardImageNote(
+      { title: '卡片标题', content: '配文' },
+      context,
+      ['page-1'],
+      controller,
+      attempt,
+    );
+
+    expect(view.plugin.getWechatSyncBridgeService).not.toHaveBeenCalled();
+    expect(controller.setFailed).toHaveBeenCalledWith(expect.stringContaining('电脑端'));
+    expect(attempt.settling).toBe(false);
+  });
+
+  it('refuses to enqueue when the browser connection changes during capture', async () => {
+    const { view, bridge, context, attempt, controller, setDescriptor } = createActionHarness();
+    view.runCardPublishBridge = vi.fn(async (_context, options) => {
+      await options.onPage({
+        pageId: options.pageIds[0],
+        ordinal: 1,
+        blob: png(red),
+        bytes: 69,
+        width: 1125,
+        height: 1500,
+        fingerprint: 'hash',
+        isCover: true,
+      });
+      setDescriptor({
+        connectionId: 'conn-2',
+        status: 'connected',
+        capabilities: { xiaohongshuImageNote: true },
+      });
+    });
+
+    await view.sendCardImageNote(
+      { title: '卡片标题', content: '配文' },
+      context,
+      ['page-1'],
+      controller,
+      attempt,
+    );
+
+    expect(bridge.enqueueSyncArticle).not.toHaveBeenCalled();
+    expect(controller.setFailed).toHaveBeenCalledWith(expect.stringContaining('连接已变更'));
+    expect(attempt.status).toBe('failed');
+  });
+
+  it('keeps the task pending when recording the recent task fails after enqueue', async () => {
+    const { view, context, attempt, controller } = createActionHarness();
+    view.plugin.saveSettings = vi.fn().mockRejectedValue(new Error('disk full'));
+
+    await view.sendCardImageNote(
+      { title: '卡片标题', content: '配文' },
+      context,
+      ['page-1'],
+      controller,
+      attempt,
+    );
+
+    expect(attempt.status).toBe('pending');
+    expect(controller.setPending).toHaveBeenCalled();
+    expect(controller.setFailed).not.toHaveBeenCalled();
+  });
+});

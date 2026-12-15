@@ -1,8 +1,8 @@
 /*
 ## 核心功能
 
-卡片发布弹窗的纯 DOM 层：账号、标题、配文、页面选择、局部 publishSelection、
-单一进度、错误、uncertain 确认与成功态。
+卡片发布弹窗的纯 DOM 层：顶部发布目标 tab（微信公众号 / 小红书）、
+账号、标题、配文、页面选择、局部 publishSelection、单一进度、错误、uncertain 确认与成功态。
 
 ## 输入
 
@@ -32,7 +32,12 @@ AppleStyleView、Modal、账号列表、冻结上下文、初始标题/配文/�
 
 /* eslint-disable @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-argument -- reason: Obsidian Modal DOM 与动态账号记录以运行时形状持有 */
 
-import { getObsidianSetIcon } from '../apple-style-view-shared.js';
+import { getObsidianSetIcon, isMobileClient } from '../apple-style-view-shared.js';
+import {
+  CARD_IMAGE_NOTE_MAX_DESC_LENGTH,
+  CARD_IMAGE_NOTE_MAX_IMAGES,
+  CARD_IMAGE_NOTE_MAX_TITLE_LENGTH,
+} from '../../services/card-image-note.js';
 import {
   CARD_PUBLISH_MAX_CONTENT_LENGTH,
   CARD_PUBLISH_MAX_IMAGES,
@@ -76,22 +81,26 @@ function setProgressWidth(el, width) {
  * @param {AppleStyleViewContract} view
  * @param {{
  *   modal: any,
+ *   target?: 'wechat'|'xiaohongshu',
  *   accounts: any[],
  *   context: Record<string, any>,
  *   defaults: { title: string, content: string, titleSource?: string, contentSource?: string },
  *   initialSelection: string[],
  *   initialUncertain?: boolean,
+ *   initialPending?: { message: string } | null,
  *   onSubmit: (values: Record<string, any>, controller: any) => Promise<void>|void,
  * }} options
  */
 export function renderCardPublishContent(view, options) {
   const {
     modal,
+    target = 'wechat',
     accounts,
     context,
     defaults,
     initialSelection,
     initialUncertain = false,
+    initialPending = null,
     onSubmit,
   } = options;
   const allPageIds = Array.isArray(context.allPageIds) ? context.allPageIds.map(String) : [];
@@ -104,8 +113,19 @@ export function renderCardPublishContent(view, options) {
     selected = new Set(allPageIds);
   }
 
-  let state = initialUncertain ? 'uncertain' : 'idle';
+  let state = initialPending ? 'pending' : (initialUncertain ? 'uncertain' : 'idle');
   let uncertainConfirmed = false;
+  let pendingConfirmed = false;
+  let publishTarget = target === 'xiaohongshu' ? 'xiaohongshu' : 'wechat';
+  const mobileClient = isMobileClient(view.app);
+  const maxImages = () => publishTarget === 'xiaohongshu' ? CARD_IMAGE_NOTE_MAX_IMAGES : CARD_PUBLISH_MAX_IMAGES;
+  const maxTitle = () => publishTarget === 'xiaohongshu' ? CARD_IMAGE_NOTE_MAX_TITLE_LENGTH : CARD_PUBLISH_MAX_TITLE_LENGTH;
+  const maxDesc = () => publishTarget === 'xiaohongshu' ? CARD_IMAGE_NOTE_MAX_DESC_LENGTH : CARD_PUBLISH_MAX_CONTENT_LENGTH;
+  const isImageNoteSupported = () => {
+    if (publishTarget !== 'xiaohongshu') return true;
+    if (mobileClient) return false;
+    return typeof view.isCardImageNoteSupported === 'function' && view.isCardImageNoteSupported();
+  };
   let selectedAccountId = '';
   const defaultAccountId = view.plugin?.settings?.defaultAccountId || '';
   selectedAccountId = accounts.some((account) => account.id === defaultAccountId)
@@ -114,9 +134,59 @@ export function renderCardPublishContent(view, options) {
 
   modal.contentEl.empty?.();
   modal.contentEl.addClass?.('icard-publish-content');
+  modal.contentEl.addClass?.('wechat-sync-modal');
+
+  const targetTabs = modal.contentEl.createDiv({
+    cls: 'wechat-publish-mode-tabs icard-publish-tabs',
+    attr: { role: 'group', 'aria-label': '发布到' },
+  });
+  const wechatTab = targetTabs.createEl('button', {
+    cls: `wechat-publish-mode-tab icard-publish-target-tab${publishTarget === 'wechat' ? ' is-active' : ''}`,
+    text: '微信公众号',
+    attr: {
+      type: 'button',
+      'data-target': 'wechat',
+      'aria-pressed': publishTarget === 'wechat' ? 'true' : 'false',
+    },
+  });
+  const xhsTab = targetTabs.createEl('button', {
+    cls: `wechat-publish-mode-tab icard-publish-target-tab${publishTarget === 'xiaohongshu' ? ' is-active' : ''}`,
+    text: mobileClient ? '小红书（需电脑端）' : '小红书',
+    attr: {
+      type: 'button',
+      'data-target': 'xiaohongshu',
+      'aria-pressed': publishTarget === 'xiaohongshu' ? 'true' : 'false',
+    },
+  });
+
   const body = modal.contentEl.createDiv({ cls: 'icard-publish-body' });
 
+  const targetHint = body.createDiv({
+    cls: 'setting-item-description icard-publish-section icard-publish-target icard-publish-target-hint',
+    text: '创建公众号图片消息草稿。草稿箱不会自动发布。',
+  });
   const accountSection = body.createDiv({ cls: 'icard-publish-section icard-publish-account' });
+  const renderTarget = () => {
+    accountSection.hidden = publishTarget !== 'wechat';
+    for (const tab of [wechatTab, xhsTab]) {
+      const active = tab.getAttribute('data-target') === publishTarget;
+      tab.classList.toggle('is-active', active);
+      tab.setAttribute('aria-pressed', active ? 'true' : 'false');
+    }
+    titleLimit.textContent = `/${maxTitle()}`;
+    descLimit.textContent = `/${maxDesc()}`;
+    renderPages();
+    const imageNoteSupported = isImageNoteSupported();
+    targetHint.textContent = publishTarget === 'xiaohongshu'
+      ? mobileClient
+        ? '移动端无法连接配套浏览器扩展。请在电脑端 Obsidian 与浏览器中使用小红书图文发布。微信公众号图片草稿和本地导出仍可使用。'
+        : imageNoteSupported
+          ? '图片将写入图文草稿，结果以浏览器任务状态为准。请在草稿箱检查后自行决定是否发布。'
+          : '当前配套浏览器扩展不支持小红书图文消息，请升级到最新版本。'
+      : '创建公众号图片消息草稿。草稿箱不会自动发布。';
+    updateValidation();
+  };
+
   accountSection.createEl('label', { text: '账号', cls: 'icard-publish-label' });
   if (accounts.length === 1) {
     accountSection.createDiv({
@@ -139,6 +209,14 @@ export function renderCardPublishContent(view, options) {
       updateValidation();
     });
   }
+  accountSection.hidden = publishTarget !== 'wechat';
+  const selectTarget = (nextTarget) => {
+    if (isBusy() || nextTarget === publishTarget) return;
+    publishTarget = nextTarget === 'xiaohongshu' ? 'xiaohongshu' : 'wechat';
+    renderTarget();
+  };
+  wechatTab.addEventListener('click', () => selectTarget('wechat'));
+  xhsTab.addEventListener('click', () => selectTarget('xiaohongshu'));
 
   const titleSection = body.createDiv({ cls: 'icard-publish-section icard-publish-title' });
   const titleHeader = titleSection.createDiv({ cls: 'icard-publish-field-header' });
@@ -151,7 +229,7 @@ export function renderCardPublishContent(view, options) {
   });
   const titleCount = titleHeader.createSpan({ cls: 'icard-publish-count' });
   const titleCountValue = titleCount.createSpan({ cls: 'icard-publish-count-value' });
-  titleCount.createSpan({ text: `/${CARD_PUBLISH_MAX_TITLE_LENGTH}` });
+  const titleLimit = titleCount.createSpan({ text: `/${maxTitle()}` });
   const titleInput = titleSection.createEl('input', {
     type: 'text',
     cls: 'icard-publish-title-input',
@@ -182,7 +260,7 @@ export function renderCardPublishContent(view, options) {
   });
   const contentCount = contentHeader.createSpan({ cls: 'icard-publish-count' });
   const contentCountValue = contentCount.createSpan({ cls: 'icard-publish-count-value' });
-  contentCount.createSpan({ text: `/${CARD_PUBLISH_MAX_CONTENT_LENGTH}` });
+  const descLimit = contentCount.createSpan({ text: `/${maxDesc()}` });
   const contentInput = contentSection.createEl('textarea', {
     cls: 'icard-publish-content-input',
     placeholder: '默认提取 frontmatter description / excerpt 或正文第一段',
@@ -243,13 +321,13 @@ export function renderCardPublishContent(view, options) {
   const progressBar = progress.createDiv({ cls: 'icard-publish-progress-bar' });
   const errorBox = body.createDiv({ cls: 'icard-publish-error' });
   const uncertainBox = body.createDiv({ cls: 'icard-publish-uncertain' });
-  uncertainBox.createDiv({
+  const uncertainTitle = uncertainBox.createDiv({
     cls: 'icard-publish-uncertain-title',
-    text: '草稿创建结果不确定',
+    text: '',
   });
-  uncertainBox.createDiv({
+  const uncertainDescription = uncertainBox.createDiv({
     cls: 'icard-publish-uncertain-desc',
-    text: '请求可能已经到达微信。请先到公众号草稿箱确认，再决定是否重新创建。',
+    text: '',
   });
   const uncertainLabel = uncertainBox.createEl('label', { cls: 'icard-publish-uncertain-check' });
   const uncertainCheck = uncertainLabel.createEl('input', { type: 'checkbox' });
@@ -263,11 +341,13 @@ export function renderCardPublishContent(view, options) {
     attr: { type: 'button' },
   });
 
-  const BUSY_STATES = new Set(['preparing', 'capturing', 'optimizing', 'uploading', 'creatingDraft']);
+  const BUSY_STATES = new Set(['preparing', 'capturing', 'optimizing', 'uploading', 'creatingDraft', 'enqueuing']);
   const isBusy = () => BUSY_STATES.has(state);
   const orderedSelected = () => allPageIds.filter((pageId) => selected.has(pageId));
 
   function setDisabled(disabled) {
+    wechatTab.disabled = disabled;
+    xhsTab.disabled = disabled;
     titleInput.disabled = disabled;
     contentInput.disabled = disabled;
     selectAllBtn.disabled = disabled;
@@ -283,13 +363,20 @@ export function renderCardPublishContent(view, options) {
 
   function renderPages() {
     pageList.empty?.();
-    pageCount.textContent = `已选 ${selected.size}/${CARD_PUBLISH_MAX_IMAGES}`;
-    pageCount.classList.toggle('is-error', selected.size > CARD_PUBLISH_MAX_IMAGES);
+    const maximum = maxImages();
+    const hasMorePagesThanLimit = allPageIds.length > maximum;
+    selectAllBtn.classList.toggle('is-hidden', hasMorePagesThanLimit);
+    selectAllBtn.hidden = hasMorePagesThanLimit;
+    first20Btn.classList.toggle('is-hidden', !hasMorePagesThanLimit);
+    first20Btn.hidden = !hasMorePagesThanLimit;
+    first20Btn.textContent = `选择前 ${maximum} 页`;
+    pageCount.textContent = `已选 ${selected.size}/${maximum}`;
+    pageCount.classList.toggle('is-error', selected.size > maximum);
     pageCount.classList.toggle('is-empty', selected.size === 0);
     pageCount.setAttribute(
       'aria-label',
-      selected.size > CARD_PUBLISH_MAX_IMAGES
-        ? `已选 ${selected.size} 张，超过 ${CARD_PUBLISH_MAX_IMAGES} 张上限`
+      selected.size > maximum
+        ? `已选 ${selected.size} 张，超过 ${maximum} 张上限`
         : `已选 ${selected.size} 张`,
     );
     selectAllBtn.disabled = isBusy();
@@ -335,7 +422,7 @@ export function renderCardPublishContent(view, options) {
 
   function selectFirst20() {
     if (isBusy()) return;
-    selected = new Set(allPageIds.slice(0, CARD_PUBLISH_MAX_IMAGES));
+    selected = new Set(allPageIds.slice(0, maxImages()));
     renderPages();
     updateValidation();
   }
@@ -350,13 +437,9 @@ export function renderCardPublishContent(view, options) {
   selectAllBtn.addEventListener('click', selectAll);
   first20Btn.addEventListener('click', selectFirst20);
   clearBtn.addEventListener('click', clearSelection);
-  const hasMorePagesThanLimit = allPageIds.length > CARD_PUBLISH_MAX_IMAGES;
-  selectAllBtn.classList.toggle('is-hidden', hasMorePagesThanLimit);
-  selectAllBtn.hidden = hasMorePagesThanLimit;
-  first20Btn.classList.toggle('is-hidden', !hasMorePagesThanLimit);
-  first20Btn.hidden = !hasMorePagesThanLimit;
   uncertainCheck.addEventListener('change', () => {
     uncertainConfirmed = uncertainCheck.checked;
+    pendingConfirmed = uncertainCheck.checked;
     updateValidation();
   });
 
@@ -369,32 +452,48 @@ export function renderCardPublishContent(view, options) {
     });
     titleCountValue.textContent = String(validation.titleLength);
     contentCountValue.textContent = String(validation.contentLength);
-    const titleOverLimit = validation.titleLength > CARD_PUBLISH_MAX_TITLE_LENGTH;
-    const contentOverLimit = validation.contentLength > CARD_PUBLISH_MAX_CONTENT_LENGTH;
-    const pagesOverLimit = validation.pageIds.length > CARD_PUBLISH_MAX_IMAGES;
+    const imageNote = publishTarget === 'xiaohongshu';
+    const titleOverLimit = validation.titleLength > maxTitle();
+    const contentOverLimit = validation.contentLength > maxDesc();
+    const pagesOverLimit = validation.pageIds.length > maxImages();
+    const titleErrorText = !validation.titleLength
+      ? '标题不能为空'
+      : (titleOverLimit ? `标题不能超过 ${maxTitle()} 字` : '');
+    const contentErrorText = !validation.contentLength && !imageNote
+      ? '配文不能为空'
+      : (contentOverLimit ? `配文不能超过 ${maxDesc()} 字` : '');
+    const pageErrorText = !validation.pageIds.length
+      ? '至少选择 1 张图片'
+      : (pagesOverLimit ? `最多选择 ${maxImages()} 页` : '');
     titleCount.classList.toggle('is-error', titleOverLimit);
     titleCount.classList.toggle('is-empty', validation.titleLength === 0);
     contentCount.classList.toggle('is-error', contentOverLimit);
     contentCount.classList.toggle('is-empty', validation.contentLength === 0);
-    titleInput.setAttribute('aria-invalid', validation.errors.title ? 'true' : 'false');
-    contentInput.setAttribute('aria-invalid', validation.errors.content ? 'true' : 'false');
-    pageList.setAttribute('aria-invalid', validation.errors.pages ? 'true' : 'false');
-    titleError.textContent = validation.errors.title;
-    titleError.classList.toggle('is-visible', Boolean(validation.errors.title));
-    titleError.classList.toggle('is-a11y-only', Boolean(validation.errors.title) && titleOverLimit);
-    contentError.textContent = validation.errors.content;
-    contentError.classList.toggle('is-visible', Boolean(validation.errors.content));
-    contentError.classList.toggle('is-a11y-only', Boolean(validation.errors.content) && contentOverLimit);
-    pageError.textContent = validation.errors.pages;
-    pageError.classList.toggle('is-visible', Boolean(validation.errors.pages));
-    pageError.classList.toggle('is-a11y-only', Boolean(validation.errors.pages) && pagesOverLimit);
+    titleInput.setAttribute('aria-invalid', titleErrorText ? 'true' : 'false');
+    contentInput.setAttribute('aria-invalid', contentErrorText ? 'true' : 'false');
+    pageList.setAttribute('aria-invalid', pageErrorText ? 'true' : 'false');
+    titleError.textContent = titleErrorText;
+    titleError.classList.toggle('is-visible', Boolean(titleErrorText));
+    titleError.classList.toggle('is-a11y-only', titleOverLimit);
+    contentError.textContent = contentErrorText;
+    contentError.classList.toggle('is-visible', Boolean(contentErrorText));
+    contentError.classList.toggle('is-a11y-only', contentOverLimit);
+    pageError.textContent = pageErrorText;
+    pageError.classList.toggle('is-visible', Boolean(pageErrorText));
+    pageError.classList.toggle('is-a11y-only', pagesOverLimit);
 
     const blockedByUncertain = state === 'uncertain' && !uncertainConfirmed;
-    createBtn.textContent = '创建草稿';
+    const blockedByPending = state === 'pending' && publishTarget === 'xiaohongshu' && !pendingConfirmed;
+    const targetInvalid = publishTarget === 'wechat' && accounts.length === 0
+      || publishTarget === 'xiaohongshu' && !isImageNoteSupported();
+    createBtn.textContent = publishTarget === 'wechat' ? '创建草稿' : '投递小红书图文草稿';
     createBtn.disabled = isBusy()
       || state === 'success'
-      || !validation.ok
+      || !validation.pageIds.length
+      || (imageNote ? Boolean(titleErrorText || contentErrorText || pageErrorText) : !validation.ok)
+      || targetInvalid
       || blockedByUncertain;
+    createBtn.disabled ||= blockedByPending;
   }
 
   function setState(nextState, message = '') {
@@ -451,13 +550,16 @@ export function renderCardPublishContent(view, options) {
     } else if (event.stage === 'creatingDraft') {
       setProgressWidth(progressBar, '100%');
       status.textContent = '正在创建草稿...';
+    } else if (event.stage === 'enqueuing') {
+      setProgressWidth(progressBar, '100%');
+      status.textContent = '正在发送小红书图文任务...';
     }
   }
 
   /**
    * @param {Array<Record<string, any>>} [optimizations]
    */
-  function setSuccess(optimizations = []) {
+  function setSuccess(optimizations = [], options = {}) {
     errorBox.textContent = '';
     errorBox.classList.remove('is-visible');
     uncertainBox.classList.remove('is-visible');
@@ -469,20 +571,44 @@ export function renderCardPublishContent(view, options) {
     const optimizationNote = optimizedCount > 0
       ? ` 已自动转 JPEG ${optimizedCount} 张以符合 10MB 限制。`
       : '';
-    setState(
-      'success',
-      `已创建微信图片消息草稿。请到公众号后台草稿箱检查并发布。${optimizationNote}`,
-    );
+    setState('success', options.message || `已创建微信图片消息草稿。请到公众号后台草稿箱检查并发布。${optimizationNote}`);
   }
 
   function setUncertain() {
     uncertainConfirmed = false;
     uncertainCheck.checked = false;
+    pendingConfirmed = false;
+    const imageNote = publishTarget === 'xiaohongshu';
+    uncertainTitle.textContent = imageNote ? '图文草稿结果待确认' : '草稿创建结果不确定';
+    uncertainDescription.textContent = imageNote
+      ? '任务可能已在浏览器端写入。请先在扩展任务或小红书草稿箱核对，再决定是否重新投递。'
+      : '请求可能已经到达微信。请先到公众号草稿箱确认，再决定是否重新创建。';
+    uncertainLabel.querySelector('span')?.setText?.(imageNote
+      ? '我已确认图文草稿尚未写入，允许重新投递'
+      : '我已确认草稿箱没有该草稿，允许重新创建');
     uncertainBox.classList.add('is-visible');
     errorBox.textContent = '';
     errorBox.classList.remove('is-visible');
     progressPanel.classList.remove('is-visible');
     setState('uncertain', '');
+  }
+
+  function setPending(message) {
+    uncertainCheck.checked = false;
+    pendingConfirmed = false;
+    uncertainTitle.textContent = '任务已投递，结果待核对';
+    uncertainDescription.textContent = '请查看浏览器扩展任务或目标平台草稿箱。状态确认前不要重复投递。';
+    uncertainLabel.querySelector('span')?.setText?.('我已核对，确认尚未创建草稿，允许重新投递');
+    uncertainBox.classList.add('is-visible');
+    errorBox.textContent = '';
+    errorBox.classList.remove('is-visible');
+    progressPanel.classList.remove('is-active');
+    progressPanel.classList.add('is-visible');
+    status.classList.add('is-visible');
+    status.dataset.state = 'pending';
+    status.textContent = String(message || '任务已投递，请核对结果。');
+    state = 'pending';
+    updateValidation();
   }
 
   function setFailed(message) {
@@ -502,6 +628,7 @@ export function renderCardPublishContent(view, options) {
 
   function getValues() {
     return {
+      target: publishTarget,
       accountId: selectedAccountId,
       title: titleInput.value,
       content: contentInput.value,
@@ -511,10 +638,12 @@ export function renderCardPublishContent(view, options) {
 
   const controller = {
     getValues,
+    getTarget: () => publishTarget,
     setState,
     setProgress,
     setSuccess,
     setUncertain,
+    setPending,
     setFailed,
     setCanceled,
     isBusy,
@@ -535,7 +664,9 @@ export function renderCardPublishContent(view, options) {
     uncertainBox.classList.add('is-visible');
     progressPanel.classList.remove('is-visible');
   }
+  if (initialPending) setPending(initialPending.message);
   updateValidation();
+  renderTarget();
   return controller;
 }
 
