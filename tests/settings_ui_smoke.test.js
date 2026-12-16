@@ -1,7 +1,7 @@
 /*
 ## 核心功能
 
-覆盖 settings UI smoke 相关行为的 Vitest 测试用例。
+覆盖设置界面和本机 CLI 微信草稿授权的 Vitest 测试用例。
 
 ## 输入
 
@@ -41,6 +41,36 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 const { createObsidianLikeElement } = require('./helpers/obsidian-dom.js');
 const { loadInputModule } = require('./helpers/input-module.cjs');
 const { AppleStyleSettingTab } = loadInputModule();
+const { createDefaultSettings, normalizeLoadedSettings } = await import('../services/plugin-settings.js');
+const cliLabel = '允许本机 CLI 新建微信草稿';
+const accountSettings = {
+  defaultAccountId: 'first',
+  wechatAccounts: [{ id: 'first', appId: 'app-one', name: '测试号' }, { id: 'second', appId: 'app-two', name: '备选号' }],
+};
+const cliBinding = { agentDraftAccountId: 'first', agentDraftAppId: 'app-one' };
+
+function renderCliToggle(plugin) {
+  plugin.registerCliHandler = vi.fn();
+  const { Setting } = require('obsidian');
+  const original = Setting.prototype.addToggle;
+  const toggle = {
+    setValue: vi.fn().mockReturnThis(),
+    setDisabled: vi.fn().mockReturnThis(),
+    onChange: vi.fn().mockReturnThis(),
+  };
+  const spy = vi.spyOn(Setting.prototype, 'addToggle').mockImplementation(function(callback) {
+    if (this.name !== cliLabel) return original.call(this, callback);
+    Reflect.apply(callback, undefined, [toggle]);
+    return this;
+  });
+  try {
+    const tab = renderTab(plugin);
+    const setting = globalThis.__obsidianSettingInstancesRegistry.find(item => item.name === cliLabel);
+    return { tab, toggle, change: toggle.onChange.mock.calls[0][0], description: setting.description };
+  } finally {
+    spy.mockRestore();
+  }
+}
 
 function makeMinimalSettings(overrides = {}) {
   return {
@@ -140,6 +170,62 @@ describe('AppleStyleSettingTab settings rendering - smoke test', () => {
 
   it('loads via the resolver patch (sanity check)', () => {
     expect(globalThis.__obsidianMockLoaded).toBe(true);
+  });
+
+  it('hides CLI authorization on unsupported hosts and disables it without a default account', () => {
+    renderTab(makePlugin(accountSettings));
+    expect(globalThis.__obsidianSettingNamesRegistry).not.toContain(cliLabel);
+    expect(renderCliToggle(makePlugin()).toggle.setDisabled).toHaveBeenCalledWith(true);
+  });
+
+  it('only grants CLI access to the displayed account through a successful settings save', async () => {
+    const plugin = makePlugin(accountSettings);
+    plugin.saveSettings.mockImplementation(async draft => {
+      expect(plugin.settings).not.toHaveProperty('agentDraftAccountId');
+      expect(draft).toMatchObject(cliBinding);
+      plugin.settings = draft;
+      return { success: true };
+    });
+    const { toggle, change, description } = renderCliToggle(plugin);
+    expect(toggle.setValue).toHaveBeenCalledWith(false);
+    expect(description).toContain('指定库内笔记、上传素材并为默认公众号「测试号」新建微信草稿，不会公开发布');
+    await change(true);
+    expect(plugin.settings).toMatchObject(cliBinding);
+  });
+
+  it('restores the switch after save failure and refuses a stale account selection', async () => {
+    const plugin = makePlugin(accountSettings);
+    plugin.saveSettings.mockResolvedValue({ success: false });
+    const { toggle, change } = renderCliToggle(plugin);
+    toggle.setValue.mockClear();
+    await change(true);
+    expect(toggle.setValue).toHaveBeenCalledWith(false);
+    expect(plugin.settings).not.toHaveProperty('agentDraftAccountId');
+    plugin.settings.defaultAccountId = 'second';
+    await change(true);
+    expect(plugin.saveSettings).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps pending verification across account changes until explicit revocation', async () => {
+    const off = { agentDraftAccountId: '', agentDraftAppId: '', agentDraftPending: null };
+    expect(createDefaultSettings()).toMatchObject(off);
+    const pending = { path: '笔记.md', accountId: 'first' };
+    const initial = { ...accountSettings, ...cliBinding, agentDraftPending: pending };
+    expect(normalizeLoadedSettings(initial).settings).toMatchObject(cliBinding);
+    const { settings } = normalizeLoadedSettings({ ...initial, agentDraftAppId: 'changed' });
+    expect(settings).toMatchObject({ ...off, agentDraftPending: pending });
+    const plugin = makePlugin(initial);
+    plugin.saveSettings.mockResolvedValue({ success: true });
+    const { tab, toggle, change, description } = renderCliToggle(plugin);
+    expect(description).toContain('上次草稿结果待核对，请先检查公众号草稿箱，关闭再开启可解除阻止。');
+    expect(toggle.setValue).toHaveBeenCalledWith(true);
+    const switchButton = [...tab.containerEl.querySelectorAll('.wechat-account-actions button')]
+      .find(button => button.textContent === '设为默认');
+    if (!(switchButton instanceof HTMLButtonElement)) throw new Error('找不到设为默认按钮');
+    await switchButton.onclick(new MouseEvent('click'));
+    expect(plugin.saveSettings).toHaveBeenCalledWith(expect.objectContaining({ ...off, defaultAccountId: 'second', agentDraftPending: pending }));
+    await change(false);
+    expect(plugin.saveSettings).toHaveBeenLastCalledWith(expect.objectContaining(off));
   });
 
   it('uses the imperative full-page fallback on Obsidian 1.13+', () => {

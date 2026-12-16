@@ -1,7 +1,7 @@
 /*
 ## 核心功能
 
-实现插件设置页中的 wechat tab 配置界面能力。
+实现微信设置页和绑定默认公众号的本机 CLI 草稿授权。
 
 ## 输入
 
@@ -26,6 +26,7 @@
 */
 
 import {
+  obsidianApi,
   Setting,
   Notice,
   getActiveDocumentCompat,
@@ -300,8 +301,8 @@ const wechatSettingsMethods = {
         if (!isDefault) {
           const defaultBtn = actions.createEl('button', { text: '设为默认', cls: 'wechat-btn-small' });
           defaultBtn.onclick = async () => {
-            this.plugin.settings.defaultAccountId = account.id;
-            await this.plugin.saveSettings();
+            await this.plugin.saveSettings({ ...this.plugin.settings, defaultAccountId: account.id,
+              agentDraftAccountId: '', agentDraftAppId: '' });
             refreshSettingTabCompat(this);
           };
         }
@@ -365,6 +366,35 @@ const wechatSettingsMethods = {
         text: `已达到最大账号数量 (${MAX_ACCOUNTS})`,
         cls: 'setting-item-description wechat-settings-max-tip',
       });
+    }
+
+    if (!obsidianApi.Platform?.isMobile && typeof this.plugin.registerCliHandler === 'function') {
+      const account = accounts.find(item => item.id && item.id === defaultId && item.appId?.trim());
+      const appId = account?.appId;
+      const { agentDraftAccountId, agentDraftAppId, agentDraftPending } = this.plugin.settings;
+      const enabled = !!agentDraftPending || (!!account && agentDraftAccountId === defaultId && agentDraftAppId === appId);
+      const description = account
+        ? `允许本机 CLI 指定库内笔记、上传素材并为默认公众号「${account.name}」新建微信草稿，不会公开发布。`
+        : '请先配置并选择默认公众号。';
+      new Setting(containerEl).setName('允许本机 CLI 新建微信草稿')
+        .setDesc(description + (agentDraftPending ? '上次草稿结果待核对，请先检查公众号草稿箱，关闭再开启可解除阻止。' : ''))
+        .addToggle(toggle => toggle.setValue(enabled).setDisabled(!account && !enabled).onChange(async value => {
+          toggle.setDisabled(true);
+          try {
+            const current = this.plugin.settings;
+            if (value && (!account || current.defaultAccountId !== defaultId || current.agentDraftPending ||
+              !current.wechatAccounts.some(item => item.id === defaultId && item.appId === appId))) return;
+            const saved = await this.plugin.saveSettings({ ...current,
+              agentDraftAccountId: value ? defaultId : '', agentDraftAppId: value ? appId : '',
+              agentDraftPending: value ? current.agentDraftPending : null });
+            if (!saved?.success) toggle.setValue(enabled);
+          } catch (error) {
+            toggle.setValue(enabled);
+            new Notice(`保存草稿授权失败：${toReadableError(error).message}`);
+          } finally {
+            this.renderSettingsContent();
+          }
+        }));
     }
 
     // 4. 高级设置与同步清理

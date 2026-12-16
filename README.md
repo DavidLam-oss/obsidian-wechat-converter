@@ -123,6 +123,29 @@ Obsidian 笔记 ──────┼─ 🎴 知识卡片模式 ──► 多�
 
 ---
 
+#### 从本机 Agent 新建微信草稿（实验性）
+
+桌面端可通过 [Obsidian 官方 CLI](https://help.obsidian.md/cli) 把一篇指定笔记保存到默认公众号的草稿箱。**只新建，不覆盖、不群发、不公开发布，也不自动清理资源目录。** 这是本机命令接口，不是 MCP 服务器，不需要浏览器插件。尚未完成真实桌面 CLI 与微信公众号的端到端验收。
+
+1. 使用支持 CLI 的新版桌面安装包（官方建议 1.12.7+），在 Obsidian「设置 → 通用」启用命令行界面，完成注册，打开目标仓库并启用此插件。
+2. 在插件「微信」页配置并选择默认公众号，打开「允许本机 CLI 新建微信草稿」。此开关默认关闭；开启后，能调用本机 CLI 的程序均可发起草稿操作，不限某个 Agent。仅在可信环境启用；更换默认公众号或 AppID 后需重新授权。
+3. 先检查状态、预检笔记。把库名和路径换成实际值，`vault=` 必须放在命令前。路径从库根目录开始，包含 `.md`，不要使用系统绝对路径。
+
+```sh
+obsidian vault="写作库" wechat-converter:status
+obsidian vault="写作库" wechat-converter:prepare path="文章/示例.md"
+```
+
+预检不上传。核对 `prepare` 返回的公众号和路径后，确认允许上传素材并保存草稿，再用返回的 `ticket` 替换下方占位符。编号仅本次有效，5 分钟后过期。建议在笔记属性 `cover` 填写库内封面图路径；未填写时尝试正文首图。
+
+```sh
+obsidian vault="写作库" wechat-converter:draft path="文章/示例.md" ticket="预检编号" confirm
+```
+
+`draft` 会调用微信公众号接口上传文章与素材，可能访问正文引用的远程资源，并沿用已配置的代理。不要向 Agent 提供公众号密钥。只有 `ok: true` 且 `status: "draft_saved"` 才表示微信已返回草稿保存结果；若 `needsReview: true` 请复核图文，`associationSaved: false` 表示本地关联未确认保存。**遇到超时、断线或 `NEEDS_VERIFICATION`，先检查公众号草稿箱，不要重发。**
+
+需要 Agent 帮忙时，可将 [wechat-converter 技能目录](skills/wechat-converter/) 安装到所用 Agent 的技能目录，或直接参考 [操作与错误处理](skills/wechat-converter/SKILL.md) 和 [接口选型说明](skills/wechat-converter/references/agent-design.md)。
+
 ### 3. 📄 飞书云文档原生发布
 
 直接发布到飞书云文档，用于团队协作沉淀与长效知识管理。

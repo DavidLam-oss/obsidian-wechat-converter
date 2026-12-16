@@ -1,7 +1,7 @@
 /*
 ## 核心功能
 
-覆盖 wechat sync 相关行为的 Vitest 测试用例。
+覆盖微信同步流程、草稿写入前回调时序和失败阻断的 Vitest 测试用例。
 
 ## 输入
 
@@ -91,6 +91,51 @@ describe('Wechat Sync Service', () => {
     expect(result.cleanupResult).toEqual({ attempted: true, success: true });
     expect(result.mediaId).toBe('draft-1');
     expect(result.isUpdate).toBe(false);
+  });
+
+  it.each([true, false])('awaits beforeDraftWrite after preparing content and writes only on success (%s)', async (canWrite) => {
+    const api = createMockApi();
+    const cleanHtmlForDraft = vi.fn(html => html);
+    const cleanupConfiguredDirectory = vi.fn(async () => ({}));
+    const service = createWechatSyncService({
+      createApi: () => api,
+      srcToBlob: async () => new Blob(['cover'], { type: 'image/png' }),
+      prepareHtmlForDraft: async html => html,
+      processAllImages: async html => html,
+      processMathFormulas: async html => html,
+      cleanHtmlForDraft,
+      cleanupConfiguredDirectory,
+      getFirstImageFromArticle: () => 'app://fallback-cover',
+    });
+    const checkpointSaved = vi.fn();
+    const beforeDraftWrite = vi.fn(async () => {
+      await Promise.resolve();
+      if (!canWrite) throw new Error('无法保存待核对标记');
+      checkpointSaved();
+    });
+    const onStatus = vi.fn();
+    const result = service.syncToDraft({
+      account: { appId: 'wx1', appSecret: 'sec' },
+      currentHtml: '<p>正文</p>',
+      activeFile: { basename: '标题' },
+      sessionCoverBase64: 'data:image/png;base64,abc',
+      beforeDraftWrite,
+      onStatus,
+    });
+
+    if (canWrite) {
+      await expect(result).resolves.toMatchObject({ mediaId: 'draft-1' });
+      expect(checkpointSaved).toHaveBeenCalledBefore(api.createDraft);
+      expect(api.createDraft).toHaveBeenCalledTimes(1);
+    } else {
+      await expect(result).rejects.toThrow('无法保存待核对标记');
+      expect(onStatus).not.toHaveBeenCalledWith('draft');
+      expect(api.createDraft).not.toHaveBeenCalled();
+      expect(api.updateDraft).not.toHaveBeenCalled();
+      expect(cleanupConfiguredDirectory).not.toHaveBeenCalled();
+    }
+    expect(beforeDraftWrite).toHaveBeenCalledTimes(1);
+    expect(cleanHtmlForDraft).toHaveBeenCalledBefore(beforeDraftWrite);
   });
 
   it('should update an associated draft instead of creating a new one', async () => {
@@ -576,6 +621,7 @@ describe('Wechat Sync Service', () => {
 
   it('should block draft creation when final html keeps unconverted svg', async () => {
     const api = createMockApi();
+    const beforeDraftWrite = vi.fn();
     const service = createWechatSyncService({
       createApi: vi.fn(() => api),
       srcToBlob: vi.fn(async () => new Blob(['cover'], { type: 'image/png' })),
@@ -595,7 +641,9 @@ describe('Wechat Sync Service', () => {
       publishMeta: { coverSrc: null },
       sessionCoverBase64: 'data:image/png;base64,abc',
       sessionDigest: '',
+      beforeDraftWrite,
     })).rejects.toThrow('微信草稿内容检查未通过');
+    expect(beforeDraftWrite).not.toHaveBeenCalled();
     expect(api.createDraft).not.toHaveBeenCalled();
   });
 

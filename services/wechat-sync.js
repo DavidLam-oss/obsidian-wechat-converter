@@ -1,7 +1,7 @@
 /*
 ## 核心功能
 
-实现微信公众号同步链路的 wechat sync 服务能力。
+处理微信公众号草稿同步，支持在写入前执行调用方的最终检查。
 
 ## 输入
 
@@ -84,6 +84,7 @@ function countCodePoints(value) {
  *   sessionDigest?: string,
  *   draftMediaId?: string,
  *   draftIndex?: number,
+ *   beforeDraftWrite?: () => Promise<void>,
  *   onStatus?: (stage: string) => void,
  *   onVideoProgress?: (current: number, total: number) => void,
  *   onImageProgress?: (current: number, total: number) => void,
@@ -382,6 +383,7 @@ export function createWechatSyncService(deps) {
       sessionDigest,
       draftMediaId,
       draftIndex = 0,
+      beforeDraftWrite,
       onStatus,
       onImageProgress,
       onVideoProgress,
@@ -491,6 +493,7 @@ export function createWechatSyncService(deps) {
         article.only_fans_can_comment = account.onlyFansCanComment ? 1 : 0;
       }
 
+      if (beforeDraftWrite) await beforeDraftWrite();
       if (onStatus) onStatus('draft');
       const normalizedDraftMediaId = typeof draftMediaId === 'string' ? draftMediaId.trim() : '';
       const isUpdate = !!normalizedDraftMediaId;

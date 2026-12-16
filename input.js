@@ -1,7 +1,7 @@
 /*
 ## 核心功能
 
-定义 Obsidian 插件入口，注册视图、命令、设置页和顶层发布动作。
+定义 Obsidian 插件入口，注册视图、命令、桌面 CLI、设置页和顶层发布动作。
 
 ## 输入
 
@@ -26,6 +26,7 @@
 */
 
 import { AppleStyleView } from './views/apple-style-view.js';
+import { registerAgentCli } from './services/agent-cli.js';
 import { AppleStyleSettingTab } from './views/settings/apple-style-setting-tab.js';
 import { showCustomThemeModal } from './views/converter/custom-theme-modal.js';
 import {
@@ -100,9 +101,8 @@ class AppleStylePlugin extends Plugin {
     }
 
     this.registerView(APPLE_STYLE_VIEW, (leaf) => new AppleStyleView(leaf, this));
-
+    registerAgentCli(this);
     this.addRibbonIcon('wand', APPLE_STYLE_VIEW_TITLE, () => this.openConverter());
-
     this.addCommand({
       id: 'open-apple-converter',
       name: `打开${APPLE_STYLE_VIEW_TITLE}`,

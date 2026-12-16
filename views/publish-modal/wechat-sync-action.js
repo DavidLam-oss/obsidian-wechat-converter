@@ -1,7 +1,7 @@
 /*
 ## 核心功能
 
-实现发布弹窗中的 wechat sync action 交互能力。
+组装可复用的微信草稿服务并处理发布弹窗交互。
 
 ## 输入
 
@@ -9,7 +9,7 @@
 
 ## 输出
 
-输出 `wechatSyncActionMethods`，用于微信、飞书或多平台发布流程的 UI 编排。
+输出 `wechatSyncActionMethods` 和 `createViewDraftService`，供发布弹窗与禁用目录清理的自动化流程复用。
 
 ## 定位
 
@@ -42,6 +42,43 @@ import { syncStickerDraft } from '../../services/wechat-sync.js';
 
 const WECHAT_SYNC_SUCCESS_NOTICE = '同步成功！请前往微信公众号后台草稿箱查看';
 const WECHAT_UPDATE_SUCCESS_NOTICE = '更新成功！微信草稿已更新';
+
+/**
+ * @param {AppleStyleViewContract} view
+ * @param {WechatAccountLike} account
+ * @param {'native' | 'ai'} layoutMode
+ * @param {{ allowCleanup?: boolean }} [options]
+ * @returns {WechatSyncServiceLike}
+ */
+export function createViewDraftService(view, account, layoutMode, { allowCleanup = true } = {}) {
+  if (!view.videoUploadCache) {
+    view.videoUploadCache = new Map();
+  }
+
+  return /** @type {WechatSyncServiceLike} */ (createWechatSyncService({
+    createApi: (appId, appSecret, proxyUrl) => new WechatAPI(appId, appSecret, proxyUrl, view.plugin.settings.clientId),
+    srcToBlob: (src) => view.srcToBlob(String(src || '')),
+    coverUploadCache: view.coverUploadCache,
+    videoUploadCache: view.videoUploadCache,
+    processAllImages: (html, api, progressCallback, options) => view.processAllImages(String(html || ''), api, progressCallback, options),
+    processMathFormulas: (html, api, progressCallback) => view.processMathFormulas(
+      String(html || ''),
+      api,
+      progressCallback,
+      {
+        cacheNamespace: account.id || '',
+        themeContext: view.buildMathCacheContext?.({ layoutMode }) || '',
+        width: 800,
+      },
+    ),
+    prepareHtmlForDraft: (html) => view.prepareHtmlForWechatDraft(String(html || ''), { layoutMode }),
+    cleanHtmlForDraft: (html) => view.cleanHtmlForDraft(String(html || '')),
+    cleanupConfiguredDirectory: allowCleanup
+      ? (file) => view.cleanupConfiguredDirectory(isRecord(file) ? /** @type {TFileLike} */ (file) : null)
+      : () => Promise.resolve(null),
+    getFirstImageFromArticle: () => view.getFirstImageFromArticle(),
+  }));
+}
 
 /** @type {WechatSyncActionMethodsContract & ThisType<AppleStyleViewContract>} */
 const wechatSyncActionMethods = {
@@ -82,33 +119,7 @@ async onSyncToWechat() {
   }
 
   try {
-    if (!this.videoUploadCache) {
-      this.videoUploadCache = new Map();
-    }
-
-    const syncService = /** @type {WechatSyncServiceLike} */ (createWechatSyncService({
-      createApi: (appId, appSecret, proxyUrl) => new WechatAPI(appId, appSecret, proxyUrl, this.plugin.settings.clientId),
-      srcToBlob: (src) => this.srcToBlob(String(src || '')),
-      coverUploadCache: this.coverUploadCache,
-      videoUploadCache: this.videoUploadCache,
-      processAllImages: (html, api, progressCallback, options) => this.processAllImages(String(html || ''), api, progressCallback, options),
-      processMathFormulas: (html, api, progressCallback) => this.processMathFormulas(
-        String(html || ''),
-        api,
-        progressCallback,
-        {
-          cacheNamespace: account.id || '',
-          themeContext: this.buildMathCacheContext?.({ layoutMode: exportSource.layoutMode }) || '',
-          width: 800,
-        },
-      ),
-      prepareHtmlForDraft: (html) => this.prepareHtmlForWechatDraft(String(html || ''), {
-        layoutMode: exportSource.layoutMode,
-      }),
-      cleanHtmlForDraft: (html) => this.cleanHtmlForDraft(String(html || '')),
-      cleanupConfiguredDirectory: (file) => this.cleanupConfiguredDirectory(isRecord(file) ? /** @type {TFileLike} */ (file) : null),
-      getFirstImageFromArticle: () => this.getFirstImageFromArticle(),
-    }));
+    const syncService = createViewDraftService(this, account, exportSource.layoutMode);
 
     const result = await syncService.syncToDraft({
       account,

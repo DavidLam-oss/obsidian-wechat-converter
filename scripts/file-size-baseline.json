@@ -22,16 +22,16 @@
     "views/settings/multi-platform-tab.js": 904
   },
   "generatedBytes": {
-    "main.js": 2230000,
+    "main.js": 2231000,
     "services/ai-layout-runtime/generated-skills.js": 52200,
     "services/generated-embedded-deps.js": 428120,
     "styles.css": 302000
   },
   "waivers": {
     "main.js": {
-      "max": 2230000,
-      "reason": "卡片模式新增小红书图文笔记草稿目标：移动端提示与拦截、18 页/20 字/1000 字分目标校验、逐页资产编码与 24/36 MiB 预算、图卡连接复核与任务状态入口。",
-      "date": "2026-12-15"
+      "max": 2231000,
+      "reason": "#71 新增桌面 CLI 草稿命令、默认账号授权、一次性预检及断线防重，构建产物超出原上限 508 字节。",
+      "date": "2026-12-16"
     },
     "services/ai-layout-runtime/generated-skills.js": {
       "max": 52200,

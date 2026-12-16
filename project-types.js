@@ -9,7 +9,7 @@
 
 ## 输出
 
-提供视图、设置、AI 编排、同步和渲染边界的全局 JSDoc 类型合同。
+提供视图、设置、桌面 CLI、AI 编排、同步写入前检查和渲染边界的全局 JSDoc 类型合同。
 
 ## 定位
 
@@ -85,7 +85,7 @@
  * @typedef {{ src?: string, message?: string, [key: string]: unknown }} VideoUploadFailureLike
  * @typedef {{ code?: string, message?: string, value?: string }} DraftContentIssueLike
  * @typedef {{ cleanupResult?: CleanupResultLike, imageUploadFailures?: ImageUploadFailureLike[], videoUploadFailures?: VideoUploadFailureLike[], placeholderImageSources?: string[], draftWarnings?: DraftContentIssueLike[], mediaId?: string, isUpdate?: boolean, draftIndex?: number, [key: string]: unknown }} WechatDraftSyncResultLike
- * @typedef {{ account: WechatAccountLike, proxyUrl?: string, currentHtml: string, activeFile?: TFileLike | null, publishMeta?: Record<string, unknown> | null, sessionTitle?: string, sessionCoverBase64?: string, sessionThumbMediaId?: string, sessionDigest?: string, draftMediaId?: string, draftIndex?: number, onStatus?: (stage: string) => void, onVideoProgress?: (current: number, total: number) => void, onImageProgress?: (current: number, total: number) => void, onMathProgress?: (current: number, total: number) => void }} WechatSyncToDraftOptionsLike
+ * @typedef {{ account: WechatAccountLike, proxyUrl?: string, currentHtml: string, activeFile?: TFileLike | null, publishMeta?: Record<string, unknown> | null, sessionTitle?: string, sessionCoverBase64?: string, sessionThumbMediaId?: string, sessionDigest?: string, draftMediaId?: string, draftIndex?: number, beforeDraftWrite?: () => Promise<void>, onStatus?: (stage: string) => void, onVideoProgress?: (current: number, total: number) => void, onImageProgress?: (current: number, total: number) => void, onMathProgress?: (current: number, total: number) => void }} WechatSyncToDraftOptionsLike
  * @typedef {{ syncToDraft: (options: WechatSyncToDraftOptionsLike) => Promise<WechatDraftSyncResultLike> }} WechatSyncServiceLike
  * @typedef {{ mediaId?: string, fingerprint?: string, [key: string]: unknown }} CoverCacheEntry
  * @typedef {{ url?: string, [key: string]: unknown }} ImageCacheEntry
@@ -102,7 +102,7 @@
  * @typedef {{ updateConfig?: (values: Record<string, unknown>) => void, reinit?: () => void, initMarkdownIt?: () => Promise<void> }} ConverterRuntimeLike
  * @typedef {{ renderForPreview: (markdown: string, context: { sourcePath: string, settings: PluginSettingsLike }) => Promise<string> }} RenderPipelineLike
  * @typedef {{ updateAiToolbarState?: () => void, refreshAiLayoutPanel?: () => void }} ConverterViewRefreshLike
- * @typedef {PluginBaseLike & { settings: PluginSettingsLike, obsidianApi?: ObsidianApiLike, _wechatSyncBridgeService?: WechatSyncBridgeServiceLike, _wechatSyncBridgeCacheKey?: string, _lastSaveSettingsErrorAt?: number, _customCssPreviewNoticeTimer?: number, openConverter: () => Promise<void>, openExternalUrl?: (url: string) => boolean, getConverterView?: () => unknown, scheduleCustomCssPreviewNotice?: () => boolean, getWechatSyncBridgeService?: () => WechatSyncBridgeServiceLike, saveSettings: () => Promise<boolean>, getArticleLayoutState?: (sourcePath: string, selection?: AiLayoutSelectionLike | Record<string, unknown>) => AiLayoutStateLike | null, saveArticleLayoutState?: (sourcePath: string, nextState: AiLayoutStateLike | Record<string, unknown>, selection?: AiLayoutSelectionLike | Record<string, unknown>) => Promise<AiLayoutStateLike | null> }} AppleStylePluginLike
+ * @typedef {PluginBaseLike & { settings: PluginSettingsLike, obsidianApi?: ObsidianApiLike, _wechatSyncBridgeService?: WechatSyncBridgeServiceLike, _wechatSyncBridgeCacheKey?: string, _lastSaveSettingsErrorAt?: number, _customCssPreviewNoticeTimer?: number, openConverter: () => Promise<void>, openExternalUrl?: (url: string) => boolean, getConverterView?: () => unknown, scheduleCustomCssPreviewNotice?: () => boolean, getWechatSyncBridgeService?: () => WechatSyncBridgeServiceLike, registerCliHandler?: import('obsidian').Plugin['registerCliHandler'], saveSettings: (draft?: PluginSettingsLike, options?: { intent?: object, isMigration?: boolean, isSafeModeOverride?: boolean }) => Promise<{success: boolean, reason?: string}>, getArticleLayoutState?: (sourcePath: string, selection?: AiLayoutSelectionLike | Record<string, unknown>) => AiLayoutStateLike | null, saveArticleLayoutState?: (sourcePath: string, nextState: AiLayoutStateLike | Record<string, unknown>, selection?: AiLayoutSelectionLike | Record<string, unknown>) => Promise<AiLayoutStateLike | null> }} AppleStylePluginLike
  * @typedef {{ settings?: PluginSettingsLike | Record<string, unknown> }} PluginWithSettingsLike
  * @typedef {{ setDestructive?: () => unknown, setWarning?: () => unknown }} ButtonCompatLike
  * @typedef {{ renderSettingsContent?: () => void, [key: string]: unknown }} SettingTabCompatLike

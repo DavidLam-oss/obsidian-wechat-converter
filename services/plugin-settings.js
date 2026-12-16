@@ -1,7 +1,7 @@
 /*
 ## 核心功能
 
-归一化和维护插件设置相关的 plugin settings 能力。
+归一化插件设置，校验本机 CLI 草稿授权与默认公众号的绑定。
 
 ## 输入
 
@@ -129,6 +129,9 @@ export function createDefaultSettings() {
     normalizeChinesePunctuation: true,
     wechatAccounts: [],
     defaultAccountId: '',
+    agentDraftAccountId: '',
+    agentDraftAppId: '',
+    agentDraftPending: null,
     proxyUrl: '',
     clientId: '',
     draftCache: createEmptyDraftCache(),
@@ -261,6 +264,18 @@ export function normalizeLoadedSettings(loadedData, options = {}) {
     }
     return nextAccount;
   });
+
+  const { agentDraftAccountId, agentDraftAppId } = settings;
+  if ((agentDraftAccountId !== '' || agentDraftAppId !== '') && !(
+    typeof agentDraftAccountId === 'string' && agentDraftAccountId.trim() &&
+    typeof agentDraftAppId === 'string' && agentDraftAppId.trim() &&
+    agentDraftAccountId === settings.defaultAccountId &&
+    settings.wechatAccounts.some(account => account.id === agentDraftAccountId && account.appId === agentDraftAppId)
+  )) {
+    settings.agentDraftAccountId = '';
+    settings.agentDraftAppId = '';
+    didMigrate = true;
+  }
 
   const currentTemplate = normalizeVaultPath(settings.cleanupDirTemplate || '');
   const legacyRootDir = normalizeVaultPath(settings.cleanupRootDir || '');
