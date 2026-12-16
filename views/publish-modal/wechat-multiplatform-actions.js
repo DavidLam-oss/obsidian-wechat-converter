@@ -1,7 +1,7 @@
 /*
 ## 核心功能
 
-实现发布弹窗中的 wechat multiplatform actions 交互能力。
+展示多平台投递回执，区分已投递、需核对和额度跳过。
 
 ## 输入
 
@@ -174,6 +174,8 @@ showWechatsyncEnqueueAcceptedModal({
   );
   const skippedPlatformSet = new Set(skippedPlatformIds);
   const publishedPlatformSet = new Set(publishedPlatformIds);
+  const needsCheck = (item) => toRecord(item).needsVerification === true || toRecord(item).status === 'needs_verification';
+  const unverified = Array.isArray(task?.platforms) && task.platforms.some(needsCheck);
   if (typeof getObsidianModalClass() !== 'function') {
     const syncIdText = taskId ? `（任务 ${taskId}）` : '';
     const fallbackText = usedFallbackSend ? '当前插件未提供任务 ID，' : '';
@@ -194,7 +196,7 @@ showWechatsyncEnqueueAcceptedModal({
   modal.modalEl?.addClass('wechat-multiplatform-shell');
 
   const summary = modal.contentEl.createDiv({
-    cls: `wechat-multiplatform-result-summary ${skippedPlatformIds.length ? 'is-warning' : 'is-success'}`,
+    cls: `wechat-multiplatform-result-summary ${skippedPlatformIds.length || unverified ? 'is-warning' : 'is-success'}`,
   });
   const multiPlatformSettings = normalizeMultiPlatformSyncSettings(this.plugin.settings.multiPlatformSync);
   const platformCatalog = getAvailableWechatsyncPlatforms(multiPlatformSettings);
@@ -227,7 +229,7 @@ showWechatsyncEnqueueAcceptedModal({
   });
   summary.createEl('p', {
     text: skippedPlatformIds.length
-      ? `已发布到：${formatPlatformNames(publishedPlatformIds)}。跳过 ${skippedPlatformIds.length} 个超出今日额度的平台：${formatPlatformNames(skippedPlatformIds)}。升级 Pro 可发布到全部平台。`
+      ? `已投递到：${formatPlatformNames(publishedPlatformIds)}。跳过 ${skippedPlatformIds.length} 个超出今日额度的平台：${formatPlatformNames(skippedPlatformIds)}。升级 Pro 可发布到全部平台。`
       : (taskId
         ? 'Obsidian 已完成投递，不会长时间等待所有平台完成。后续草稿链接、失败原因和重试请在浏览器插件任务窗口里查看。'
         : '当前插件版本没有返回任务 ID。文章已发送，请在浏览器插件历史记录中查看最近任务。'),
@@ -279,9 +281,11 @@ showWechatsyncEnqueueAcceptedModal({
     if (!platformId) continue;
     const platformName = typeof itemRecord.name === 'string' ? itemRecord.name : (platformById.get(platformId)?.name || platformId);
     const row = list.createDiv({ cls: 'wechat-multiplatform-result-row' });
-    row.createEl('div', { text: '已投递', cls: 'wechat-multiplatform-result-pill' });
+    const uncertain = needsCheck(item);
+    row.createEl('div', { text: uncertain ? '待核对' : '已投递', cls: `wechat-multiplatform-result-pill${uncertain ? ' is-warning' : ''}` });
     const body = row.createDiv({ cls: 'wechat-multiplatform-result-body' });
     body.createEl('div', { text: platformName, cls: 'wechat-multiplatform-result-name' });
+    if (uncertain) body.createEl('div', { text: '请先核对目标平台草稿箱，避免重复投递。', cls: 'wechat-multiplatform-result-detail' });
   }
 
   for (const platformItem of sortPlatformItems(skippedPlatformIds)) {

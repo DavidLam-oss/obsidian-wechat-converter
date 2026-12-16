@@ -1,7 +1,7 @@
 /*
 ## 核心功能
 
-覆盖多平台发布请求的额度策略、Pro 状态和 Bridge 结果处理。
+覆盖多平台发布的 X 方式、额度策略、Pro 状态和 Bridge 结果处理。
 
 ## 输入
 
@@ -36,6 +36,53 @@ describe('multi-platform modal publish policy', () => {
 
   beforeEach(() => {
     modalCapture = installModalCapture();
+  });
+
+  it.each(['auto', 'thread', 'article', 'legacy'])('sends the single X target in %s mode', async (mode) => {
+    const bridge = {
+      getActiveClientDescriptor: () => ({ capabilities: mode === 'legacy' ? {} : { xPublishMode: true } }),
+      enqueueSyncArticle: vi.fn().mockResolvedValue({ accepted: true, syncId: 'x-id' }),
+    };
+    const view = makeView({ selectedPlatforms: ['x'], bridge });
+    view.plugin.settings.multiPlatformSync.connection.capabilities = { xPublishMode: true };
+    await view.showMultiPlatformSyncModal();
+    const content = modalCapture.getLastModal().contentEl;
+    const select = content.querySelector('.wechat-x-publish-mode');
+    if (mode === 'legacy') {
+      expect(select).toBeNull();
+    } else {
+      expect(select.value).toBe('auto');
+      const checkbox = content.querySelector('input[value="x"]');
+      checkbox.checked = false;
+      checkbox.dispatchEvent(new Event('change'));
+      expect(select.parentElement.hidden).toBe(true);
+      checkbox.checked = true;
+      checkbox.dispatchEvent(new Event('change'));
+      expect(select.parentElement.hidden).toBe(false);
+      select.value = mode;
+    }
+    await content.querySelector('.wechat-modal-buttons .mod-cta').onclick();
+    const payload = bridge.enqueueSyncArticle.mock.calls[0][0];
+    expect(payload.platforms).toEqual(['x']);
+    if (mode === 'legacy') expect(payload).not.toHaveProperty('xPublishMode');
+    else expect(payload.xPublishMode).toBe(mode);
+  });
+
+  it('keeps X controls available for manual choice when automatic detection is uncertain', async () => {
+    const bridge = {
+      getActiveClientDescriptor: () => ({ capabilities: { xPublishMode: true } }),
+      enqueueSyncArticle: vi.fn().mockRejectedValueOnce(new Error('无法确认 X 长文权限')).mockResolvedValueOnce({ accepted: true }),
+    };
+    const view = makeView({ selectedPlatforms: ['x'], bridge });
+    await view.showMultiPlatformSyncModal();
+    const modal = modalCapture.getLastModal();
+    const button = modal.contentEl.querySelector('.wechat-modal-buttons .mod-cta');
+    await button.onclick();
+    expect(modalCapture.getLastModal()).toBe(modal);
+    expect(button.disabled).toBe(false);
+    modal.contentEl.querySelector('.wechat-x-publish-mode').value = 'thread';
+    await button.onclick();
+    expect(bridge.enqueueSyncArticle).toHaveBeenLastCalledWith(expect.objectContaining({ xPublishMode: 'thread' }));
   });
 
   it('passes truncate quotaPolicy and shows quota modal when the extension blocks the task', async () => {

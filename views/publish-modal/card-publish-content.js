@@ -2,7 +2,7 @@
 ## 核心功能
 
 卡片发布弹窗的纯 DOM 层：顶部发布目标 tab（微信公众号 / 小红书）、
-账号、标题、配文、页面选择、局部 publishSelection、单一进度、错误、uncertain 确认与成功态。
+账号、标题、配文、页面选择、单一进度、错误，以及图文投递结果核对与草稿确认。
 
 ## 输入
 
@@ -87,7 +87,7 @@ function setProgressWidth(el, width) {
  *   defaults: { title: string, content: string, titleSource?: string, contentSource?: string },
  *   initialSelection: string[],
  *   initialUncertain?: boolean,
- *   initialPending?: { message: string } | null,
+ *   initialPending?: { message: string, syncId: string } | null,
  *   onSubmit: (values: Record<string, any>, controller: any) => Promise<void>|void,
  * }} options
  */
@@ -598,22 +598,17 @@ export function renderCardPublishContent(view, options) {
     setState('uncertain', '');
   }
 
-  function setPending(message) {
+  function setPending(message, accepted = true) {
     uncertainCheck.checked = false;
     pendingConfirmed = false;
-    uncertainTitle.textContent = '任务已投递，结果待核对';
+    setState('pending', message);
+    uncertainTitle.textContent = accepted ? '任务已投递，结果待核对' : '投递结果待核对';
     uncertainDescription.textContent = '请查看浏览器插件任务或目标平台草稿箱。状态确认前不要重复投递。';
     uncertainLabel.querySelector('span')?.setText?.('我已核对，确认尚未创建草稿，允许重新投递');
     uncertainBox.classList.add('is-visible');
     errorBox.textContent = '';
     errorBox.classList.remove('is-visible');
-    progressPanel.classList.remove('is-active');
     progressPanel.classList.add('is-visible');
-    status.classList.add('is-visible');
-    status.dataset.state = 'pending';
-    status.textContent = String(message || '任务已投递，请核对结果。');
-    state = 'pending';
-    updateValidation();
   }
 
   function setFailed(message) {
@@ -669,7 +664,7 @@ export function renderCardPublishContent(view, options) {
     uncertainBox.classList.add('is-visible');
     progressPanel.classList.remove('is-visible');
   }
-  if (initialPending) setPending(initialPending.message);
+  if (initialPending) setPending(initialPending.message, Boolean(initialPending.syncId));
   updateValidation();
   renderTarget();
   return controller;

@@ -1,7 +1,7 @@
 /*
 ## 核心功能
 
-覆盖 multi platform modal 相关行为的 Vitest 测试用例。
+覆盖多平台弹窗和待核对回执。
 
 ## 输入
 
@@ -377,6 +377,16 @@ describe('AppleStyleView - showMultiPlatformSyncModal platform rows', () => {
 
     expect(hint.textContent).toContain('已选 5 个平台');
     expect(hint.textContent).toContain('超出部分会自动跳过');
+  });
+
+  it('warns about uncertain drafts instead of suggesting another submission', () => {
+    makeView().showWechatsyncEnqueueAcceptedModal({
+      syncId: 'uncertain', platforms: ['x'],
+      task: { platforms: [{ platform: 'x', status: 'needs_verification' }] },
+    });
+    const content = modalCapture.getLastModal().contentEl;
+    expect(content.textContent).toContain('待核对');
+    expect(content.textContent).toContain('避免重复投递');
   });
 
   it('shows skipped platforms in the accepted task modal when quota truncates the request', () => {

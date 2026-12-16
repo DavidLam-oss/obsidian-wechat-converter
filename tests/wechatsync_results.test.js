@@ -1,7 +1,7 @@
 /*
 ## 核心功能
 
-覆盖 wechatsync results 相关行为的 Vitest 测试用例。
+覆盖平台目录、X 短推和长文兼容性及发布结果。
 
 ## 输入
 
@@ -46,6 +46,12 @@ import {
 } from '../services/wechatsync-results.js';
 
 describe('Wechatsync result helpers', () => {
+  it('shares one X target for article and thread modes', () => {
+    const short = getFallbackWechatsyncPlatforms().find(item => item.id === 'x');
+    expect(short).toMatchObject({ homepage: 'https://x.com/compose/post', capabilities: [] });
+    expect(buildWechatsyncPlatformCatalog({ supportedPlatforms: [short], authSnapshotPlatforms: [short] })
+      .map(item => item.id)).toEqual(['x']);
+  });
   it('normalizes extension platform auth fields and excludes WeChat', () => {
     expect(normalizeWechatsyncPlatform({
       id: 'zhihu',

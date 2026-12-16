@@ -1,7 +1,7 @@
 /*
 ## 核心功能
 
-实现浏览器发布助手桥接的 wechatsync bridge 能力。
+桥接浏览器发布助手，按当前连接能力发送 X 发布方式和图文笔记，标记回执丢失。
 
 ## 输入
 
@@ -90,7 +90,7 @@ const MAX_CONNECTED_CLIENT_REGISTRY = 20;
  * @typedef {{ timeoutMs?: number }} BridgeRequestOptionsLike
  * @typedef {{ forceRefresh?: boolean, timeoutMs?: number }} BridgeListPlatformsOptionsLike
  * @typedef {{ timeoutMs?: number }} BridgeTimeoutOptionsLike
- * @typedef {{ platforms?: unknown, title?: unknown, markdown?: unknown, content?: unknown, desc?: unknown, publishFormat?: 'article'|'image_note', cover?: unknown, coverThumbnail?: unknown, assets?: unknown, quotaPolicy?: unknown, timeoutMs?: number, source?: string }} BridgeArticleOptionsLike
+ * @typedef {{ platforms?: unknown, title?: unknown, markdown?: unknown, content?: unknown, desc?: unknown, publishFormat?: 'article'|'image_note', xPublishMode?: 'auto'|'thread'|'article', cover?: unknown, coverThumbnail?: unknown, assets?: unknown, quotaPolicy?: unknown, timeoutMs?: number, source?: string }} BridgeArticleOptionsLike
  * @typedef {{ WebSocketServer?: WebSocketServerCtorLike | null, http?: BridgeHttpModuleLike | null, httpLoader?: () => Promise<BridgeHttpModuleLike | null>, port?: number, token?: string, requestTimeoutMs?: number, connectTimeoutMs?: number, helloTimeoutMs?: number, allowRemote?: boolean, originAllowlist?: Array<string | RegExp> | null, serverVersion?: string, logger?: BridgeLoggerLike, idFactory?: () => string, connectionIdFactory?: () => string, onClientRegistryChange?: ((clients: ConnectedClientLike[]) => void) | null, onPairingRegistryChange?: ((registry: { pairedClients: PairedClientLike[], pendingClients: PendingPairingLike[] }) => void) | null, initialConnectedClients?: ConnectedClientLike[], initialPairedClients?: PairedClientLike[], initialPendingClients?: PendingPairingLike[], maxClients?: number }} BridgeServiceOptionsLike
  */
 
@@ -638,6 +638,17 @@ function createWechatSyncBridgeService(options = {}) {
     pendingConnections.delete(connectionId);
   }
 
+  /** @param {BridgeSessionLike} session */
+  function interruptRequests(session, reason = '') {
+    for (const [id, pending] of session.pendingRequests) {
+      clearBridgeTimeout(pending.timeout);
+      const error = new Error(reason || `Request cancelled: ${id}`);
+      if (pending.method === 'enqueueSyncArticle') Object.assign(error, { state: 'uncertain' });
+      pending.reject(error);
+    }
+    session.pendingRequests.clear();
+  }
+
   /**
    * @param {PendingConnectionLike} pending
    * @param {BridgeHelloLike} hello
@@ -662,11 +673,7 @@ function createWechatSyncBridgeService(options = {}) {
       });
       closeWs(existing.ws, 'hello_takeover');
       connectionIdToInstanceId.delete(existing.connectionId);
-      for (const [, req] of existing.pendingRequests.entries()) {
-        clearBridgeTimeout(req.timeout);
-        req.reject(createReadableBridgeError(new Error('Session replaced by reconnect.')));
-      }
-      existing.pendingRequests.clear();
+      interruptRequests(existing, 'Session replaced by reconnect.');
       sessions.delete(instanceId);
     }
 
@@ -919,11 +926,7 @@ function createWechatSyncBridgeService(options = {}) {
         connectionIdToInstanceId.delete(connectionId);
         const session = sessions.get(instanceId);
         if (session) {
-          for (const [, req] of session.pendingRequests.entries()) {
-            clearBridgeTimeout(req.timeout);
-            req.reject(createReadableBridgeError(new Error('Extension disconnected.')));
-          }
-          session.pendingRequests.clear();
+          interruptRequests(session, 'Extension disconnected.');
           sessions.delete(instanceId);
           markClientDisconnected(instanceId);
           debug('Session disconnected', { connectionId, extensionInstanceId: instanceId });
@@ -1122,11 +1125,7 @@ function createWechatSyncBridgeService(options = {}) {
 
   async function stop() {
     for (const session of sessions.values()) {
-      for (const [id, req] of session.pendingRequests.entries()) {
-        clearBridgeTimeout(req.timeout);
-        req.reject(new Error(`Request cancelled: ${id}`));
-      }
-      session.pendingRequests.clear();
+      interruptRequests(session);
       closeWs(session.ws, 'stop');
     }
     sessions.clear();
@@ -1321,27 +1320,32 @@ function createWechatSyncBridgeService(options = {}) {
   }
 
   /** @param {BridgeArticleOptionsLike} options */
-  function syncArticle({ platforms, title, markdown, content, desc, publishFormat, cover, coverThumbnail, assets, quotaPolicy, timeoutMs = DEFAULT_SYNC_REQUEST_TIMEOUT_MS }) {
-    const article = buildWechatsyncArticle({ title, markdown, content, desc, publishFormat, cover, coverThumbnail, assets });
+  function articleParams(options) {
+    const { platforms, quotaPolicy, xPublishMode } = options;
+    const useXMode = xPublishMode !== undefined && Array.isArray(platforms) && platforms.includes('x');
+    if (useXMode && getActiveClientDescriptor()?.capabilities.xPublishMode !== true) throw new Error('当前浏览器插件不支持选择 X 发布方式，请重新打开发布弹窗。');
     /** @type {Record<string, unknown>} */
-    const params = { platforms, article };
-    // SPEC-3 (Extension >= 2.8.0): quotaPolicy is forwarded so the
-    // extension can choose between 'block' (default; old behavior) and
-    // 'truncate' (auto-shrink to remaining free quota). Older extensions
-    // ignore the field, so this is fully backwards-compatible.
-    if (quotaPolicy === 'block' || quotaPolicy === 'truncate') {
-      params.quotaPolicy = quotaPolicy;
-    }
-    return request('syncArticle', params, { timeoutMs });
+    const params = { platforms, article: buildWechatsyncArticle({ ...options, xPublishMode: useXMode ? xPublishMode : undefined }) };
+    if (quotaPolicy === 'block' || quotaPolicy === 'truncate') params.quotaPolicy = quotaPolicy;
+    return params;
   }
 
   /** @param {BridgeArticleOptionsLike} options */
-  function enqueueSyncArticle({ platforms, title, markdown, content, desc, publishFormat, cover, coverThumbnail, assets, source = 'obsidian', quotaPolicy, timeoutMs = 10000 }) {
-    const article = buildWechatsyncArticle({ title, markdown, content, desc, publishFormat, cover, coverThumbnail, assets });
-    /** @type {Record<string, unknown>} */
-    const params = { platforms, source, article };
-    if (quotaPolicy === 'block' || quotaPolicy === 'truncate') {
-      params.quotaPolicy = quotaPolicy;
+  function syncArticle(options) {
+    if (options.publishFormat === 'image_note') return Promise.reject(new Error('图文笔记必须使用异步任务接口。'));
+    const { timeoutMs = DEFAULT_SYNC_REQUEST_TIMEOUT_MS } = options;
+    return request('syncArticle', articleParams(options), { timeoutMs });
+  }
+
+  /** @param {BridgeArticleOptionsLike} options */
+  function enqueueSyncArticle(options) {
+    const { source = 'obsidian', timeoutMs = options.xPublishMode === 'auto' ? 90000 : 10000 } = options;
+    const params = { ...articleParams(options), source };
+    if (options.publishFormat === 'image_note') {
+      if (getActiveClientDescriptor()?.capabilities.xiaohongshuImageNote !== true) {
+        return Promise.reject(new Error('当前连接的浏览器插件不支持小红书图文任务。'));
+      }
+      return requestInternal('enqueueSyncArticle', params, { timeoutMs });
     }
     return requestWithMethodFallback('enqueueSyncArticle', 'enqueue_sync_article', params, { timeoutMs });
   }
@@ -1388,14 +1392,9 @@ function createWechatSyncBridgeService(options = {}) {
   }
 
   /** @param {BridgeArticleOptionsLike} options */
-  function sendArticle({ platforms, title, markdown, content, desc, publishFormat, cover, coverThumbnail, assets, quotaPolicy }) {
-    const article = buildWechatsyncArticle({ title, markdown, content, desc, publishFormat, cover, coverThumbnail, assets });
-    /** @type {Record<string, unknown>} */
-    const params = { platforms, article };
-    if (quotaPolicy === 'block' || quotaPolicy === 'truncate') {
-      params.quotaPolicy = quotaPolicy;
-    }
-    return send('syncArticle', params);
+  function sendArticle(options) {
+    if (options.publishFormat === 'image_note') return Promise.reject(new Error('图文笔记必须使用异步任务接口。'));
+    return send('syncArticle', articleParams(options));
   }
 
   async function getStatus() {

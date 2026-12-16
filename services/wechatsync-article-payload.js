@@ -5,7 +5,7 @@
 
 ## 输入
 
-标题、Markdown/HTML、配文、发布格式、封面、资产列表与可选封面缩略图。
+标题、Markdown/HTML、配文、发布格式、X 发布方式、封面、资产列表与可选封面缩略图。
 
 ## 输出
 
@@ -26,7 +26,7 @@ bridge 协议使用的 article 对象；不读写设置、不发起网络请求�
 */
 
 /**
- * @param {{ title?: unknown, markdown?: unknown, content?: unknown, desc?: unknown, publishFormat?: 'article'|'image_note', cover?: unknown, coverThumbnail?: unknown, assets?: unknown }} options
+ * @param {{ title?: unknown, markdown?: unknown, content?: unknown, desc?: unknown, publishFormat?: 'article'|'image_note', xPublishMode?: 'auto'|'thread'|'article', cover?: unknown, coverThumbnail?: unknown, assets?: unknown }} options
  * @returns {Record<string, unknown>}
  */
 export function buildWechatsyncArticle({
@@ -35,6 +35,7 @@ export function buildWechatsyncArticle({
   content,
   desc,
   publishFormat,
+  xPublishMode,
   cover,
   coverThumbnail,
   assets,
@@ -43,5 +44,6 @@ export function buildWechatsyncArticle({
     ? { title, desc, publishFormat, cover, assets }
     : { title, markdown, content, cover, assets, ...(publishFormat === 'article' ? { publishFormat } : {}) };
   if (coverThumbnail) article.coverThumbnail = coverThumbnail;
+  if (publishFormat !== 'image_note' && xPublishMode !== undefined) article.xPublishMode = xPublishMode;
   return article;
 }

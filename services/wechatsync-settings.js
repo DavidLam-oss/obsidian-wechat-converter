@@ -1,7 +1,7 @@
 /*
 ## 核心功能
 
-实现浏览器发布助手桥接的 wechatsync settings 能力。
+规范浏览器插件连接设置和能力声明，包括 X 发布方式选择。
 
 ## 输入
 
@@ -232,6 +232,7 @@ export function normalizeWechatSyncCapabilities(value = {}) {
   const knownKeys = [
     'enqueueSyncArticle',
     'xiaohongshuImageNote',
+    'xPublishMode',
     'listSupportedPlatforms',
     'checkAuth',
     'getSyncTask',

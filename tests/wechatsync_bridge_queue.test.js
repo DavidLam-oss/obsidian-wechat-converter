@@ -1,7 +1,7 @@
 /*
 ## 核心功能
 
-覆盖 Wechatsync bridge 队列入站、任务查询、兼容降级、错误分类和短暂故障重试。
+覆盖 Wechatsync bridge 队列入站、X 方式序列化、任务查询、兼容降级、错误分类和短暂故障重试。
 
 ## 输入
 
@@ -322,6 +322,26 @@ describe('Wechatsync bridge queue operations and recovery', () => {
       accepted: true,
       syncId: 'extension-sync-1',
     });
+  });
+
+  it('serializes X mode inside article only for the X target', async () => {
+    const port = await getFreePort();
+    const service = createWechatSyncBridgeService({ WebSocketServer, http, port, token: 'x-mode-test' });
+    cleanup.push(service);
+    await service.start();
+    const requests = [];
+    const extension = await connectExtension(port, (message) => {
+      requests.push(message.params);
+      return { result: { accepted: true, syncId: 'x-id' } };
+    }, { token: 'x-mode-test', hello: { capabilities: { enqueueSyncArticle: true, xPublishMode: true } } });
+    cleanup.push(extension);
+    await service.waitForConnection(1000);
+    for (const platform of ['x', 'zhihu']) {
+      await service.enqueueSyncArticle({ platforms: [platform], title: 'X', markdown: 'text', xPublishMode: 'thread' });
+    }
+    expect(requests[0]).toMatchObject({ platforms: ['x'], article: { xPublishMode: 'thread' } });
+    expect(requests[0]).not.toHaveProperty('xPublishMode');
+    expect(requests[1].article).not.toHaveProperty('xPublishMode');
   });
 
   it('forwards coverThumbnail through enqueueSyncArticle when provided', async () => {

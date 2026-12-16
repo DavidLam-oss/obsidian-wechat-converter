@@ -1,7 +1,7 @@
 /*
 ## 核心功能
 
-实现发布弹窗中的 multi platform 交互能力。
+编排多平台投递，按当前浏览器插件能力和最终目标传递 X 发布方式。
 
 ## 输入
 
@@ -208,6 +208,7 @@ async function detectQuotaPolicySupport(bridge, cachedConnection = {}) {
 function resolvePublishModalCapabilities(view, cachedConnection = {}) {
   const cachedCapabilities = normalizeWechatSyncCapabilities(toRecord(cachedConnection.capabilities));
   delete cachedCapabilities.proLicensed;
+  delete cachedCapabilities.xPublishMode;
   const bridge = /** @type {BridgeLike} */ (view.plugin.getWechatSyncBridgeService());
   const activeClient = typeof bridge.getActiveClientDescriptor === 'function'
     ? bridge.getActiveClientDescriptor()
@@ -304,6 +305,7 @@ async function showMultiPlatformPublishModal(view, options = {}) {
   const {
     isBridgeReady,
     syncButton: syncBtn,
+    xModeSelect,
     selectedPlatforms,
     updateSyncButtonState,
   } = modalUi;
@@ -336,6 +338,7 @@ async function showMultiPlatformPublishModal(view, options = {}) {
     syncBtn.addClass?.('apple-btn-disabled');
     const sendStartedAt = Date.now();
     const requestedPlatformIds = Array.from(selectedPlatforms);
+    const xPublishMode = xModeSelect?.value;
     try {
       const bridge = view.plugin.getWechatSyncBridgeService();
       const [detectedCapabilities, effectivePolicy] = await Promise.all([
@@ -496,8 +499,10 @@ async function showMultiPlatformPublishModal(view, options = {}) {
           message: `免费版今日 ${platformTruncation.quotaLimit} 个平台额度已用完，明天 0:00 重置，或升级 Pro。`,
         };
       } else {
+        const xOptions = platformTruncation.platformIds.includes('x') && xPublishMode ? { xPublishMode } : {};
         try {
           result = toEnqueueResult(await bridge.enqueueSyncArticle({
+            ...xOptions,
             platforms: platformTruncation.platformIds,
             title,
             markdown,
@@ -513,6 +518,7 @@ async function showMultiPlatformPublishModal(view, options = {}) {
           usedFallbackSend = true;
           console.warn('[Wechatsync] enqueueSyncArticle unsupported, falling back to one-way syncArticle', enqueueError);
           result = toEnqueueResult(await bridge.sendArticle({
+            ...xOptions,
             platforms: platformTruncation.platformIds,
             title,
             markdown,
@@ -615,6 +621,11 @@ async function showMultiPlatformPublishModal(view, options = {}) {
     } catch (error) {
       notice.hide();
       const readableError = toReadableError(error);
+      if (xPublishMode === 'auto' && readableError.message?.includes('无法确认 X 长文权限')) {
+        new Notice(readableError.message, 10000);
+        xModeSelect?.focus();
+        return;
+      }
       console.error('[Wechatsync] enqueueSyncArticle failed', {
         elapsedMs: Date.now() - sendStartedAt,
         code: readableError.code,

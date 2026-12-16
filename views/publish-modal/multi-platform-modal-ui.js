@@ -1,7 +1,7 @@
 /*
 ## 核心功能
 
-渲染多平台发布弹窗的 UI，并维护弹窗内的平台选择状态。
+渲染多平台发布弹窗，维护平台勾选状态和当前任务的 X 发布方式。
 
 ## 输入
 
@@ -196,6 +196,15 @@ function renderMultiPlatformModalUI({
   const description = describeWechatsyncConnectionState(cachedConnectionRecord, { variant: 'modal' });
   renderWechatsyncConnectionStatusBar(modal.contentEl, description);
   const platformListEl = asElement(modal.contentEl.createDiv({ cls: 'wechat-multiplatform-list' }));
+  const xModeRow = isBridgeReady && publishModalCapabilities.xPublishMode === true && displayedPlatforms.some(platform => getPlatformId(platform) === 'x')
+    ? modal.contentEl.createEl('label', { text: 'X 发布方式 ' }) : null;
+  const xModeSelect = xModeRow?.createEl('select', { cls: 'dropdown wechat-x-publish-mode' });
+  if (xModeSelect) {
+    for (const [value, text] of [['auto', '自动选择'], ['thread', '串推 Thread'], ['article', '长文 Articles']]) {
+      xModeSelect.createEl('option', { text }).value = value;
+    }
+    xModeSelect.value = 'auto';
+  }
   const selectedPlatforms = new Set();
   console.debug('[Wechatsync] render cached platform state', {
     status: cachedConnectionRecord.status,
@@ -219,6 +228,7 @@ function renderMultiPlatformModalUI({
   };
 
   const updateSyncButtonState = () => {
+    if (xModeRow) xModeRow.hidden = !selectedPlatforms.has('x');
     syncButton.disabled = !isBridgeReady || selectedPlatforms.size === 0;
     if (syncButton.disabled) syncButton.addClass?.('apple-btn-disabled');
     else syncButton.removeClass?.('apple-btn-disabled');
@@ -337,6 +347,7 @@ function renderMultiPlatformModalUI({
     disabled: false,
     isBridgeReady,
     syncButton,
+    xModeSelect,
     selectedPlatforms,
     updateSyncButtonState,
   };

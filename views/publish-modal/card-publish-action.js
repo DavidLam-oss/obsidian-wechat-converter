@@ -2,7 +2,7 @@
 ## 核心功能
 
 卡片发布弹窗动作层：冻结发布上下文、组装默认值、驱动弹窗状态机、
-调用卡片发布桥接与草稿编排，并处理关闭/取消、版本校验、failed / canceled / uncertain 语义。
+调用卡片发布桥接与草稿编排，图文按当前连接投递，区分拒收、回执丢失和已接收任务。
 
 ## 输入
 
@@ -183,31 +183,34 @@ async sendCardImageNote(values = {}, context, pageIds, controller, attempt) {
     if (totalBytes > CARD_IMAGE_NOTE_MAX_TOTAL_BYTES) {
       throw new Error('本次卡片图片总大小超过 24 MiB，请减少页面后重试');
     }
+    const requestBytes = getCardImageNoteTransportBytes(assets, { title: input.title, desc: input.desc });
+    if (requestBytes > CARD_IMAGE_NOTE_MAX_TRANSPORT_BYTES) {
+      throw new Error(`图片请求约 ${(requestBytes / 1024 / 1024).toFixed(1)} MiB，超过本地安全上限 ${CARD_IMAGE_NOTE_MAX_TRANSPORT_BYTES / 1024 / 1024} MiB。请减页后重试。`);
+    }
     if (!this.isCardImageNoteSupported()) throw new Error('当前连接的浏览器插件已改变或不再支持图文草稿；未投递，请刷新后重试。');
-    const currentClient = bridge.getActiveClientDescriptor?.();
+    const currentBridge = this.plugin.getWechatSyncBridgeService();
+    const currentClient = currentBridge?.getActiveClientDescriptor?.();
     const currentConnectionId = String(currentClient?.connectionId || currentClient?.extensionInstanceId || '');
-    if (startingConnectionId && currentConnectionId !== startingConnectionId) {
+    if (currentBridge !== bridge || !startingConnectionId || currentConnectionId !== startingConnectionId) {
       throw new Error('浏览器插件连接已变更，未投递图文草稿；请确认当前浏览器后重试。');
     }
     attempt.status = 'enqueuing';
     controller?.setProgress?.({ stage: 'enqueuing', current: assets.length, total: assets.length });
-    const article = {
+    const result = await bridge.enqueueSyncArticle({
+      platforms: ['xiaohongshu'],
+      source: 'obsidian',
       publishFormat: 'image_note',
       title: input.title,
       desc: input.desc,
       assets,
       cover: `asset://${assets[0].id}`,
-    };
-    const requestBytes = getCardImageNoteTransportBytes(assets, { title: input.title, desc: input.desc });
-    if (requestBytes > CARD_IMAGE_NOTE_MAX_TRANSPORT_BYTES) {
-      throw new Error(`图片请求约 ${(requestBytes / 1024 / 1024).toFixed(1)} MiB，超过本地安全上限 ${CARD_IMAGE_NOTE_MAX_TRANSPORT_BYTES / 1024 / 1024} MiB。请减页后重试。`);
-    }
-    const result = await bridge.enqueueSyncArticle({
-      platforms: ['xiaohongshu'], article, source: 'obsidian',
-    }, { timeoutMs: 120000 });
+      timeoutMs: 120000,
+    });
     if (result?.accepted === false) throw new Error(String(result.message || '浏览器插件拒绝了图文任务。'));
-    const acceptedSyncId = String(result?.syncId || '').trim();
-    if (!acceptedSyncId) throw Object.assign(new Error('浏览器插件未返回任务 ID，请先检查其任务历史，勿直接重复发送。'), { state: 'uncertain' });
+    const acceptedSyncId = typeof result?.syncId === 'string' ? result.syncId.trim() : '';
+    if (result?.accepted !== true || !acceptedSyncId) {
+      throw Object.assign(new Error('浏览器插件未返回完整的任务回执。'), { state: 'uncertain' });
+    }
     attempt.status = 'pending';
     const pendingMessage = `已投递 ${assets.length} 张卡片，任务 ${acceptedSyncId}。这表示浏览器任务已接收，不代表草稿已保存。请在插件任务和小红书草稿箱核对，确认前勿重新投递。`;
     state.cardImageNotePending = {
@@ -226,22 +229,25 @@ async sendCardImageNote(values = {}, context, pageIds, controller, attempt) {
         ...currentSettings,
         recentTasks: [{ syncId: acceptedSyncId, title: input.title, platforms: ['xiaohongshu'], createdAt: Date.now() }, ...recentTasks].slice(0, 10),
       });
-      await this.plugin.saveSettings();
+      const saved = await this.plugin.saveSettings();
+      if (saved?.success === false) throw new Error('保存最近任务失败');
     } catch {
       new Notice('图文任务已投递，但记录本地最近任务失败；请在浏览器插件任务中查看结果。', 8000);
     }
   } catch (error) {
-    const uncertain = error?.state === 'uncertain';
+    const uncertain = error?.state === 'uncertain' || error?.code === 'BRIDGE_REQUEST_TIMEOUT';
     attempt.status = uncertain ? 'uncertain' : (error?.name === 'AbortError' ? 'canceled' : 'failed');
     if (uncertain) {
-      const message = `结果未知：${readableMessage(error)}请检查浏览器插件任务和小红书草稿箱后再决定是否重发。`;
+      const message = '未收到完整的任务回执，请先核对浏览器插件任务和小红书草稿箱，避免重复投递。';
       state.cardImageNotePending = {
         layoutKey: attempt.uncertainKey,
         syncId: '',
         title: String(values.title || ''),
         message,
       };
-      controller?.setPending?.(message);
+      controller?.setPending?.(message, false);
+      if (attempt.modalClosed) new Notice(message, 10000);
+      return;
     } else if (error?.name === 'AbortError') controller?.setCanceled?.('已取消图文投递，未提交到浏览器插件。');
     else controller?.setFailed?.(readableMessage(error));
     if (attempt.modalClosed) new Notice(`小红书图文任务：${readableMessage(error)}`, 10000);
@@ -329,7 +335,6 @@ showCardPublishModal(options = {}) {
     this.handleCardPublishModalClose(attempt);
   };
   if (!options.modal) modal.open();
-  if (imagePending) controller.setPending(imagePending.message);
   return controller;
 }
 ,

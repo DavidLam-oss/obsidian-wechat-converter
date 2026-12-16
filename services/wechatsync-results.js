@@ -1,7 +1,7 @@
 /*
 ## 核心功能
 
-实现浏览器发布助手桥接的 wechatsync results 能力。
+管理浏览器插件平台目录和结果，X 长文和串推共用同一个平台入口。
 
 ## 输入
 
@@ -101,7 +101,7 @@ const FALLBACK_WECHATSYNC_PLATFORMS = [
   { id: 'segmentfault', name: '思否', homepage: 'https://segmentfault.com/user/draft', capabilities: ['article', 'draft', 'image_upload'] },
   { id: 'cnblogs', name: '博客园', homepage: 'https://www.cnblogs.com', capabilities: ['article', 'draft', 'image_upload'] },
   { id: 'sohufocus', name: '搜狐焦点', homepage: 'https://mp.focus.cn/fe/index.html#/info/draft', capabilities: ['article', 'draft', 'image_upload'] },
-  { id: 'x', name: 'X (Twitter)', homepage: 'https://x.com/compose/articles', capabilities: ['article', 'draft', 'image_upload'] },
+  { id: 'x', name: 'X (Twitter)', homepage: 'https://x.com/compose/post', capabilities: [] },
   { id: 'eastmoney', name: '东方财富', homepage: 'https://mp.eastmoney.com', capabilities: ['article', 'draft', 'image_upload', 'cover'] },
   { id: 'netease', name: '网易号', homepage: 'https://mp.163.com/#/article-publish', capabilities: ['article', 'draft', 'image_upload'] },
 ];
