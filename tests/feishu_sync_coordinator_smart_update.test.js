@@ -1,7 +1,7 @@
 /*
 ## 核心功能
 
-覆盖 Feishu Sync Coordinator smart update 相关行为的 Vitest 测试用例。
+覆盖飞书智能更新、表格单元格回填及失败时保留旧文档的行为。
 
 ## 输入
 
@@ -94,6 +94,66 @@ describe('Feishu Sync Coordinator smart update recovery', () => {
       }
       return { json: { code: 0 } };
     });
+  });
+
+  it.each([false, true])('rebuilds imported table cells before removing old content (last cell fails: %s)', async (failLastCell) => {
+    settings.uploadHistory = [{
+      title: 'test-note', docToken: 'existing', url: 'https://feishu.cn/docx/existing',
+      sourcePath: activeFile.path, uploadTime: '2026-06-19T00:00:00Z',
+    }];
+    const cells = ['header', 'value'];
+    const source = [
+      { block_id: 'doc_token_456', block_type: 1, children: ['source-table'] },
+      {
+        block_id: 'source-table', block_type: 31, parent_id: 'doc_token_456', children: cells,
+        table: { cells, property: { row_size: 2, column_size: 1, column_width: [120], merge_info: [{ row_span: 1, col_span: 1 }, { row_span: 1, col_span: 1 }] } },
+      },
+      ...cells.flatMap(id => [
+        { block_id: id, block_type: 32, parent_id: 'source-table', table_cell: {}, children: [`text-${id}`] },
+        { block_id: `text-${id}`, block_type: 2, parent_id: id, text: { elements: [{ text_run: { content: id } }] } },
+      ]),
+    ];
+    const fallback = obsidianMock.requestUrl.getMockImplementation();
+    const ok = data => ({ status: 200, json: { code: 0, data } });
+    obsidianMock.requestUrl.mockImplementation(async options => {
+      const { pathname } = new URL(options.url);
+      if (pathname.endsWith('/documents/existing/blocks')) return ok({ items: [
+        { block_id: 'existing', block_type: 1, children: ['old'] },
+        { block_id: 'old', parent_id: 'existing', block_type: 2, text: {} },
+      ] });
+      if (pathname.endsWith('/documents/doc_token_456/blocks')) return ok({ items: source });
+      if (pathname.endsWith('/blocks/existing/children')) return ok({ children: [{ block_type: 31, block_id: 'target-table' }] });
+      if (pathname.endsWith('/blocks/target-table/children')) return ok({ items: cells.map(id => ({ block_type: 32, block_id: `cell-${id}` })) });
+      for (const id of cells) {
+        if (pathname.endsWith(`/blocks/cell-${id}/children`)) return ok({ items: [{ block_type: 2, block_id: `paragraph-${id}`, text: { elements: [] } }] });
+      }
+      if (options.method === 'PATCH' && pathname.endsWith('/blocks/paragraph-value') && failLastCell) {
+        return { status: 400, json: { code: 1770001, msg: 'invalid param' } };
+      }
+      return fallback(options);
+    });
+
+    const sync = syncNoteToFeishu({ app, settings, activeFile, markdown: '# test-note\n\n| header |\n| --- |\n| value |' });
+    if (failLastCell) await expect(sync).rejects.toThrow('1770001');
+    else await expect(sync).resolves.toMatchObject({ docToken: 'existing' });
+
+    const calls = obsidianMock.requestUrl.mock.calls.map(([request]) => request);
+    expect(calls.filter(request => request.url.includes('/import_tasks') && request.method === 'POST')).toHaveLength(1);
+    const creations = calls.filter(request => request.method === 'POST' && request.url.includes('/children?'));
+    expect(creations.map(request => JSON.parse(request.body))).toEqual([{
+      index: 1, children: [{ block_type: 31, table: { property: { row_size: 2, column_size: 1 } } }],
+    }]);
+    const writes = calls.filter(request => request.method === 'PATCH');
+    expect(writes.map(request => [new URL(request.url).pathname.split('/').pop(), JSON.parse(request.body)])).toEqual(
+      cells.map(id => [`paragraph-${id}`, { update_text_elements: { elements: [{ text_run: { content: id } }] } }])
+    );
+    const deletion = calls.find(request => request.url.includes('/blocks/existing/children/batch_delete') && JSON.parse(request.body).start_index === 0);
+    if (failLastCell) expect(deletion).toBeUndefined();
+    else {
+      expect(calls.indexOf(deletion)).toBeGreaterThan(calls.indexOf(writes[1]));
+      expect(JSON.parse(deletion.body).end_index).toBe(1);
+    }
+    expect(settings.uploadHistory[0].docToken).toBe('existing');
   });
 
   it('should keep old document content when smart update insertion schema is rejected', async () => {

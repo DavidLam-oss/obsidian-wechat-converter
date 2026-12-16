@@ -1,7 +1,7 @@
 /*
 ## 核心功能
 
-提供飞书文档块结构转换、分批写入和范围删除能力。
+提供飞书文档块结构转换、分批写入、表格重建和范围删除能力。
 
 ## 输入
 
@@ -194,11 +194,15 @@ function buildFeishuCreatePayloadBlocks(blocks, rootBlockId) {
       const nextBlock = sanitizeFeishuCreateBlock(block);
       if (!nextBlock) return null;
 
-      const childIds = Array.isArray(block.children)
-        ? block.children.filter((childId) => typeof childId === 'string')
+      const children = block.block_type === 31 && !block.children?.length ? block.table?.cells : block.children;
+      const childIds = Array.isArray(children)
+        ? children.filter((childId) => typeof childId === 'string')
         : [];
       if (childIds.length > 0) {
         const childBlocks = childIds.map((childId) => buildFromDocumentGraph(childId)).filter(Boolean);
+        if ((block.block_type === 31 || block.block_type === 32) && childBlocks.length !== childIds.length) {
+          throw new Error('插入飞书文档块失败：临时文档中的表格或单元格内容不完整');
+        }
         if (childBlocks.length > 0) {
           nextBlock.children = childBlocks;
         }
@@ -284,6 +288,65 @@ function waitForFeishuBlockThrottle(delayMs) {
   });
 }
 
+function validateFeishuTables(blocks) {
+  for (const block of blocks) {
+    const children = block.children || [];
+    if (block.block_type === 31) {
+      const { row_size: rows, column_size: columns, merge_info: merges } = block.table?.property || {};
+      if (!Number.isInteger(rows) || rows < 1 || !Number.isInteger(columns) || columns < 1
+        || !Array.isArray(children) || children.length !== rows * columns
+        || children.some(cell => cell?.block_type !== 32)) {
+        throw new Error('表格行列数与单元格不匹配，已停止覆盖更新');
+      }
+      if (merges?.some(merge => merge?.row_span > 1 || merge?.col_span > 1)) {
+        throw new Error('暂不支持覆盖更新含合并单元格的表格，请先取消合并');
+      }
+    }
+    if (Array.isArray(children)) validateFeishuTables(children);
+  }
+}
+
+async function insertFeishuTable({ client, docToken, parentId, index, block, notify, chunkSize }) {
+  const { row_size: rows, column_size: columns } = block.table.property;
+  const property = { row_size: Math.min(rows, 9), column_size: Math.min(columns, 9) };
+  const result = await client.createDocumentBlocks(docToken, parentId, index, [{ block_type: 31, table: { property } }]);
+  const tableId = result?.children?.[0]?.block_id;
+  if (!tableId) throw new Error('飞书未返回新建表格 ID');
+  for (let row = property.row_size; row < rows; row++) {
+    await client.insertTableRow(docToken, tableId, row);
+  }
+  for (let column = property.column_size; column < columns; column++) {
+    await client.insertTableColumn(docToken, tableId, column);
+  }
+  const cells = await client.listBlockChildren(docToken, tableId);
+  if (cells.length !== block.children.length || cells.some(cell => cell.block_type !== 32 || !cell.block_id)
+    || new Set(cells.map(cell => cell.block_id)).size !== cells.length) {
+    throw new Error('飞书返回的表格单元格不完整，已停止覆盖更新');
+  }
+  for (const [position, cell] of cells.entries()) {
+    const contents = block.children[position].children || [];
+    if (!contents.length) continue;
+    notify('importing', `正在写入表格 (${position + 1}/${cells.length})...`);
+    const first = contents[0];
+    const elements = first.block_type === 2 && !first.children?.length ? first.text?.elements : null;
+    if (Array.isArray(elements) && !elements.length && contents.length === 1) continue;
+    const existing = await client.listBlockChildren(docToken, cell.block_id);
+    const paragraph = existing[0];
+    if (existing.length > 1 || (existing.length && (paragraph.block_type !== 2 || !paragraph.block_id))) {
+      throw new Error(`新表格第 ${position + 1} 格的初始内容异常`);
+    }
+    const reuse = paragraph && Array.isArray(elements);
+    if (reuse && elements.length) await client.updateBlockText(docToken, paragraph.block_id, elements);
+    await insertFeishuBlocksInChunks({
+      client, docToken, parentId: cell.block_id, startIndex: reuse ? 1 : 0,
+      blocks: reuse ? contents.slice(1) : contents, notify, chunkSize,
+    });
+    if (paragraph && !reuse) {
+      await client.batchDeleteBlocks(docToken, cell.block_id, contents.length, contents.length + 1);
+    }
+  }
+}
+
 /**
  * @param {object} params
  * @param {FeishuApiClient} params.client
@@ -297,6 +360,7 @@ function waitForFeishuBlockThrottle(delayMs) {
  */
 async function insertFeishuBlocksInChunks({ client, docToken, parentId, startIndex, blocks, notify, chunkSize = 50 }) {
   if (!Array.isArray(blocks) || blocks.length === 0) return;
+  validateFeishuTables(blocks);
 
   let currentIndex = startIndex;
   let flatBuffer = [];
@@ -356,7 +420,11 @@ async function insertFeishuBlocksInChunks({ client, docToken, parentId, startInd
   };
 
   for (const block of blocks) {
-    if (feishuCreateBlockHasNestedChildren(block)) {
+    if (block.block_type === 31) {
+      await flushFlatBuffer();
+      await insertFeishuTable({ client, docToken, parentId, index: currentIndex, block, notify, chunkSize });
+      currentIndex += 1;
+    } else if (feishuCreateBlockHasNestedChildren(block)) {
       await flushFlatBuffer();
       notify('importing', `正在写入内容块 (${currentIndex + 1}/${startIndex + blocks.length})...`);
       try {

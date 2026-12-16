@@ -1,7 +1,7 @@
 /*
 ## 核心功能
 
-实现飞书云文档同步链路的 feishu sync 服务能力。
+编排飞书云文档同步，覆盖写入失败时保留原内容和文档关联。
 
 ## 输入
 
@@ -417,14 +417,20 @@ async function syncNoteToFeishu({
 
       // Write new blocks first. If Feishu rejects the block schema, the old
       // document remains intact instead of being cleared prematurely.
-      await insertFeishuBlocksInChunks({
-        client,
-        docToken,
-        parentId: rootBlockId,
-        startIndex: oldChildBlockCount,
-        blocks: newBlocks,
-        notify,
-      });
+      try {
+        await insertFeishuBlocksInChunks({
+          client,
+          docToken,
+          parentId: rootBlockId,
+          startIndex: oldChildBlockCount,
+          blocks: newBlocks,
+          notify,
+        });
+      } catch (error) {
+        const failure = new Error(`插入飞书文档块失败：${getErrorText(error)}。旧内容未删除，请检查文档末尾是否有部分新增内容。`);
+        failure.cause = error;
+        throw failure;
+      }
 
       if (oldChildBlockCount > 0) {
         notify('deleting_blocks', '正在清理旧文档内容...');

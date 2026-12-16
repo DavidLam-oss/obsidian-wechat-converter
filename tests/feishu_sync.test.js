@@ -1,7 +1,7 @@
 /*
 ## 核心功能
 
-覆盖 feishu sync 基础服务 相关行为的 Vitest 测试用例。
+覆盖飞书同步基础服务、块分页、表格更新和文档写入节流。
 
 ## 输入
 
@@ -418,6 +418,62 @@ describe('Feishu Api Client', () => {
       status: 200,
       json: { code: 0, msg: 'success', tenant_access_token: 't-123456', expire: 7200 }
     });
+  });
+
+  it.each(['blocks', 'blocks/table/children'])('reads all pages of %s in order', async path => {
+    const request = vi.fn()
+      .mockResolvedValueOnce({ json: { code: 0, data: { items: [{ block_id: 'a' }], has_more: true, page_token: 'next+&' } } })
+      .mockResolvedValueOnce({ json: { code: 0, data: { items: [{ block_id: 'b' }], has_more: false } } });
+    const client = new FeishuApiClient('', '', request);
+    vi.spyOn(client, 'getAccessToken').mockResolvedValue('test');
+    const items = path === 'blocks' ? await client.getDocumentBlocks('doc') : await client.listBlockChildren('doc', 'table');
+    expect(items).toEqual([{ block_id: 'a' }, { block_id: 'b' }]);
+    const endpoint = `https://open.feishu.cn/open-apis/docx/v1/documents/doc/${path}?page_size=500`;
+    expect(request.mock.calls.map(([options]) => options.url)).toEqual([endpoint, `${endpoint}&page_token=next%2B%26`]);
+  });
+
+  it.each(['', 'again'])('does not return partial blocks on invalid paging token %s', async pageToken => {
+    const request = vi.fn().mockResolvedValue({ json: { code: 0, data: { items: [], has_more: true, page_token: pageToken } } });
+    const client = new FeishuApiClient('', '', request);
+    vi.spyOn(client, 'getAccessToken').mockResolvedValue('test');
+    await expect(client.listBlockChildren('doc', 'table')).rejects.toThrow('分页标记');
+    expect(request).toHaveBeenCalledTimes(pageToken ? 2 : 1);
+  });
+
+  it('paces writes per document and sends table patches to the correct blocks', async () => {
+    vi.useFakeTimers();
+    try {
+      const start = Date.now();
+      const writes = [];
+      const request = vi.fn(async options => {
+        writes.push([Date.now() - start, options.method, options.url, JSON.parse(options.body)]);
+        return { json: { code: 0, data: {} } };
+      });
+      const client = new FeishuApiClient('', '', request);
+      vi.spyOn(client, 'getAccessToken').mockResolvedValue('test');
+      const elements = [{ text_run: { content: '正文', text_element_style: { bold: true } } }];
+      const run = Promise.all([
+        client.createDocumentBlocks('doc', 'root', 0, []),
+        client.batchDeleteBlocks('other', 'root', 0, 1),
+        client.insertTableRow('doc', 'table', 9),
+        client.insertTableColumn('doc', 'table', 10),
+        client.updateBlockText('doc', 'paragraph', elements),
+        client.batchDeleteBlocks('doc', 'root', 0, 1),
+      ]);
+      await vi.runAllTimersAsync();
+      await run;
+      const url = path => `https://open.feishu.cn/open-apis/docx/v1/documents/${path}?document_revision_id=-1`;
+      expect(writes).toEqual([
+        [0, 'POST', url('doc/blocks/root/children'), { index: 0, children: [] }],
+        [0, 'DELETE', url('other/blocks/root/children/batch_delete'), { start_index: 0, end_index: 1 }],
+        [350, 'PATCH', url('doc/blocks/table'), { insert_table_row: { row_index: 9 } }],
+        [700, 'PATCH', url('doc/blocks/table'), { insert_table_column: { column_index: 10 } }],
+        [1050, 'PATCH', url('doc/blocks/paragraph'), { update_text_elements: { elements } }],
+        [1400, 'DELETE', url('doc/blocks/root/children/batch_delete'), { start_index: 0, end_index: 1 }],
+      ]);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('should fetch and cache access token', async () => {

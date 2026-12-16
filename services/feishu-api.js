@@ -1,7 +1,7 @@
 /*
 ## 核心功能
 
-实现飞书云文档同步链路的 feishu api 服务能力。
+封装飞书云文档 API，支持分页读取块、表格扩展与同文档写入节流。
 
 ## 输入
 
@@ -47,6 +47,8 @@ class FeishuApiClient {
     this.appSecret = String(appSecret || '').trim();
     this.accessToken = '';
     this.tokenExpiry = 0;
+    /** @type {Map<string, number>} */
+    this.nextBlockWrite = new Map();
     this.baseUrl = 'https://open.feishu.cn/open-apis';
 
     const obsidianApi = getActiveWindowValue('obsidian');
@@ -478,23 +480,62 @@ class FeishuApiClient {
    * @returns {Promise<Array<{ block_id: string, parent_id: string, block_type: number }>>}
    */
   async getDocumentBlocks(documentId) {
-    const token = await this.getAccessToken();
-    const url = `${this.baseUrl}/docx/v1/documents/${documentId}/blocks?page_size=500`;
+    return this.listBlockPages(documentId, '', '获取飞书文档结构');
+  }
 
-    const resp = await this.sendRequest('获取飞书文档结构', {
-      url,
-      method: 'GET',
-      headers: {
-        'Authorization': `Bearer ${token}`,
-      },
-    });
+  /** @param {string} documentId @param {string} blockId */
+  listBlockChildren(documentId, blockId) {
+    return this.listBlockPages(documentId, `/${blockId}/children`, '获取飞书子块');
+  }
 
-    const data = resp.json;
-    if (data.code !== 0) {
-      throw new Error(`获取飞书文档结构失败 (code ${data.code}): ${data.msg}`);
+  /** @param {string} documentId @param {string} suffix @param {string} label */
+  async listBlockPages(documentId, suffix, label) {
+    const url = `${this.baseUrl}/docx/v1/documents/${documentId}/blocks${suffix}?page_size=500`;
+    const items = [];
+    const seen = new Set();
+    let cursor = '';
+    while (true) {
+      const token = await this.getAccessToken();
+      const resp = await this.sendRequest(label, {
+        url: cursor ? `${url}&page_token=${encodeURIComponent(cursor)}` : url,
+        method: 'GET',
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const { code, msg, data } = resp.json;
+      if (code !== 0) throw new Error(`${label}失败 (code ${code}): ${msg}`);
+      if (!Array.isArray(data?.items)) throw new Error(`${label}失败：未返回块列表`);
+      for (const block of data.items) items.push(block);
+      if (!data.has_more) return items;
+      cursor = data.page_token;
+      if (!cursor || seen.has(cursor)) throw new Error(`${label}失败：分页标记缺失或重复`);
+      seen.add(cursor);
     }
+  }
 
-    return data.data?.items || [];
+  /**
+   * @param {string} documentId
+   * @param {string} path
+   * @param {string} method
+   * @param {Record<string, unknown>} body
+   * @param {string} label
+   */
+  async writeBlock(documentId, path, method, body, label) {
+    const token = await this.getAccessToken();
+    while (true) {
+      const delay = (this.nextBlockWrite.get(documentId) || 0) - Date.now();
+      if (delay <= 0) break;
+      await new Promise(resolve => window.setTimeout(resolve, delay));
+    }
+    this.nextBlockWrite.set(documentId, Date.now() + 350);
+    const resp = await this.sendRequest(label, {
+      url: `${this.baseUrl}/docx/v1/documents/${documentId}/blocks/${path}?document_revision_id=-1`,
+      method,
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json; charset=utf-8' },
+      body: JSON.stringify(body),
+    });
+    const { code, msg, data } = resp.json;
+    if (code !== 0) throw new Error(`${label}失败 (code ${code}): ${msg}`);
+    return data;
   }
 
   /**
@@ -506,27 +547,9 @@ class FeishuApiClient {
    * @returns {Promise<boolean>}
    */
   async batchDeleteBlocks(documentId, rootBlockId, startIndex, endIndex) {
-    const token = await this.getAccessToken();
-    const url = `${this.baseUrl}/docx/v1/documents/${documentId}/blocks/${rootBlockId}/children/batch_delete?document_revision_id=-1`;
-
-    const resp = await this.sendRequest('批量删除飞书文档块', {
-      url,
-      method: 'DELETE',
-      headers: {
-        'Authorization': `Bearer ${token}`,
-        'Content-Type': 'application/json; charset=utf-8',
-      },
-      body: JSON.stringify({
-        start_index: startIndex,
-        end_index: endIndex,
-      }),
-    });
-
-    const data = resp.json;
-    if (data.code !== 0) {
-      throw new Error(`批量删除飞书文档块失败 (code ${data.code}): ${data.msg}`);
-    }
-
+    await this.writeBlock(documentId, `${rootBlockId}/children/batch_delete`, 'DELETE', {
+      start_index: startIndex, end_index: endIndex,
+    }, '批量删除飞书文档块');
     return true;
   }
 
@@ -539,31 +562,9 @@ class FeishuApiClient {
    * @returns {Promise<boolean>}
    */
   async deleteBlock(documentId, blockId, parentId, index) {
-    const token = await this.getAccessToken();
     const targetParentId = parentId || blockId;
-    const url = `${this.baseUrl}/docx/v1/documents/${documentId}/blocks/${targetParentId}/children/batch_delete?document_revision_id=-1`;
-    const hasIndex = Number.isInteger(index);
-
-    const resp = await this.sendRequest('删除飞书文档块', {
-      url,
-      method: 'DELETE',
-      headers: {
-        'Authorization': `Bearer ${token}`,
-        'Content-Type': 'application/json; charset=utf-8',
-      },
-      body: JSON.stringify(hasIndex ? {
-        start_index: index,
-        end_index: index + 1,
-      } : {
-        block_ids: [blockId],
-      }),
-    });
-
-    const data = resp.json;
-    if (data.code !== 0) {
-      throw new Error(`删除飞书文档块失败 (code ${data.code}): ${data.msg}`);
-    }
-
+    const body = Number.isInteger(index) ? { start_index: index, end_index: index + 1 } : { block_ids: [blockId] };
+    await this.writeBlock(documentId, `${targetParentId}/children/batch_delete`, 'DELETE', body, '删除飞书文档块');
     return true;
   }
 
@@ -606,28 +607,7 @@ class FeishuApiClient {
    * @returns {Promise<unknown>}
    */
   async createDocumentBlocks(documentId, parentId, index, children) {
-    const token = await this.getAccessToken();
-    const url = `${this.baseUrl}/docx/v1/documents/${documentId}/blocks/${parentId}/children?document_revision_id=-1`;
-
-    const resp = await this.sendRequest('插入飞书文档块', {
-      url,
-      method: 'POST',
-      headers: {
-        'Authorization': `Bearer ${token}`,
-        'Content-Type': 'application/json; charset=utf-8',
-      },
-      body: JSON.stringify({
-        index,
-        children,
-      }),
-    });
-
-    const data = resp.json;
-    if (data.code !== 0) {
-      throw new Error(`插入文档块失败 (code ${data.code}): ${data.msg}`);
-    }
-
-    return data.data;
+    return this.writeBlock(documentId, `${parentId}/children`, 'POST', { index, children }, '插入飞书文档块');
   }
 
   /**
@@ -711,25 +691,22 @@ class FeishuApiClient {
    * @returns {Promise<unknown>}
    */
   async updateBlock(documentId, blockId, blockData) {
-    const token = await this.getAccessToken();
-    const url = `${this.baseUrl}/docx/v1/documents/${documentId}/blocks/${blockId}?document_revision_id=-1`;
+    return this.writeBlock(documentId, blockId, 'PATCH', blockData, '更新飞书文档块');
+  }
 
-    const resp = await this.sendRequest('更新飞书文档块', {
-      url,
-      method: 'PATCH',
-      headers: {
-        'Authorization': `Bearer ${token}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify(blockData),
-    });
+  /** @param {string} documentId @param {string} blockId @param {number} index */
+  insertTableRow(documentId, blockId, index) {
+    return this.updateBlock(documentId, blockId, { insert_table_row: { row_index: index } });
+  }
 
-    const data = resp.json;
-    if (data.code !== 0) {
-      throw new Error(`更新飞书文档块失败 (code ${data.code}): ${data.msg}`);
-    }
+  /** @param {string} documentId @param {string} blockId @param {number} index */
+  insertTableColumn(documentId, blockId, index) {
+    return this.updateBlock(documentId, blockId, { insert_table_column: { column_index: index } });
+  }
 
-    return data.data;
+  /** @param {string} documentId @param {string} blockId @param {unknown[]} elements */
+  updateBlockText(documentId, blockId, elements) {
+    return this.updateBlock(documentId, blockId, { update_text_elements: { elements } });
   }
 
   /**
