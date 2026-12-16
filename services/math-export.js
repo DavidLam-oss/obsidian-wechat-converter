@@ -512,7 +512,7 @@ export async function convertMathContainersToBridgeAssets(root, options = {}) {
     /** @type {Record<string, unknown>[]} */
     const mathAssets = [];
     let nextId = 1;
-    for (const { fingerprint } of completed) {
+    for (const { fingerprint, info } of completed) {
       if (assetByFingerprint.has(fingerprint)) continue;
       const result = await captured.get(fingerprint);
       let id = '';
@@ -521,6 +521,7 @@ export async function convertMathContainersToBridgeAssets(root, options = {}) {
         nextId += 1;
       } while (usedIds.has(id));
       usedIds.add(id);
+      const tex = toText(info.element.getAttribute('data-owc-math-tex')).trim();
       const asset = {
         id,
         filename: `${id}.png`,
@@ -529,6 +530,10 @@ export async function convertMathContainersToBridgeAssets(root, options = {}) {
         base64: result.base64,
         source: {
           kind: 'math-formula',
+          ...(tex && Array.from(tex).length < 200 && !tex.includes('%') ? {
+            mathTex: tex,
+            mathDisplay: info.isBlock ? 'block' : 'inline',
+          } : {}),
           originalSrc: `math:${fingerprint}`,
           notePath: toText(options.notePath),
           vaultRelativePath: '',

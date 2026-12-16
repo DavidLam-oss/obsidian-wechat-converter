@@ -334,6 +334,8 @@ describe('math export service', () => {
     expect(result.assets.map((asset) => asset.id)).toEqual(['image-1', 'math-1', 'math-2']);
     expect(result.assets[1].source).toEqual(expect.objectContaining({
       kind: 'math-formula',
+      mathTex: 'x',
+      mathDisplay: 'inline',
       notePath: '',
     }));
     const images = Array.from(root.querySelectorAll('img'));
@@ -344,6 +346,21 @@ describe('math export service', () => {
     ]);
     expect(root.innerHTML).not.toContain('data:image');
     expect(root.innerHTML).not.toContain('mjx-container');
+  });
+
+  it('provides block TeX but retains PNG fallback for clipped or comment-sensitive metadata', async () => {
+    const root = makeRoot([chtml('a &lt; b', { display: true }), chtml('x'.repeat(200)), chtml('x% y')].join(''));
+    root.querySelectorAll('mjx-container').forEach((element) => setRect(element, { width: 40, height: 20 }));
+    const { mathAssets } = await convertMathContainersToBridgeAssets(root, {
+      captureMath: async () => pngBlob([1, 2, 3]),
+      blobToBase64: async () => 'AQID',
+    });
+    expect(mathAssets[0].source).toMatchObject({ mathTex: 'a < b', mathDisplay: 'block' });
+    expect(mathAssets).toHaveLength(3);
+    for (const asset of mathAssets.slice(1)) {
+      expect(asset.source.mathTex).toBeUndefined();
+      expect(asset.base64).toBe('AQID');
+    }
   });
 
   it('fails Bridge conversion before adding over-budget assets', async () => {
