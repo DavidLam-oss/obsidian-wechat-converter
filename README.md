@@ -123,26 +123,43 @@ Obsidian 笔记 ──────┼─ 🎴 知识卡片模式 ──► 多�
 
 ---
 
-#### 从本机 Agent 新建微信草稿（实验性）
+#### 从本机 Agent 安全投递（实验性）
 
-桌面端可通过 [Obsidian 官方 CLI](https://help.obsidian.md/cli) 把一篇指定笔记保存到默认公众号的草稿箱。**只新建，不覆盖、不群发、不公开发布，也不自动清理资源目录。** 这是本机命令接口，不是 MCP 服务器，不需要浏览器插件。尚未完成真实桌面 CLI 与微信公众号的端到端验收。
+通过 [Obsidian 官方 CLI](https://help.obsidian.md/cli)，可从指定笔记新建微信公众号草稿或飞书文档，也可交给已配对的浏览器插件准备多平台文章、小红书图文和 X 内容。**命令不会公开发帖、群发、覆盖已有文档或清理笔记资源。** 它不启动 MCP 服务器。各项授权默认关闭，打开后本机能调用 CLI 的程序都可使用，不限某个 Agent。尚未完成真实账号端到端验收。
 
 1. 使用支持 CLI 的新版桌面安装包（官方建议 1.12.7+），在 Obsidian「设置 → 通用」启用命令行界面，完成注册，打开目标仓库并启用此插件。
-2. 在插件「微信」页配置并选择默认公众号，打开「允许本机 CLI 新建微信草稿」。此开关默认关闭；开启后，能调用本机 CLI 的程序均可发起草稿操作，不限某个 Agent。仅在可信环境启用；更换默认公众号或 AppID 后需重新授权。
-3. 先检查状态、预检笔记。把库名和路径换成实际值，`vault=` 必须放在命令前。路径从库根目录开始，包含 `.md`，不要使用系统绝对路径。
+2. 在插件「AI/第三方服务 → 本机 CLI 授权」按需开启权限。微信公众号仍在「微信」页配置，授权绑定当前默认公众号，切换后需重新授权；微信卡片/贴图需另开图片授权。浏览器投递需连接浏览器插件并开启浏览器授权；飞书需配置自建应用和目标文件夹后另行授权。全部默认关闭，只在可信本机环境启用。
+3. 替换库名和路径，`vault=` 放在命令前。路径从库根目录开始，包含 `.md`。先用 `status` 查看授权和待核对状态。若有 `pendingTaskId`，请先查询原任务。以下示例每次只选一条预检命令；新的预检会替换上一张票据。
 
 ```sh
 obsidian vault="写作库" wechat-converter:status
-obsidian vault="写作库" wechat-converter:prepare path="文章/示例.md"
+obsidian vault="写作库" wechat-converter:platforms
+obsidian vault="写作库" wechat-converter:task id="浏览器任务编号"
 ```
 
-预检不上传。核对 `prepare` 返回的公众号和路径后，确认允许上传素材并保存草稿，再用返回的 `ticket` 替换下方占位符。编号仅本次有效，5 分钟后过期。建议在笔记属性 `cover` 填写库内封面图路径；未填写时尝试正文首图。
+**微信文章**：使用 `prepare` 预检，建议在笔记属性 `cover` 填写库内封面图路径，未填写时尝试正文首图。核对公众号和路径，明确同意后再用 `draft` 写入一次。
 
 ```sh
-obsidian vault="写作库" wechat-converter:draft path="文章/示例.md" ticket="预检编号" confirm
+obsidian vault="写作库" wechat-converter:prepare path="文章/示例.md"
+obsidian vault="写作库" wechat-converter:draft path="文章/示例.md" ticket="prepare 返回的编号" confirm
 ```
 
-`draft` 会调用微信公众号接口上传文章与素材，可能访问正文引用的远程资源，并沿用已配置的代理。不要向 Agent 提供公众号密钥。只有 `ok: true` 且 `status: "draft_saved"` 才表示微信已返回草稿保存结果；若 `needsReview: true` 请复核图文，`associationSaved: false` 表示本地关联未确认保存。**遇到超时、断线或 `NEEDS_VERIFICATION`，先检查公众号草稿箱，不要重发。**
+**其他渠道**：使用 `plan` 预检，核对账号、平台、页数和 X 方式，明确同意后用 `sync` 写入一次。两种票据都只在本次会话有效，5 分钟过期。预检不会上传，但可能读取远程图片或刷新平台登录状态。
+
+```sh
+obsidian vault="写作库" wechat-converter:plan path="文章/示例.md" kind=article platforms=zhihu,x xMode=auto
+obsidian vault="写作库" wechat-converter:plan path="文章/示例.md" kind=xiaohongshu pages=1,2,3
+obsidian vault="写作库" wechat-converter:plan path="文章/示例.md" kind=wechat-cards
+obsidian vault="写作库" wechat-converter:plan path="文章/示例.md" kind=wechat-sticker pages=2,1
+obsidian vault="写作库" wechat-converter:plan path="文章/示例.md" kind=feishu
+obsidian vault="写作库" wechat-converter:sync path="文章/示例.md" ticket="plan 返回的编号" confirm
+```
+
+- 浏览器文章仅选择 `platforms` 列出的目标，配额不足整单拒绝。X 默认 `auto`：浏览器插件判断权限，有权限准备长文草稿，否则准备 Thread；无法判断时停止。也可选 `article` 或 `thread`。Thread 必须本人在 X 界面发送。
+- 卡片和贴图使用笔记标题及 `excerpt` 配文。`pages` 从 1 开始，按参数顺序选取，省略则全选。小红书第一张为封面，画面相同的不同页会保留。飞书仅新建，不按标题接管旧文档。
+- 微信返回 `draft_saved`，飞书返回 `document_created`。若 `needsReview: true` 请复核素材；`associationSaved: false` 表示本地关联未确认保存。沿用已配置的微信代理，勿向 Agent 提供密钥。
+
+浏览器返回 `accepted` 只表示已接单。用 `task id="syncId 的值"` 查询；核实所有目标成功后自动解除阻止。`human_loop` 表示等待人工操作。**超时、断线、部分完成或结果不明时，请先核对任务和对应草稿箱或文件夹，禁止重发。** 核实后，可在「AI/第三方服务 → 本机 CLI 授权」解除阻止。
 
 需要 Agent 帮忙时，可将 [wechat-converter 技能目录](skills/wechat-converter/) 安装到所用 Agent 的技能目录，或直接参考 [操作与错误处理](skills/wechat-converter/SKILL.md) 和 [接口选型说明](skills/wechat-converter/references/agent-design.md)。
 
