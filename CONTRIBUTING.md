@@ -22,6 +22,8 @@ npm run release:dryrun
 
 如果只修改文档，可以说明未运行完整测试的原因。
 
+`npm run typecheck` 检查全部 JS、测试和类型声明。`scan:guard` 首先执行全量类型检查，CI 和发布前的 `review:guard` 同样要求零错误。
+
 ## Issue 与 Pull Request
 
 - 报告问题时，请附上 Obsidian 版本、插件版本、操作系统、复现步骤和必要截图。
