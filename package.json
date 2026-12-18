@@ -15,6 +15,7 @@
 		"check:runtime": "npm run check:embedded && npm run check:ai-layout-runtime",
 		"check:build-artifacts": "node scripts/check-build-artifacts.mjs",
 		"check:size": "node scripts/check-file-size-baseline.mjs",
+		"pretypecheck": "npm run generate:embedded",
 		"typecheck": "tsc --noEmit --pretty false",
 		"dev": "npm run generate:styles && npm run generate:runtime && node esbuild.config.mjs",
 		"build": "npm run generate:styles && npm run generate:runtime && node esbuild.config.mjs production",
