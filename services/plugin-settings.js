@@ -110,7 +110,7 @@ function normalizeCardGlobalDefaults(value) {
   return { ...layout, exportRoot };
 }
 
-/** @returns {PluginSettingsLike} */
+/** @returns {PluginSettingsLike & {cardDefaults: CardGlobalDefaults}} */
 export function createDefaultSettings() {
   return {
     theme: 'github',
@@ -132,6 +132,10 @@ export function createDefaultSettings() {
     agentDraftAccountId: '',
     agentDraftAppId: '',
     agentDraftPending: null,
+    agentPublishPending: null,
+    agentBrowserEnabled: false,
+    agentImagesEnabled: false,
+    agentFeishuEnabled: false,
     proxyUrl: '',
     clientId: '',
     draftCache: createEmptyDraftCache(),
@@ -178,7 +182,7 @@ export function createDefaultSettings() {
 
 /**
  * @param {unknown} loadedData
- * @param {{ generateId?: () => string }} [options]
+ * @param {{ generateId?: () => string, isVirginInstall?: boolean }} [options]
  * @returns {{ settings: PluginSettingsLike, didMigrate: boolean }}
  */
 export function normalizeLoadedSettings(loadedData, options = {}) {
@@ -247,6 +251,7 @@ export function normalizeLoadedSettings(loadedData, options = {}) {
       didMigrate = true;
       return { id: '', name: '', appId: '', appSecret: '' };
     }
+    /** @type {WechatAccountLike & {enableOriginal?: unknown, allowReprint?: unknown}} */
     const nextAccount = { ...account };
     let changed = false;
 

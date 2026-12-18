@@ -1,6 +1,6 @@
 /*
 ## 核心功能
-为本机 Agent 注册官方 Obsidian CLI 草稿命令。
+为本机 Agent 注册微信草稿和独立授权的多渠道命令。
 ## 输入
 显式 Vault 路径、预检编号和确认标记。账号只从已授权设置读取。
 ## 输出
@@ -12,6 +12,7 @@ Obsidian Vault、转换器原生渲染、微信同步和草稿关联服务。
 ## 维护规则
 写入前重新校验授权与笔记；未知结果不得自动重试。
 */
+import { createAgentContext, registerPublishCommands } from './agent-publish.js';
 import { obsidianApi } from './obsidian-compat.js';
 import { stripMarkdownFrontmatter } from './markdown-utils.js';
 import { getDraftAssociation, setDraftAssociation } from './wechat-draft-cache.js';
@@ -19,10 +20,12 @@ import { createViewDraftService } from '../views/publish-modal/wechat-sync-actio
 
 /**
  * @typedef {{path: string, accountId: string}} PendingDraft
+ * @typedef {{path: string, kind: string, platforms: string[], operationId: string, syncId?: string, manualCheck?: boolean, browserId?: string}} PendingAgentOperation
  * @typedef {PendingDraft & {ticket: string, source: string, appId: string, expires: number}} DraftPlan
  * @typedef {{
- *   app: import('obsidian').App, registerCliHandler?: import('obsidian').Plugin['registerCliHandler'],
- *   settings: PluginSettingsLike & {agentDraftAccountId?: string, agentDraftAppId?: string, agentDraftPending?: PendingDraft | null},
+ *   getWechatSyncBridgeService: () => WechatSyncBridgeServiceLike,
+ *   app: import('obsidian').App, registerCliHandler?: import('obsidian').Plugin['registerCliHandler'], register?: (cleanup: () => void) => void,
+ *   settings: PluginSettingsLike & {agentDraftAccountId?: string, agentDraftAppId?: string, agentDraftPending?: PendingDraft | null, agentPublishPending?: PendingAgentOperation | null},
  *   _settingsSafeMode?: boolean, _unloaded?: boolean, openConverter: () => Promise<void>,
  *   getConverterView: () => AppleStyleViewContract | null,
  *   saveSettings: (draft: PluginSettingsLike) => Promise<{success: boolean}>
@@ -53,6 +56,15 @@ const resolveNote = (vault, path) => {
   return file instanceof obsidianApi.TFile && file.path === path && file.extension.toLowerCase() === 'md' ? file : null;
 };
 
+const publicErrors = new Set([
+  'BRIDGE_UNAVAILABLE', 'BRIDGE_UNSUPPORTED', 'EXTENSION_UPGRADE_REQUIRED', 'INVALID_PLATFORMS',
+  'INVALID_X_MODE', 'UNSUPPORTED_PLATFORM', 'IMAGE_NOTE_UNSUPPORTED', 'QUOTA_BLOCKED', 'ACCOUNT_UNKNOWN',
+  'NOT_AUTHENTICATED', 'INVALID_TASK_ID', 'TASK_NOT_FOUND', 'TASK_INVALID', 'INVALID_TARGET', 'INVALID_PAGES', 'PENDING_TASK', 'POLICY_BLOCKED',
+  'NOT_AUTHORIZED', 'PREPARE_AGAIN', 'WRITE_BLOCKED', 'NEEDS_VERIFICATION', 'RENDER_UNAVAILABLE',
+  'INVALID_CARD_INPUT', 'INVALID_STICKER_INPUT', 'IMAGES_TOO_LARGE', 'DOCUMENT_EXISTS',
+  'INVALID_IMAGE_SIZE', 'INVALID_IMAGE_FORMAT', 'INVALID_IMAGE_DIMENSIONS', 'LAYOUT_FAILED', 'INCOMPLETE_CAPTURE',
+]);
+
 /** @param {unknown} host */
 export const registerAgentCli = host => {
   const plugin = /** @type {AgentPlugin} */ (host);
@@ -74,25 +86,44 @@ export const registerAgentCli = host => {
       if (busy && name !== 'status') return JSON.stringify(fail('BUSY'));
       if (name !== 'status') busy = true;
       try {
+        if (name === 'plan') prepared = null;
         return JSON.stringify(await handler(params));
-      } catch {
-        return JSON.stringify(fail(plugin.settings.agentDraftPending ? 'NEEDS_VERIFICATION' : 'PREPARATION_FAILED'));
+      } catch (error) {
+        const code = error instanceof Error && publicErrors.has(error.message) ? error.message : 'PREPARATION_FAILED';
+        const writing = name === 'sync' || name === 'draft';
+        return JSON.stringify(fail(writing && (plugin.settings.agentDraftPending || plugin.settings.agentPublishPending)
+          ? 'NEEDS_VERIFICATION' : code));
       } finally {
         if (name !== 'status') busy = false;
       }
     });
   };
 
-  register('status', '检查微信草稿自动化是否可用', null, () => ({
-    ok: true, enabled: Boolean(authorizedAccount(plugin)), busy,
-    needsVerification: Boolean(plugin.settings.agentDraftPending),
-  }));
+  const clearPlan = registerPublishCommands(plugin, register, pathFlag, resolveNote, authorizedAccount);
+  plugin.register?.(clearPlan);
+
+  register('status', '检查本机投递授权和待核对状态', null, () => {
+    const settings = plugin.settings;
+    const available = !plugin._unloaded && !plugin._settingsSafeMode;
+    const enabled = Boolean(authorizedAccount(plugin));
+    const pending = settings.agentPublishPending;
+    const pendingTaskId = typeof pending?.syncId === 'string' && /^[a-zA-Z0-9_-]{1,128}$/.test(pending.syncId)
+      ? pending.syncId : null;
+    return {
+      ok: true, enabled, busy, pendingTaskId,
+      browserEnabled: available && settings.agentBrowserEnabled === true,
+      imagesEnabled: enabled && settings.agentImagesEnabled === true,
+      feishuEnabled: available && settings.agentFeishuEnabled === true,
+      needsVerification: Boolean(settings.agentDraftPending || (pending && (!pendingTaskId || pending.manualCheck))),
+    };
+  });
 
   register('prepare', '检查笔记和微信草稿授权，不上传', { path: pathFlag }, async ({ path }) => {
+    clearPlan();
     prepared = null;
     const account = authorizedAccount(plugin);
     if (!account) return fail('NOT_AUTHORIZED');
-    if (plugin.settings.agentDraftPending) return fail('NEEDS_VERIFICATION');
+    if (plugin.settings.agentDraftPending || plugin.settings.agentPublishPending) return fail('NEEDS_VERIFICATION');
     const file = resolveNote(vault, path);
     if (!file) return fail('INVALID_NOTE');
     if (getDraftAssociation(plugin.settings, path)) return fail('DRAFT_EXISTS');
@@ -109,7 +140,7 @@ export const registerAgentCli = host => {
     confirm: { description: '确认上传素材并新建草稿', required: true },
   }, async ({ path, ticket, confirm }) => {
     if (confirm !== 'true') return fail('CONFIRM_REQUIRED');
-    if (plugin.settings.agentDraftPending) return fail('NEEDS_VERIFICATION');
+    if (plugin.settings.agentDraftPending || plugin.settings.agentPublishPending) return fail('NEEDS_VERIFICATION');
     const plan = prepared;
     if (!plan || plan.ticket !== ticket || plan.path !== path || plan.expires <= Date.now()) return fail('PREPARE_AGAIN');
     prepared = null;
@@ -123,21 +154,11 @@ export const registerAgentCli = host => {
     };
     const unchanged = async () => resolveNote(vault, path) === file && await vault.read(file) === plan.source
       && stillAuthorized()
-      && !plugin.settings.agentDraftPending && !getDraftAssociation(plugin.settings, path);
+      && !plugin.settings.agentDraftPending && !plugin.settings.agentPublishPending && !getDraftAssociation(plugin.settings, path);
     if (!await unchanged()) return fail('PREPARE_AGAIN');
-    if (!plugin.getConverterView()?.getActiveRenderPipeline?.()) await plugin.openConverter();
-    const view = plugin.getConverterView();
-    if (!view?.getActiveRenderPipeline?.()) return fail('RENDER_UNAVAILABLE');
-    /** @type {unknown} */
-    const isolated = Object.create(view);
-    const context = /** @type {AppleStyleViewContract} */ (isolated);
-    context.aiPreviewApplied = false;
-    context.getPublishContextFile = () => file;
-    context.lastResolvedSourcePath = path;
+    const context = await createAgentContext(plugin, file, plan.source);
     const meta = context.getFrontmatterPublishMeta(file);
-    const html = await context.renderMarkdownForPreview(stripMarkdownFrontmatter(plan.source), path);
-    if (!html?.trim()) return fail('RENDER_UNAVAILABLE');
-    context.currentHtml = html;
+    const html = context.currentHtml;
     const cover = meta.coverSrc || context.getFirstImageFromArticle();
     if (!cover || (meta.cover && !meta.coverSrc)) return fail('COVER_REQUIRED');
     if (!await unchanged()) return fail('PREPARE_AGAIN');

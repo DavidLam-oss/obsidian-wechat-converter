@@ -72,7 +72,8 @@ describe('Agent 微信草稿 CLI', () => {
   it('未授权时不读取正文，不返回凭据', async () => {
     const { plugin, run, vault } = setup();
     plugin.settings.agentDraftAccountId = '';
-    expect(await run('status')).toEqual({ ok: true, enabled: false, busy: false, needsVerification: false });
+    expect(await run('status')).toEqual({ ok: true, enabled: false, browserEnabled: false, imagesEnabled: false,
+      feishuEnabled: false, pendingTaskId: null, busy: false, needsVerification: false });
     expect(await run('prepare')).toEqual({ ok: false, code: 'NOT_AUTHORIZED' });
     expect(vault.read).not.toHaveBeenCalled();
   });

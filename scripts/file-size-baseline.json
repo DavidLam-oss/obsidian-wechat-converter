@@ -22,16 +22,16 @@
     "views/settings/multi-platform-tab.js": 904
   },
   "generatedBytes": {
-    "main.js": 2231000,
+    "main.js": 2255000,
     "services/ai-layout-runtime/generated-skills.js": 52200,
     "services/generated-embedded-deps.js": 428120,
     "styles.css": 302000
   },
   "waivers": {
     "main.js": {
-      "max": 2231000,
-      "reason": "#71 新增桌面 CLI 草稿命令、默认账号授权、一次性预检及断线防重，构建产物超出原上限 508 字节。",
-      "date": "2026-12-16"
+      "max": 2255000,
+      "reason": "#71 本机 CLI 新增分渠道授权、卡片和飞书投递、浏览器任务回读防重，生产构建约 2253 KB。",
+      "date": "2026-12-18"
     },
     "services/ai-layout-runtime/generated-skills.js": {
       "max": 52200,
