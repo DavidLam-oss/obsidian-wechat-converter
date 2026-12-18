@@ -1,7 +1,7 @@
 /*
 ## 核心功能
 
-编排飞书云文档同步，覆盖写入失败时保留原内容和文档关联。
+编排飞书云文档同步；仅新建模式在写入前确认，禁止同名关联、更新、远程渲染和所有权转移。
 
 ## 输入
 
@@ -244,8 +244,10 @@ async function prepareLocalImagesForFeishu(app, activeFile, markdown) {
  * @param {any} [params.requestUrl] requestUrl implementation
  * @param {'source' | 'remote-image'} [params.mermaidRenderMode] Mermaid handling mode for this sync
  * @param {'kroki'} [params.mermaidRenderProvider] Remote Mermaid renderer provider
- * @param {Function} [params.renderMermaidFenceToDataUrl] Injected remote renderer for tests/custom providers
- * @returns {Promise<{ title: string, url: string, docToken: string, titleUpdateWarning?: { code: string }, transferOwnerWarning?: string, imageSummary: { uploaded: number, skipped: number, failed: number, details: Array<{ filename: string, status: string, reason: string }> } }>}
+ * @param {(source: string, options: unknown) => string | Promise<string>} [params.renderMermaidFenceToDataUrl] Injected remote renderer for tests/custom providers
+ * @param {boolean} [params.createOnly]
+ * @param {() => Promise<void>} [params.beforeWrite]
+ * @returns {Promise<{ title: string, url: string, docToken: string, cleanupWarning?: boolean, titleUpdateWarning?: { code: string }, transferOwnerWarning?: string, imageSummary: { uploaded: number, skipped: number, failed: number, details: Array<{ filename: string, status: string, reason: string }> } }>}
  */
 async function syncNoteToFeishu({
   app,
@@ -258,6 +260,8 @@ async function syncNoteToFeishu({
   mermaidRenderMode = 'source',
   mermaidRenderProvider = 'kroki',
   renderMermaidFenceToDataUrl,
+  createOnly = false,
+  beforeWrite,
 }) {
   const notify = (stage, msg) => {
     if (typeof onProgress === 'function') {
@@ -265,7 +269,7 @@ async function syncNoteToFeishu({
     }
   };
 
-  const obsidianApi = getActiveWindowValue('obsidian');
+  const obsidianApi = /** @type {Pick<typeof import('obsidian'), 'requestUrl'> | undefined} */ (getActiveWindowValue('obsidian'));
   const requestUrlImpl = requestUrl || (obsidianApi && typeof obsidianApi.requestUrl === 'function' ? obsidianApi.requestUrl : null);
 
   // 1. Resolve document title
@@ -282,8 +286,10 @@ async function syncNoteToFeishu({
   });
 
   // 3. Fallback Folder Search for lost history
+  /** @type {Omit<import('./feishu-settings.js').FeishuUploadHistoryItemLike, 'uploadTime'> & {uploadTime?: string} | null} */
   let historyItem = findFeishuHistoryByPath(settings, activeFile.path);
-  if (!historyItem) {
+  if (createOnly && historyItem) throw new Error('DOCUMENT_EXISTS');
+  if (!createOnly && !historyItem) {
     notify('searching_folder', '正在检索飞书目标文件夹中是否存在同名文档...');
     try {
       const matched = await findFeishuDocumentInFolder(client, settings.folderToken, [title]);
@@ -307,7 +313,7 @@ async function syncNoteToFeishu({
   processedMd = convertWikilinks(processedMd, settings.uploadHistory);
   const imageSummary = createImageSummary();
   let mermaidImageResult = { markdown: processedMd, assets: [], warnings: [] };
-  if (mermaidRenderMode === 'remote-image') {
+  if (!createOnly && mermaidRenderMode === 'remote-image') {
     notify('processing_mermaid', '正在远端渲染 Mermaid 图表...');
     const renderMermaid = typeof renderMermaidFenceToDataUrl === 'function'
       ? renderMermaidFenceToDataUrl
@@ -343,12 +349,17 @@ async function syncNoteToFeishu({
   let shouldTransferOwnership = false;
   let didUpdateExistingDocument = false;
   let titleUpdateWarning;
+  let cleanupWarning = false;
 
   const importAsNewDocument = async () => {
     notify('uploading_temp', '正在生成临时 Markdown 上传文件...');
     const textEncoder = new TextEncoder();
     const mdBase64 = arrayBufferToBase64(textEncoder.encode(processedMd).buffer);
     
+    if (createOnly) {
+      if (typeof beforeWrite !== 'function') throw new Error('WRITE_BLOCKED');
+      await beforeWrite();
+    }
     const tempFileToken = await client.uploadFile(title + '.md', mdBase64, settings.folderToken);
     
     notify('importing', '正在导入为飞书云文档...');
@@ -358,10 +369,15 @@ async function syncNoteToFeishu({
     docToken = result.token;
     docUrl = result.url;
 
-    // Delete temp file silently in the background
-    client.deleteFile(tempFileToken, 'file').catch((err) => {
-      console.warn('[飞书同步] 清理临时 MD 文件失败:', err);
+    const cleanup = client.deleteFile(tempFileToken, 'file').catch((err) => {
+      cleanupWarning = true;
+      if (!createOnly) console.warn('[飞书同步] 清理临时 MD 文件失败:', err);
     });
+    if (createOnly) {
+      await cleanup;
+      if (typeof docToken !== 'string' || !docToken.trim() || typeof docUrl !== 'string' || !docUrl.trim()
+        || settings.uploadHistory.some((item) => item.docToken === docToken)) throw new Error('NEEDS_VERIFICATION');
+    }
 
     historyItem = {
       title,
@@ -461,7 +477,7 @@ async function syncNoteToFeishu({
     }
   };
 
-  if (historyItem && historyItem.docToken) {
+  if (!createOnly && historyItem && historyItem.docToken) {
     try {
       await updateExistingDocument();
     } catch (err) {
@@ -541,7 +557,7 @@ async function syncNoteToFeishu({
 
   // 7. Non-blocking Ownership Transfer
   let transferOwnerWarning = '';
-  if (settings.userId && shouldTransferOwnership) {
+  if (!createOnly && settings.userId && shouldTransferOwnership) {
     notify('transfer_owner', '正在转移文档所有权至配置用户...');
     try {
       await client.transferDocumentOwnership(docToken, settings.userId);
@@ -560,6 +576,7 @@ async function syncNoteToFeishu({
     docToken,
     titleUpdateWarning,
     transferOwnerWarning,
+    ...(createOnly ? { cleanupWarning } : {}),
     imageSummary,
   };
 }

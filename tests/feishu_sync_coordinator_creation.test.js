@@ -26,11 +26,8 @@
 */
 
 import { describe, it, expect, vi, beforeEach, beforeAll } from 'vitest';
-const obsidianMock = require('obsidian');
-
-if (!obsidianMock.requestUrl || typeof obsidianMock.requestUrl.mockReset !== 'function') {
-  obsidianMock.requestUrl = vi.fn();
-}
+import { getRequestHost, jsonBody } from './helpers/obsidian-host.js';
+const obsidianMock = getRequestHost();
 
 let syncNoteToFeishu;
 let createDefaultFeishuSyncSettings;
@@ -94,6 +91,19 @@ describe('Feishu Sync Coordinator creation and title update', () => {
       }
       return { json: { code: 0 } };
     });
+  });
+
+  it('requires a write gate and ignores remote rendering in create-only mode', async () => {
+    const renderMermaidFenceToDataUrl = vi.fn();
+    const options = {
+      app, activeFile, settings, createOnly: true, markdown: '```mermaid\ngraph LR;A-->B\n```',
+      mermaidRenderMode: 'remote-image', renderMermaidFenceToDataUrl,
+    };
+    await expect(syncNoteToFeishu(options)).rejects.toThrow('WRITE_BLOCKED');
+    settings.uploadHistory = [{ sourcePath: activeFile.path, docToken: 'old' }];
+    await expect(syncNoteToFeishu({ ...options, beforeWrite: vi.fn() })).rejects.toThrow('DOCUMENT_EXISTS');
+    expect(renderMermaidFenceToDataUrl).not.toHaveBeenCalled();
+    expect(obsidianMock.requestUrl).not.toHaveBeenCalled();
   });
 
   it('should keep the body update and return a safe warning when a manual title rename fails', async () => {
@@ -181,9 +191,9 @@ describe('Feishu Sync Coordinator creation and title update', () => {
     const calls = obsidianMock.requestUrl.mock.calls;
     const deleteCall = calls.find(c => c[0].url.includes('/blocks/doc_token_456/children/batch_delete') && c[0].method === 'DELETE');
     expect(deleteCall).toBeTruthy();
-    expect(JSON.parse(deleteCall[0].body)).toEqual({ start_index: 0, end_index: 1 });
+    expect(jsonBody(deleteCall[0])).toEqual({ start_index: 0, end_index: 1 });
     const createCall = calls.find(c => c[0].url.includes('/documents/doc_token_456/blocks/doc_token_456/children?document_revision_id=-1'));
-    expect(JSON.parse(createCall[0].body)).toEqual({
+    expect(jsonBody(createCall[0])).toEqual({
       index: 1,
       children: [
         { block_type: 3, heading1: { elements: [{ text_run: { content: 'Updated title' } }] } },
@@ -194,7 +204,7 @@ describe('Feishu Sync Coordinator creation and title update', () => {
     expect(calls.some(c => c[0].url.includes('transfer_owner'))).toBe(false);
     expect(calls.some(c => c[0].url.includes('/drive/v1/files/temp_doc_token?type=docx') && c[0].method === 'DELETE')).toBe(true);
     const renameCall = calls.find(c => c[0].url.includes('/drive/v1/files/doc_token_456') && c[0].method === 'PATCH');
-    expect(JSON.parse(renameCall[0].body)).toEqual({ name: '手动标题' });
+    expect(jsonBody(renameCall[0])).toEqual({ name: '手动标题' });
     expect(warnSpy).toHaveBeenCalledWith('[飞书同步] 重命名失败:', expect.any(Error));
     warnSpy.mockRestore();
   });
@@ -270,7 +280,7 @@ describe('Feishu Sync Coordinator creation and title update', () => {
         return { status: 200, json: { code: 0, data: { file_token: 'temp_file_token' } } };
       }
       if (url.includes('/documents/doc_token_456/blocks/created_ordered_1/children?document_revision_id=-1')) {
-        const body = JSON.parse(options.body);
+        const body = jsonBody(options);
         expect(body).toEqual({
           index: 0,
           children: [
@@ -283,7 +293,7 @@ describe('Feishu Sync Coordinator creation and title update', () => {
         return { status: 200, json: { code: 0, data: { children: [{ block_id: 'created_bullet_1' }] } } };
       }
       if (url.includes('/documents/doc_token_456/blocks/doc_token_456/children?document_revision_id=-1') && options.method === 'POST') {
-        const body = JSON.parse(options.body);
+        const body = jsonBody(options);
         if (rootCreateCount === 0) {
           expect(body).toEqual({
             index: 1,
