@@ -218,8 +218,8 @@ describe('theme-token-validator', () => {
         nestedCustomMeta: { version: '2.0' },
       };
       const normalized = normalizeCustomThemeToken(raw);
-      expect(normalized.futureFeatureFlag).toBe(true);
-      expect(normalized.nestedCustomMeta).toEqual({ version: '2.0' });
+      expect(normalized).toHaveProperty('futureFeatureFlag', true);
+      expect(normalized).toHaveProperty('nestedCustomMeta', { version: '2.0' });
     });
 
     it('对 heading.prefix 进行 30 字符长度截断并保留原文字符（转义由渲染边界负责）', () => {

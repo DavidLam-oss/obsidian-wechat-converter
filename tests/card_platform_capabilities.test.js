@@ -58,6 +58,7 @@ describe("C04 平台能力隔离与降级验证", () => {
       const mockApp = {
         isMobile: true,
         vault: {
+          read: vi.fn(async () => ''),
           adapter: {
             exists: async () => true,
           },
@@ -114,7 +115,7 @@ describe("C04 平台能力隔离与降级验证", () => {
   describe("插件完整生命周期无 Electron 依赖安全测试", () => {
     it("Plugin onload 与 onunload 在纯 node/移动端模拟环境下不依赖顶层 Electron 加载", async () => {
       const { AppleStylePlugin } = loadInputModule();
-      let layoutReadyCallback = null;
+      let layoutReadyCallback = () => { throw new Error('Layout callback not registered'); };
       const fakeApp = {
         workspace: {
           getLeavesOfType: () => [],
@@ -123,6 +124,7 @@ describe("C04 平台能力隔离与降级验证", () => {
           }),
         },
         vault: {
+          read: vi.fn(async () => ''),
           on: vi.fn(),
         },
       };
@@ -153,7 +155,7 @@ describe("C04 平台能力隔离与降级验证", () => {
 
     it("Plugin onunload 后，延迟到达的 layout-ready 回调不会启动 bridge", async () => {
       const { AppleStylePlugin } = loadInputModule();
-      let layoutReadyCallback = null;
+      let layoutReadyCallback = () => { throw new Error('Layout callback not registered'); };
       const fakeApp = {
         workspace: {
           getLeavesOfType: () => [],
@@ -162,6 +164,7 @@ describe("C04 平台能力隔离与降级验证", () => {
           }),
         },
         vault: {
+          read: vi.fn(async () => ''),
           on: vi.fn(),
         },
       };
@@ -195,6 +198,7 @@ describe("C04 平台能力隔离与降级验证", () => {
           onLayoutReady: vi.fn(),
         },
         vault: {
+          read: vi.fn(async () => ''),
           on: vi.fn(),
         },
       };
@@ -213,6 +217,7 @@ describe("C04 平台能力隔离与降级验证", () => {
 
       await plugin.onload();
       const settings = getPluginSettings(plugin);
+      if (!settings.multiPlatformSync || typeof settings.multiPlatformSync !== 'object') throw new Error('Missing sync settings');
       settings.multiPlatformSync = {
         ...settings.multiPlatformSync,
         enabled: true,

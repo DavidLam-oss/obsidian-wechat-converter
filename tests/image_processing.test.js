@@ -25,14 +25,13 @@
 - 保持职责边界清晰，跨层行为优先通过既有服务、视图或测试 helper 协作。
 */
 
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 
 // Alias configured in vitest.config.mjs handles the mock
 const { loadInputModule } = require('./helpers/input-module.cjs');
 const { AppleStyleView } = loadInputModule();
 
-// Mock fetch globally
-global.fetch = vi.fn();
+const fetchMock = vi.fn();
 
 describe('AppleStyleView - Image Processing', () => {
   let view;
@@ -40,22 +39,26 @@ describe('AppleStyleView - Image Processing', () => {
   beforeEach(() => {
     view = new AppleStyleView(null, null);
     // Mock URL.createObjectURL and revokeObjectURL
-    global.URL.createObjectURL = vi.fn(() => 'blob:test');
-    global.URL.revokeObjectURL = vi.fn();
+    vi.stubGlobal('URL', class extends URL {
+      static createObjectURL = vi.fn(() => 'blob:test');
+      static revokeObjectURL = vi.fn();
+    });
 
     // Mock Image
-    global.Image = class {
+    vi.stubGlobal('Image', class {
       constructor() {
         this.onload = null;
         this.onerror = null;
         this.src = '';
         setTimeout(() => this.onload && this.onload(), 10);
       }
-    };
+    });
 
     // Reset fetch mock
-    global.fetch.mockReset();
+    vi.stubGlobal('fetch', fetchMock.mockReset());
   });
+
+  afterEach(() => { vi.unstubAllGlobals(); });
 
   it('should handle app:// images (Desktop)', async () => {
     // Setup DOM with image
@@ -63,7 +66,7 @@ describe('AppleStyleView - Image Processing', () => {
     div.innerHTML = '<img src="app://local/path/image.png" />';
 
     // Mock fetch response
-    global.fetch.mockResolvedValue({
+    fetchMock.mockResolvedValue({
       blob: () => Promise.resolve(new Blob(['test'], { type: 'image/png' }))
     });
 

@@ -57,8 +57,8 @@ function createOptions(overrides = {}) {
     width: 800,
     svgToPngBlob: vi.fn(async () => ({
       blob: new Blob(['fake-svg'], { type: 'image/png' }),
-      width: 50,
-      height: 10,
+      width: '50',
+      height: '10',
       style: '',
     })),
     ...overrides,

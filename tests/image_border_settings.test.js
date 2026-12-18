@@ -81,14 +81,18 @@ describe('文章图片边框设置', () => {
     const converter = await createLegacyConverter({
       themeOptions: { imageBorderEnabled: true },
     });
-    const originalThemeColor = converter.theme.themeColor;
+    const { theme } = converter;
+    if (!('themeColor' in theme) || !('update' in theme) || typeof theme.update !== 'function') {
+      throw new Error('Expected a mutable AppleTheme');
+    }
+    const originalThemeColor = theme.themeColor;
 
-    converter.theme.update({ themeColor: 'green' });
+    theme.update({ themeColor: 'green' });
     try {
       expect(converter.theme.getStyle('image-figure'))
         .toContain('border: 1px solid #28a745');
     } finally {
-      converter.theme.update({ themeColor: originalThemeColor });
+      theme.update({ themeColor: originalThemeColor });
     }
   });
 
@@ -113,7 +117,7 @@ describe('文章图片边框设置', () => {
 
   it('自定义主题使用自己的默认 accent 作为边框色', async () => {
     const token = {
-      schemaVersion: 1,
+      schemaVersion: /** @type {const} */ (1),
       id: 'custom-image-border',
       name: '自定义图片边框',
       colors: { accent: '#8C5A3C', border: '#D1D5DB' },
@@ -165,12 +169,14 @@ describe('文章图片边框设置', () => {
 
   it('设置面板提供单一开关，并即时持久化与重渲染', async () => {
     const { AppleStyleView } = loadInputModule();
-    const view = new AppleStyleView(null, {
+    const plugin = {
       settings: {
+        ...createDefaultSettings(),
         imageBorderEnabled: false,
       },
-      saveSettings: vi.fn(async () => {}),
-    });
+      saveSettings: vi.fn(async () => ({ success: true })),
+    };
+    const view = Object.assign(new AppleStyleView(null, plugin), { plugin });
     view.theme = { update: vi.fn() };
     view.convertCurrent = vi.fn(async () => {});
 

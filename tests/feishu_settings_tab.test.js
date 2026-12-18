@@ -5,7 +5,7 @@
 
 ## 输入
 
-接收被测模块、mock 的 Obsidian/jsdom 环境、fixture Markdown/HTML 和断言数据。
+接收被测模块、带类型的宿主与发布回执替身、fixture Markdown/HTML 和断言数据。
 
 ## 输出
 
@@ -27,7 +27,8 @@
 
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 
-const obsidian = require('obsidian');
+import { getTestHost } from './helpers/obsidian-host.js';
+const obsidian = getTestHost();
 const { __applyExtensions: applyExtensions } = obsidian;
 const { renderFeishuSettingsTab, FEISHU_SETUP_GUIDE_URL } = await import('../views/settings/feishu-tab.js');
 const { createDefaultFeishuSyncSettings } = await import('../services/feishu-settings.js');

@@ -152,7 +152,8 @@ describe('Obsidian Triplet Serializer core', () => {
       expect(mark.style.borderRadius).toBe('2px');
       expect(mark.style.color).toBe('');
     }
-    expect(container.querySelector('mark strong')?.style.fontWeight).toBe('bold');
+    const strong = container.querySelector('mark strong');
+    expect(strong instanceof HTMLElement && strong.style.fontWeight).toBe('bold');
     expect(container.querySelector('strong mark')?.closest('strong')?.style.fontWeight).toBe('bold');
     expect(container.querySelector('code')?.textContent).toBe('==行内代码不解析==');
     expect(container.querySelectorAll('code mark')).toHaveLength(0);

@@ -238,7 +238,7 @@ describe('AppleStyleView AI layout state + debug', () => {
           articleLayoutsByPath: {},
         },
       },
-      saveSettings: vi.fn(async () => true),
+      saveSettings: vi.fn(async () => ({ success: true })),
     };
     plugin.getArticleLayoutState = AppleStylePlugin.prototype.getArticleLayoutState;
     plugin.saveArticleLayoutState = AppleStylePlugin.prototype.saveArticleLayoutState;
@@ -1245,7 +1245,7 @@ describe('AppleStyleView AI layout state + debug', () => {
     expect(container.querySelector('.apple-ai-color-grid [data-value="auto"]')).toBeNull();
     expect(container.querySelector('.apple-ai-color-grid [data-value="custom"]')).toBeNull();
     expect(container.querySelectorAll('.apple-ai-color-grid .apple-ai-color-btn')).toHaveLength(12);
-    expect(view.getAiRenderColorPalette('custom').tokens.accent).toBe('#ff3366');
+    expect(view.getAiRenderColorPalette('custom').tokens).toMatchObject({ accent: '#ff3366' });
   });
 
   it('getCurrentArticleLayoutState should prefer current-source cached layout when auto color would return a stale last selection', () => {

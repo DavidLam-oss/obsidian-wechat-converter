@@ -35,9 +35,10 @@ const {
 
 describe('SVG Rasterizer', () => {
   beforeEach(() => {
-    global.URL = global.URL || {};
-    global.URL.createObjectURL = vi.fn(() => 'blob:mock');
-    global.URL.revokeObjectURL = vi.fn();
+    vi.stubGlobal('URL', class extends URL {
+      static createObjectURL = vi.fn(() => 'blob:mock');
+      static revokeObjectURL = vi.fn();
+    });
   });
 
   afterEach(() => {
@@ -66,8 +67,7 @@ describe('SVG Rasterizer', () => {
     const source = { decode: vi.fn(async () => {}), naturalWidth: 2400, naturalHeight: 1200 };
     vi.stubGlobal('Image', class { constructor() { return source; } });
     const drawImage = vi.fn();
-    const canvas = document.createElement('canvas');
-    vi.spyOn(canvas, 'getContext').mockReturnValue({ drawImage });
+    const canvas = Object.assign(document.createElement('canvas'), { getContext: vi.fn(() => ({ drawImage })) });
     vi.spyOn(canvas, 'toDataURL').mockReturnValue('data:image/png;base64,AA==');
     vi.spyOn(document, 'createElement').mockReturnValue(canvas);
 
@@ -89,24 +89,15 @@ describe('SVG Rasterizer', () => {
     rect.setAttribute('height', '80');
     svg.appendChild(rect);
 
-    const computedMap = new Map([
-      [svg, {
-        getPropertyValue: (prop) => {
-          if (prop === 'background-color') return 'rgb(255, 255, 255)';
-          return '';
-        },
-      }],
-      [rect, {
-        getPropertyValue: (prop) => {
-          if (prop === 'fill') return 'rgb(236, 235, 255)';
-          if (prop === 'stroke') return 'rgb(139, 124, 246)';
-          if (prop === 'stroke-width') return '1px';
-          return '';
-        },
-      }],
-    ]);
-    vi.spyOn(window, 'getComputedStyle').mockImplementation((el) => computedMap.get(el) || {
-      getPropertyValue: () => '',
+    vi.spyOn(window, 'getComputedStyle').mockImplementation((el) => {
+      const computed = document.createElement('div').style;
+      if (el === svg) computed.setProperty('background-color', 'rgb(255, 255, 255)');
+      if (el === rect) {
+        computed.setProperty('fill', 'rgb(236, 235, 255)');
+        computed.setProperty('stroke', 'rgb(139, 124, 246)');
+        computed.setProperty('stroke-width', '1px');
+      }
+      return computed;
     });
 
     let serialized = '';
@@ -120,19 +111,13 @@ describe('SVG Rasterizer', () => {
     const drawImage = vi.fn();
     const toDataURL = vi.fn(() => 'data:image/png;base64,mock');
     const getContext = vi.fn(() => ({ scale: vi.fn(), drawImage }));
-    vi.spyOn(document, 'createElement').mockImplementation((tagName) => {
-      if (tagName === 'canvas') {
-        return {
-          width: 0,
-          height: 0,
-          getContext,
-          toDataURL,
-        };
-      }
-      return document.createElementNS('http://www.w3.org/1999/xhtml', tagName);
-    });
+    const createElement = document.createElement.bind(document);
+    const canvas = Object.assign(document.createElement('canvas'), { getContext, toDataURL });
+    vi.spyOn(document, 'createElement').mockImplementation(tag => tag === 'canvas' ? canvas : createElement(tag));
 
     class FakeImage {
+      /** @type {(() => void) | null} */
+      onload = null;
       set src(_value) {
         setTimeout(() => {
           if (typeof this.onload === 'function') this.onload();

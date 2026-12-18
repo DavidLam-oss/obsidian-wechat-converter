@@ -5,6 +5,8 @@
 
 ## 输入
 
+使用显式定义的测试替身验证运行时接口。
+
 接收被测模块、mock 的 Obsidian/jsdom 环境、fixture Markdown/HTML 和断言数据。
 
 ## 输出
@@ -30,14 +32,13 @@ import { describe, it, expect, beforeAll } from 'vitest';
 
 const { getBundledThemeSource } = require('./helpers/theme-runtime-source.js');
 
-// Mock window
-global.window = {};
+
 
 describe('AppleTheme Color Logic', () => {
   let AppleTheme;
 
   beforeAll(() => {
-    global.window.AppleImportedThemeConfigs = {
+    Object.assign(window, { AppleImportedThemeConfigs: {
       'candidate-test-theme': {
         name: '候选·测试主题',
         kind: 'imported-css-candidate',
@@ -46,7 +47,7 @@ describe('AppleTheme Color Logic', () => {
           h1: 'color: #123456; margin: 8px 0;',
         },
       },
-    };
+    } });
 
     // Load the AppleTheme class directly from the file
     // Note: In a real module system we would import it, but since it's a non-exported browser script

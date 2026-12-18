@@ -201,30 +201,22 @@ describe('AppleStyleView - Math Formula Processing', () => {
     vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
 
     // Mock Canvas
-    const mockCanvas = {
+    const mockCanvas = Object.assign(document.createElement('canvas'), {
         getContext: vi.fn(() => ({
             scale: vi.fn(),
             drawImage: vi.fn()
         })),
         toBlob: vi.fn((cb) => cb(new Blob(['img'], { type: 'image/png' })))
-    };
+    });
 
     // Stub createElement to intercept canvas creation
-    vi.spyOn(document, 'createElement').mockImplementation((tag) => {
-        if (tag === 'canvas') return mockCanvas;
-        // For other tags, we should ideally call original, but jsdom's createElement is complex.
-        // We know svgToPngBlob only creates 'canvas' explicitly.
-        return {
-            style: {},
-            getContext: mockCanvas.getContext,
-            toBlob: mockCanvas.toBlob,
-            setAttribute: () => {},
-            cloneNode: () => ({}),
-        };
-    });
+    const createElement = document.createElement.bind(document);
+    vi.spyOn(document, 'createElement').mockImplementation(tag => tag === 'canvas' ? mockCanvas : createElement(tag));
 
     // Critical: Mock Image to trigger onload immediately
     vi.stubGlobal('Image', class {
+        /** @type {(() => void) | null} */
+        onload = null;
         constructor() {
             setTimeout(() => {
                 if (this.onload) this.onload();

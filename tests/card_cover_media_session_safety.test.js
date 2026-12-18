@@ -19,7 +19,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 require('obsidian');
 const obsidian = require('obsidian');
-const { __applyExtensions: applyExtensions } = obsidian;
+const { __applyExtensions: applyExtensions } = require('../__mocks__/obsidian.js');
 
 const {
   showCardMediaPickerModal,
@@ -192,6 +192,7 @@ describe('卡片封面选图切篇安全与取消机制 (H3, H4, M4)', () => {
         });
 
       renderUnsplashMediaPickerTab({
+        onOpenSettings: vi.fn(),
         container,
         view: mockView,
         sourcePathKey: 'note-a.md',
@@ -315,6 +316,7 @@ describe('卡片封面选图切篇安全与取消机制 (H3, H4, M4)', () => {
       });
 
       renderUnsplashMediaPickerTab({
+        onOpenSettings: vi.fn(),
         container,
         view: mockView,
         sourcePathKey: 'note-a.md',

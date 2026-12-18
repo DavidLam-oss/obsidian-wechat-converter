@@ -94,16 +94,15 @@ describe('Custom Theme Modal View', () => {
     const modalEl = createMockElement('div', { cls: 'modal' });
     const contentEl = createMockElement('div', { cls: 'modal-content' });
 
-    modalInstance = {
+    mockApp = {};
+    modalInstance = Object.assign(appleStyleViewShared.createObsidianModal(mockApp), {
       modalEl,
       contentEl,
       open: vi.fn(),
       close: vi.fn(),
-    };
+    });
 
     vi.spyOn(appleStyleViewShared, 'createObsidianModal').mockReturnValue(modalInstance);
-
-    mockApp = {};
 
     mockPlugin = {
       settings: {
@@ -178,7 +177,7 @@ describe('Custom Theme Modal View', () => {
 
   it('should support in-app AI direct generation when AI is configured', async () => {
     const mockTheme = {
-      schemaVersion: 1,
+      schemaVersion: /** @type {const} */ (1),
       id: 'custom-autumn-forest',
       name: '秋日森林',
       headingStyle: 'badge',
@@ -257,7 +256,7 @@ describe('Custom Theme Modal View', () => {
   it('should render saved theme cards without technical ID or default heading label', () => {
     mockPlugin.settings.customThemes = [
       {
-        schemaVersion: 1,
+        schemaVersion: /** @type {const} */ (1),
         id: 'custom-autumn-forest-amber-pine',
         name: '秋林琥珀',
         description: '以琥珀黄与松针绿构建的温润秋日森林系主题',
@@ -270,7 +269,7 @@ describe('Custom Theme Modal View', () => {
         },
       },
       {
-        schemaVersion: 1,
+        schemaVersion: /** @type {const} */ (1),
         id: 'custom-modern-capsule',
         name: '胶囊商务',
         description: '胶囊徽标排版',
@@ -326,7 +325,7 @@ describe('Custom Theme Modal View', () => {
 
   it('should clearly edit an existing theme in place and force its original ID on save', async () => {
     const originalTheme = {
-      schemaVersion: 1,
+      schemaVersion: /** @type {const} */ (1),
       id: 'custom-editorial',
       name: '刊物风',
       description: '适合长文',

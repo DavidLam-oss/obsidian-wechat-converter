@@ -151,7 +151,7 @@ describe('math export service', () => {
     expect(image?.getAttribute('alt')).toBe('E=mc^2');
     expect(image?.getAttribute('role')).toBe('img');
     expect(image?.getAttribute('data-owc-math-tex')).toBeNull();
-    expect(image?.style.verticalAlign).toBe('-0.2ex');
+    expect(image instanceof HTMLImageElement && image.style.verticalAlign).toBe('-0.2ex');
     expect(options.captureMath).toHaveBeenCalledTimes(1);
   });
 
@@ -331,8 +331,8 @@ describe('math export service', () => {
     expect(originalAssets).toEqual([existingAsset]);
     expect(result.mathAssets).toHaveLength(2);
     expect(result.assets).toHaveLength(3);
-    expect(result.assets.map((asset) => asset.id)).toEqual(['image-1', 'math-1', 'math-2']);
-    expect(result.assets[1].source).toEqual(expect.objectContaining({
+    expect(result.assets).toMatchObject([{ id: 'image-1' }, { id: 'math-1' }, { id: 'math-2' }]);
+    expect(result.assets[1]).toHaveProperty('source', expect.objectContaining({
       kind: 'math-formula',
       mathTex: 'x',
       mathDisplay: 'inline',
@@ -355,11 +355,11 @@ describe('math export service', () => {
       captureMath: async () => pngBlob([1, 2, 3]),
       blobToBase64: async () => 'AQID',
     });
-    expect(mathAssets[0].source).toMatchObject({ mathTex: 'a < b', mathDisplay: 'block' });
+    expect(mathAssets[0]).toMatchObject({ source: { mathTex: 'a < b', mathDisplay: 'block' } });
     expect(mathAssets).toHaveLength(3);
     for (const asset of mathAssets.slice(1)) {
-      expect(asset.source.mathTex).toBeUndefined();
-      expect(asset.base64).toBe('AQID');
+      expect(asset).toMatchObject({ source: { kind: 'math-formula' }, base64: 'AQID' });
+      expect(asset).not.toHaveProperty('source.mathTex');
     }
   });
 

@@ -26,11 +26,8 @@
 */
 
 import { describe, it, expect, vi, beforeEach, beforeAll } from 'vitest';
-const obsidianMock = require('obsidian');
-
-if (!obsidianMock.requestUrl || typeof obsidianMock.requestUrl.mockReset !== 'function') {
-  obsidianMock.requestUrl = vi.fn();
-}
+import { getRequestHost, jsonBody } from './helpers/obsidian-host.js';
+const obsidianMock = getRequestHost();
 
 let syncNoteToFeishu;
 let createDefaultFeishuSyncSettings;
@@ -140,18 +137,18 @@ describe('Feishu Sync Coordinator smart update recovery', () => {
     const calls = obsidianMock.requestUrl.mock.calls.map(([request]) => request);
     expect(calls.filter(request => request.url.includes('/import_tasks') && request.method === 'POST')).toHaveLength(1);
     const creations = calls.filter(request => request.method === 'POST' && request.url.includes('/children?'));
-    expect(creations.map(request => JSON.parse(request.body))).toEqual([{
+    expect(creations.map(request => jsonBody(request))).toEqual([{
       index: 1, children: [{ block_type: 31, table: { property: { row_size: 2, column_size: 1 } } }],
     }]);
     const writes = calls.filter(request => request.method === 'PATCH');
-    expect(writes.map(request => [new URL(request.url).pathname.split('/').pop(), JSON.parse(request.body)])).toEqual(
+    expect(writes.map(request => [new URL(request.url).pathname.split('/').pop(), jsonBody(request)])).toEqual(
       cells.map(id => [`paragraph-${id}`, { update_text_elements: { elements: [{ text_run: { content: id } }] } }])
     );
-    const deletion = calls.find(request => request.url.includes('/blocks/existing/children/batch_delete') && JSON.parse(request.body).start_index === 0);
+    const deletion = calls.find(request => request.url.includes('/blocks/existing/children/batch_delete') && jsonBody(request).start_index === 0);
     if (failLastCell) expect(deletion).toBeUndefined();
     else {
       expect(calls.indexOf(deletion)).toBeGreaterThan(calls.indexOf(writes[1]));
-      expect(JSON.parse(deletion.body).end_index).toBe(1);
+      expect(jsonBody(deletion).end_index).toBe(1);
     }
     expect(settings.uploadHistory[0].docToken).toBe('existing');
   });

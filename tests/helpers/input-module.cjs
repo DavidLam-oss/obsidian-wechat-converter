@@ -9,7 +9,7 @@
 
 ## 输出
 
-输出 `loadInputModule`，供 tests/ 下的测试用例复用。
+输出 `loadInputModule`，按测试宿主和动态挂载的视图方法合同提供类型。
 
 ## 定位
 
@@ -25,6 +25,7 @@
 - 保持职责边界清晰，跨层行为优先通过既有服务、视图或测试 helper 协作。
 */
 
+/** @returns {TestInputModule} */
 function loadInputModule() {
   if (typeof globalThis.require !== 'function') {
     globalThis.require = require;
@@ -33,10 +34,21 @@ function loadInputModule() {
     globalThis.window.require = require;
   }
   const inputModule = require('../../input.js');
-  return inputModule && inputModule.default ? inputModule : {
+  const loaded = inputModule && inputModule.default ? inputModule : {
     default: inputModule,
     ...inputModule,
   };
+  if (!hasViewMethods(loaded)) throw new Error('Expected the composed AppleStyleView prototype');
+  return loaded;
+}
+
+/**
+ * @param {typeof import('../../input.js')} loaded
+ * @returns {loaded is typeof import('../../input.js') & TestInputModule}
+ */
+function hasViewMethods(loaded) {
+  const prototype = loaded.AppleStyleView.prototype;
+  return 'createSettingsPanel' in prototype && 'getCardSessions' in prototype && 'showMultiPlatformSyncModal' in prototype;
 }
 
 module.exports = {

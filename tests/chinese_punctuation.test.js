@@ -33,6 +33,14 @@ const {
 } = require('../services/chinese-punctuation');
 const { renderObsidianTripletMarkdown } = require('../services/obsidian-triplet-renderer');
 
+/** @param {Record<string, unknown>} options */
+function serializeRoot({ root }) {
+  if (!root || typeof root !== 'object' || !('innerHTML' in root) || typeof root.innerHTML !== 'string') {
+    throw new Error('Expected an HTML root');
+  }
+  return root.innerHTML;
+}
+
 describe('Chinese punctuation normalization', () => {
   it('should normalize common ASCII punctuation in Chinese text', () => {
     const input = '他说, "你好". 这是测试: 没问题!';
@@ -157,7 +165,6 @@ describe('Chinese punctuation normalization', () => {
       },
     };
 
-    const serializer = ({ root }) => root.innerHTML;
 
     try {
       const disabled = await renderObsidianTripletMarkdown({
@@ -165,14 +172,14 @@ describe('Chinese punctuation normalization', () => {
         markdown: 'x',
         settings: { normalizeChinesePunctuation: false },
         markdownRenderer,
-        serializer,
+        serializer: serializeRoot,
       });
       const enabled = await renderObsidianTripletMarkdown({
         converter: {},
         markdown: 'x',
         settings: { normalizeChinesePunctuation: true },
         markdownRenderer,
-        serializer,
+        serializer: serializeRoot,
       });
 
       expect(disabled).toContain('中文, "引号"(示例).');
@@ -197,7 +204,6 @@ describe('Chinese punctuation normalization', () => {
       },
     };
 
-    const serializer = ({ root }) => root.innerHTML;
 
     try {
       const enabled = await renderObsidianTripletMarkdown({
@@ -205,7 +211,7 @@ describe('Chinese punctuation normalization', () => {
         markdown: 'x',
         settings: { normalizeChinesePunctuation: true },
         markdownRenderer,
-        serializer,
+        serializer: serializeRoot,
       });
 
       expect(enabled).toContain('访问 https://example.com/a?b=1， 调用 foo(bar, baz)， 然后继续处理。');
@@ -228,7 +234,6 @@ describe('Chinese punctuation normalization', () => {
       },
     };
 
-    const serializer = ({ root }) => root.innerHTML;
 
     try {
       const enabled = await renderObsidianTripletMarkdown({
@@ -236,7 +241,7 @@ describe('Chinese punctuation normalization', () => {
         markdown: 'x',
         settings: { normalizeChinesePunctuation: true },
         markdownRenderer,
-        serializer,
+        serializer: serializeRoot,
       });
 
       expect(enabled).toContain('联系 support@example.com， 当前版本 v1.2.3， 配置文件在 ./docs/release-notes.md， 然后发布。');
@@ -259,7 +264,6 @@ describe('Chinese punctuation normalization', () => {
       },
     };
 
-    const serializer = ({ root }) => root.innerHTML;
 
     try {
       const enabled = await renderObsidianTripletMarkdown({
@@ -267,7 +271,7 @@ describe('Chinese punctuation normalization', () => {
         markdown: 'x',
         settings: { normalizeChinesePunctuation: true },
         markdownRenderer,
-        serializer,
+        serializer: serializeRoot,
       });
 
       expect(enabled).toContain('在 2026-03-09 09:15:11， 执行 npm run test:coverage -- --run tests/chinese_punctuation.test.js， 并查看 C:\\Users\\david\\notes\\draft.md， 然后结束。');
@@ -290,7 +294,6 @@ describe('Chinese punctuation normalization', () => {
       },
     };
 
-    const serializer = ({ root }) => root.innerHTML;
 
     try {
       const enabled = await renderObsidianTripletMarkdown({
@@ -298,7 +301,7 @@ describe('Chinese punctuation normalization', () => {
         markdown: 'x',
         settings: { normalizeChinesePunctuation: true },
         markdownRenderer,
-        serializer,
+        serializer: serializeRoot,
       });
 
       expect(enabled).toContain('请在 2026/02/13 23:00， 设置 NODE_ENV=production， API_BASE_URL="https://api.example.com/v1"， 然后重启。');
@@ -321,7 +324,6 @@ describe('Chinese punctuation normalization', () => {
       },
     };
 
-    const serializer = ({ root }) => root.innerHTML;
 
     try {
       const enabled = await renderObsidianTripletMarkdown({
@@ -329,7 +331,7 @@ describe('Chinese punctuation normalization', () => {
         markdown: 'x',
         settings: { normalizeChinesePunctuation: true },
         markdownRenderer,
-        serializer,
+        serializer: serializeRoot,
       });
 
       expect(enabled).toContain('省略号... 然后继续。 中文......继续');
@@ -352,7 +354,6 @@ describe('Chinese punctuation normalization', () => {
       },
     };
 
-    const serializer = ({ root }) => root.innerHTML;
 
     try {
       const enabled = await renderObsidianTripletMarkdown({
@@ -360,7 +361,7 @@ describe('Chinese punctuation normalization', () => {
         markdown: 'x',
         settings: { normalizeChinesePunctuation: true },
         markdownRenderer,
-        serializer,
+        serializer: serializeRoot,
       });
 
       expect(enabled).toContain('公式(x+y)， 矩阵(A,B)， 然后继续。');
@@ -383,7 +384,6 @@ describe('Chinese punctuation normalization', () => {
       },
     };
 
-    const serializer = ({ root }) => root.innerHTML;
 
     try {
       const enabled = await renderObsidianTripletMarkdown({
@@ -391,7 +391,7 @@ describe('Chinese punctuation normalization', () => {
         markdown: 'x',
         settings: { normalizeChinesePunctuation: true },
         markdownRenderer,
-        serializer,
+        serializer: serializeRoot,
       });
 
       expect(enabled).toContain('变量(x)， 见式(y)， 以及(z1)， 然后继续。');

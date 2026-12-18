@@ -36,13 +36,13 @@ import { CardPublishImageError } from '../services/card-publish-image.js';
 
 /**
  * @param {number} index
- * @param {Record<string, unknown>} [overrides]
+ * @param {{ blob?: Blob }} [overrides]
  */
 function makeItem(index, overrides = {}) {
   return {
     pageId: index === 1 ? 'cover' : `page-${index}`,
     ordinal: index,
-    blob: { size: 128, type: 'image/png' },
+    blob: new Blob([new Uint8Array(128)], { type: 'image/png' }),
     bytes: 128,
     width: 1125,
     height: 1500,
@@ -153,7 +153,7 @@ describe('card-publish-draft', () => {
     });
 
     await expect(session.addImage(makeItem(1, {
-      blob: { size: CARD_PUBLISH_MAX_IMAGE_BYTES + 1 },
+      blob: new Blob([new Uint8Array(CARD_PUBLISH_MAX_IMAGE_BYTES + 1)]),
     }))).rejects.toThrow('第 1 张（封面页）压缩到最低 JPEG 质量后仍超过微信单张 10MB 限制');
     expect(imageOptimizer).toHaveBeenCalledTimes(1);
     expect(api.uploadCover).not.toHaveBeenCalled();
@@ -163,8 +163,8 @@ describe('card-publish-draft', () => {
   it('optimizes an oversized image to JPEG and includes the conversion tag in the cache key', async () => {
     const cache = new Map();
     const api = makeApi();
-    const originalBlob = { size: CARD_PUBLISH_MAX_IMAGE_BYTES + 1, type: 'image/png' };
-    const optimizedBlob = { size: 2048, type: 'image/jpeg' };
+    const originalBlob = new Blob([new Uint8Array(CARD_PUBLISH_MAX_IMAGE_BYTES + 1)], { type: 'image/png' });
+    const optimizedBlob = new Blob([new Uint8Array(2048)], { type: 'image/jpeg' });
     const imageOptimizer = vi.fn(async () => ({
       blob: optimizedBlob,
       originalBytes: originalBlob.size,

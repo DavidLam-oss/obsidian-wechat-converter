@@ -5,6 +5,8 @@
 
 ## 输入
 
+使用显式定义的测试替身验证运行时接口。
+
 接收 mock 微信 API、公众号账号、贴图标题文案与 media_id 列表。
 
 ## 输出
@@ -185,7 +187,7 @@ describe('wechat-sync - syncStickerDraft', () => {
     });
 
     expect(api.createDraft).toHaveBeenCalledTimes(1);
-    const article = api.createDraft.mock.calls[0][0];
+    const article = vi.mocked(api.createDraft).mock.calls[0][0];
     expect(article).toEqual({
       article_type: 'newspic',
       title: '卡片标题',

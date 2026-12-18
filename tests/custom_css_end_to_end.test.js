@@ -5,7 +5,7 @@
 
 ## 输入
 
-接收模拟插件设置、vault 笔记和文章 HTML。
+接收模拟插件设置、vault 笔记和文章 HTML。 使用类型化测试替身。
 
 ## 输出
 
@@ -109,13 +109,15 @@ describe('custom CSS end-to-end', () => {
 
   it('连续热刷新只允许最新 generation 提交，并保持滚动位置', async () => {
     const view = createView();
-    const preview = document.createElement('div');
+    const preview = require('./helpers/obsidian-dom.js').createObsidianLikeElement();
     preview.scrollTop = 128;
     preview.addClass = (...names) => preview.classList.add(...names);
     view.previewContainer = preview;
     view.syncPreviewPresentationMode = vi.fn();
 
+    /** @type {(value: string) => void} */
     let resolveFirst;
+    /** @type {(value: string) => void} */
     let resolveSecond;
     view.deriveNativePreviewHtml = vi.fn()
       .mockImplementationOnce(() => new Promise((resolve) => { resolveFirst = resolve; }))

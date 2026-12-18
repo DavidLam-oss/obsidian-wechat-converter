@@ -26,11 +26,8 @@
 */
 
 import { describe, it, expect, vi, beforeEach, beforeAll } from 'vitest';
-const obsidianMock = require('obsidian');
-
-if (!obsidianMock.requestUrl || typeof obsidianMock.requestUrl.mockReset !== 'function') {
-  obsidianMock.requestUrl = vi.fn();
-}
+import { getRequestHost, jsonBody, uploadText } from './helpers/obsidian-host.js';
+const obsidianMock = getRequestHost();
 
 let syncNoteToFeishu;
 let createDefaultFeishuSyncSettings;
@@ -244,19 +241,19 @@ describe('Feishu Sync Coordinator image post processing', () => {
     });
     const calls = obsidianMock.requestUrl.mock.calls.map((call) => call[0]);
     const markdownUpload = calls.find((request) => request.url.includes('files/upload_all'));
-    const markdownBody = new TextDecoder().decode(new Uint8Array(markdownUpload.body));
+    const markdownBody = uploadText(markdownUpload);
     expect(markdownBody).toContain('![Local](https://obsidian-wechat-converter.invalid/feishu-local-image/image-1.png)');
     expect(calls.some((request) => request.url.includes('medias/upload_all'))).toBe(true);
     expect(calls.some((request) => request.url.includes('/blocks/image_block_1') && request.method === 'PATCH')).toBe(true);
     const imagePatch = calls.find((request) => request.url.includes('/blocks/image_block_1') && request.method === 'PATCH');
-    expect(JSON.parse(imagePatch.body).replace_image).toEqual({
+    expect(jsonBody(imagePatch).replace_image).toEqual({
       token: 'image_token_1',
       width: 100,
       height: 50,
       align: 2,
     });
     const imageUpload = calls.find((request) => request.url.includes('medias/upload_all'));
-    const imageUploadBody = new TextDecoder().decode(new Uint8Array(imageUpload.body));
+    const imageUploadBody = uploadText(imageUpload);
     expect(imageUploadBody).toContain('Content-Type: image/png');
   });
 
@@ -371,7 +368,7 @@ describe('Feishu Sync Coordinator image post processing', () => {
         return { status: 200, json: { code: 0, data: { result: { job_status: 0, token: 'temp_doc_token', url: 'https://feishu.cn/docx/temp_doc_token' } } } };
       }
       if (url.includes('/documents/doc_token_456/blocks/doc_token_456/children?document_revision_id=-1') && options.method === 'POST') {
-        const body = JSON.parse(options.body);
+        const body = jsonBody(options);
         expect(body).toEqual({
           index: 1,
           children: [
@@ -437,7 +434,7 @@ describe('Feishu Sync Coordinator image post processing', () => {
       expect(calls.some((request) => request.url === 'https://cdn.example.com/remote.png')).toBe(true);
       expect(calls.some((request) => request.url.includes('medias/upload_all'))).toBe(true);
       const imagePatch = calls.find((request) => request.url.includes('/documents/doc_token_456/blocks/created_remote_image_1?document_revision_id=-1') && request.method === 'PATCH');
-      expect(JSON.parse(imagePatch.body).replace_image).toEqual({
+      expect(jsonBody(imagePatch).replace_image).toEqual({
         token: 'reuploaded_remote_image_token',
         width: 1303,
         height: 409,
@@ -527,7 +524,7 @@ describe('Feishu Sync Coordinator image post processing', () => {
     expect(calls.some((request) => request.url.includes('/blocks/remote_image_block'))).toBe(false);
     expect(calls.some((request) => request.url.includes('/blocks/local_image_block') && request.method === 'PATCH')).toBe(true);
     const imagePatch = calls.find((request) => request.url.includes('/blocks/local_image_block') && request.method === 'PATCH');
-    expect(JSON.parse(imagePatch.body).replace_image).toEqual({
+    expect(jsonBody(imagePatch).replace_image).toEqual({
       token: 'image_token_1',
       width: 640,
       height: 320,
@@ -634,7 +631,7 @@ describe('Feishu Sync Coordinator image post processing', () => {
     });
     const calls = obsidianMock.requestUrl.mock.calls.map((call) => call[0]);
     const markdownUpload = calls.find((request) => request.url.includes('files/upload_all'));
-    const markdownBody = new TextDecoder().decode(new Uint8Array(markdownUpload.body));
+    const markdownBody = uploadText(markdownUpload);
     expect(markdownBody).toContain('![音乐](https://obsidian-wechat-converter.invalid/feishu-local-image/image-1.png)');
     expect(markdownBody).toContain('![测试](https://obsidian-wechat-converter.invalid/feishu-local-image/image-2.png)');
     expect(markdownBody).toContain('![不对](https://obsidian-wechat-converter.invalid/feishu-local-image/image-3.gif)');
@@ -643,21 +640,21 @@ describe('Feishu Sync Coordinator image post processing', () => {
     expect(calls.some((request) => request.url.includes('/blocks/relative_image_block') && request.method === 'PATCH')).toBe(true);
     expect(calls.some((request) => request.url.includes('/blocks/gif_image_block') && request.method === 'PATCH')).toBe(true);
     const wikiPatch = calls.find((request) => request.url.includes('/blocks/wiki_image_block') && request.method === 'PATCH');
-    expect(JSON.parse(wikiPatch.body).replace_image).toEqual({
+    expect(jsonBody(wikiPatch).replace_image).toEqual({
       token: 'image_token_1',
       width: 1000,
       height: 500,
       align: 2,
     });
     const relativePatch = calls.find((request) => request.url.includes('/blocks/relative_image_block') && request.method === 'PATCH');
-    expect(JSON.parse(relativePatch.body).replace_image).toEqual({
+    expect(jsonBody(relativePatch).replace_image).toEqual({
       token: 'image_token_1',
       width: 800,
       height: 400,
       align: 2,
     });
     const gifPatch = calls.find((request) => request.url.includes('/blocks/gif_image_block') && request.method === 'PATCH');
-    expect(JSON.parse(gifPatch.body).replace_image).toEqual({
+    expect(jsonBody(gifPatch).replace_image).toEqual({
       token: 'image_token_1',
       width: 480,
       height: 270,
@@ -839,7 +836,7 @@ describe('Feishu Sync Coordinator image post processing', () => {
         };
       }
       if (url.includes('medias/upload_all')) {
-        const bodyText = new TextDecoder().decode(new Uint8Array(options.body));
+        const bodyText = uploadText(options);
         expect(bodyText).toContain('filename="demo.gif"');
         expect(bodyText).not.toContain('not-a-real-gif');
         return { status: 200, json: { code: 0, data: { file_token: 'image_token_1' } } };

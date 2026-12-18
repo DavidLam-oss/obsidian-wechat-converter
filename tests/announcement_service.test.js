@@ -115,26 +115,7 @@ describe('announcement-service', () => {
 });
 
 describe('multi-platform-onboarding', () => {
-  function createMockElement() {
-    return {
-      children: [],
-      createDiv(opts = {}) {
-        const el = { ...createMockElement(), ...opts };
-        this.children.push(el);
-        return el;
-      },
-      createSpan(opts = {}) {
-        const el = { ...createMockElement(), ...opts };
-        this.children.push(el);
-        return el;
-      },
-      createEl(tag, opts = {}) {
-        const el = { ...createMockElement(), tag, ...opts };
-        this.children.push(el);
-        return el;
-      },
-    };
-  }
+  const { createObsidianLikeElement: createMockElement } = require('./helpers/obsidian-dom.js');
 
   it('mountPromoCard renders promo card and CTA button driven by announcement data', () => {
     const slot = createMockElement();
@@ -145,14 +126,15 @@ describe('multi-platform-onboarding', () => {
       Notice: class {},
     });
 
-    const promoCard = slot.children.find((c) => c.cls === 'wechat-multiplatform-promo-card');
+    const promoCard = Array.from(slot.children).find((c) => c.className === 'wechat-multiplatform-promo-card');
     expect(promoCard).toBeDefined();
 
-    const footer = promoCard.children.find((c) => c.cls === 'wechat-multiplatform-promo-footer');
-    const proBtn = footer.children.find((c) => c.cls?.includes('wechat-multiplatform-pro-cta'));
+    const footer = Array.from(promoCard.children).find((c) => c.className === 'wechat-multiplatform-promo-footer');
+    const proBtn = Array.from(footer.children).find((c) => c.classList.contains('wechat-multiplatform-pro-cta'));
     expect(proBtn).toBeDefined();
 
-    proBtn.onclick();
+    if (!(proBtn instanceof HTMLElement)) throw new Error('Missing Pro button');
+    proBtn.click();
     expect(openExternalUrl).toHaveBeenCalledWith(
       expect.anything(),
       expect.stringContaining('promo=double11')
@@ -172,18 +154,18 @@ describe('multi-platform-onboarding', () => {
       }
     );
 
-    const promoCard = slot.children.find((c) => c.cls === 'wechat-multiplatform-promo-card');
-    const footer = promoCard.children.find((c) => c.cls === 'wechat-multiplatform-promo-footer');
+    const promoCard = Array.from(slot.children).find((c) => c.className === 'wechat-multiplatform-promo-card');
+    const footer = Array.from(promoCard.children).find((c) => c.className === 'wechat-multiplatform-promo-footer');
 
-    const couponWrap = footer.children.find((c) => c.cls === 'wechat-multiplatform-promo-coupon-wrap');
+    const couponWrap = Array.from(footer.children).find((c) => c.className === 'wechat-multiplatform-promo-coupon-wrap');
     expect(couponWrap).toBeUndefined();
 
-    const tipWrap = footer.children.find((c) => c.cls === 'wechat-multiplatform-promo-tip-wrap');
+    const tipWrap = Array.from(footer.children).find((c) => c.className === 'wechat-multiplatform-promo-tip-wrap');
     expect(tipWrap).toBeDefined();
-    const tipText = tipWrap.children.find((c) => c.text === '⚡ 直降优惠 · 免码直享');
+    const tipText = Array.from(tipWrap.children).find((c) => c.textContent === '⚡ 直降优惠 · 免码直享');
     expect(tipText).toBeDefined();
 
-    const proBtn = footer.children.find((c) => c.cls?.includes('wechat-multiplatform-pro-cta'));
+    const proBtn = Array.from(footer.children).find((c) => c.classList.contains('wechat-multiplatform-pro-cta'));
     expect(proBtn).toBeDefined();
   });
 
@@ -201,7 +183,7 @@ describe('multi-platform-onboarding', () => {
       Notice: class {},
     });
 
-    const promoSlot = freeContainer.children.find((c) => c.cls === 'wechat-multiplatform-promo-slot');
+    const promoSlot = Array.from(freeContainer.children).find((c) => c.className === 'wechat-multiplatform-promo-slot');
     expect(promoSlot).toBeDefined();
 
     const proContainer = createMockElement();
@@ -216,15 +198,15 @@ describe('multi-platform-onboarding', () => {
       Notice: class {},
     });
 
-    const proPromoSlot = proContainer.children.find((c) => c.cls === 'wechat-multiplatform-promo-slot');
+    const proPromoSlot = Array.from(proContainer.children).find((c) => c.className === 'wechat-multiplatform-promo-slot');
     expect(proPromoSlot).toBeUndefined();
 
-    const guide = proContainer.children.find((c) => c.cls?.includes('wechat-multiplatform-onboarding'));
-    const badge = guide.children.find((c) => c.text === 'Pro');
+    const guide = Array.from(proContainer.children).find((c) => c.classList.contains('wechat-multiplatform-onboarding'));
+    const badge = Array.from(guide.children).find((c) => c.textContent === 'Pro');
     expect(badge).toBeDefined();
 
-    const actions = guide.children.find((c) => c.cls === 'wechat-multiplatform-onboarding-actions');
-    const proBtn = actions.children.find((c) => c.text === '查看 Pro 权益');
+    const actions = Array.from(guide.children).find((c) => c.className === 'wechat-multiplatform-onboarding-actions');
+    const proBtn = Array.from(actions.children).find((c) => c.textContent === '查看 Pro 权益');
     expect(proBtn).toBeDefined();
   });
 });

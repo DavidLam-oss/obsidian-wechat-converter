@@ -5,6 +5,8 @@
 
 ## 输入
 
+使用显式定义的测试替身验证运行时接口。
+
 被测模块（plugin-settings、ai-tab）、mock 的 Obsidian 环境与 fetch 适配器。
 
 ## 输出
@@ -14,9 +16,11 @@
 
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
-require('obsidian');
+const { obsidianApi } = await import('../services/obsidian-compat.js');
+const { AppleStyleSettingTab } = require('./helpers/input-module.cjs').loadInputModule();
 
-const obsidian = require('obsidian');
+import { getTestHost } from './helpers/obsidian-host.js';
+const obsidian = getTestHost();
 const { __applyExtensions: applyExtensions } = obsidian;
 
 const {
@@ -72,14 +76,9 @@ describe('Unsplash 设置与面板渲染', () => {
         unsplashAccessKey: 'test-key-abc',
       },
       saveSettings: mockSaveSettings,
-      obsidianApi: {},
+      obsidianApi,
     };
-    const mockTab = {
-      plugin: mockPlugin,
-      app: {},
-      renderSettingsTabIntro: vi.fn(),
-      refreshOpenConverterAiState: vi.fn(),
-    };
+    const mockTab = new AppleStyleSettingTab({}, mockPlugin);
 
     renderAiSettingsTab(mockTab, containerEl);
 
@@ -119,10 +118,11 @@ describe('Unsplash 设置与面板渲染', () => {
       },
       saveSettings: vi.fn(),
       obsidianApi: {
+        ...obsidianApi,
         requestUrl: mockRequestUrl,
       },
     };
-    const mockTab = { plugin: mockPlugin, app: {} };
+    const mockTab = new AppleStyleSettingTab({}, mockPlugin);
 
     renderAiSettingsTab(mockTab, containerEl);
 

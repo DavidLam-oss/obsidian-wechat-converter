@@ -108,9 +108,8 @@ describe('math presentation normalization', () => {
       '</mjx-container>',
     ].join('');
 
-    const output = injectPreRenderedMathFormulas(html, [
-      { placeholder: '__OWC_MATH_TEST__', rendered, isBlock: true },
-    ]);
+    const formula = { placeholder: '__OWC_MATH_TEST__', rendered, isBlock: true };
+    const output = injectPreRenderedMathFormulas(html, [formula]);
     const container = createContainer(output);
     const math = container.querySelector('mjx-container');
 

@@ -115,16 +115,19 @@ function createTranscodeHarness(outputBytes, outputMimeType) {
   const ImageCtor = vi.fn(function ActiveImageMock() {
     return image;
   });
-  const document = {
-    defaultView: {
+  const document = window.document.implementation.createHTMLDocument('WebP');
+  Object.defineProperty(document, 'defaultView', {
+    value: {
       Image: ImageCtor,
       URL: { createObjectURL, revokeObjectURL },
     },
-    createElement: vi.fn((tagName) => {
+  });
+  Object.defineProperty(document, 'createElement', {
+    value: vi.fn((tagName) => {
       if (tagName !== 'canvas') throw new Error(`Unexpected element: ${tagName}`);
       return canvas;
     }),
-  };
+  });
   return {
     canvas,
     document,
@@ -151,11 +154,11 @@ describe('wechat image transcoder', () => {
   });
 
   it('falls back to the original Blob arrayBuffer when sliced Blobs cannot be read', async () => {
-    const source = {
-      type: 'image/png',
-      slice: vi.fn(() => ({})),
-      arrayBuffer: vi.fn(async () => asciiBytes('not-webp').buffer),
-    };
+    const source = new Blob([asciiBytes('not-webp')], { type: 'image/png' });
+    const unreadableSlice = new Blob();
+    Object.defineProperty(unreadableSlice, 'arrayBuffer', { value: undefined });
+    vi.spyOn(source, 'slice').mockReturnValue(unreadableSlice);
+    vi.spyOn(source, 'arrayBuffer');
 
     const result = await normalizeWechatUploadImageBlob(source);
 

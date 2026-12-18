@@ -27,7 +27,7 @@
 
 import { describe, it, expect, vi } from 'vitest';
 vi.mock('obsidian', async (importOriginal) => {
-  const actual = await importOriginal();
+  const actual = /** @type {typeof import('obsidian')} */ (await importOriginal());
   return {
     ...actual,
     MarkdownRenderer: {
@@ -49,6 +49,19 @@ const {
   renderByObsidianMarkdownRenderer,
   renderObsidianTripletMarkdown,
 } = require('../services/obsidian-triplet-renderer');
+
+/** @param {Record<string, unknown>} options */
+function serializeRoot({ root }) {
+  if (!root || typeof root !== 'object' || !('innerHTML' in root) || typeof root.innerHTML !== 'string') {
+    throw new Error('Expected an HTML root');
+  }
+  return root.innerHTML;
+}
+
+/** @type {import('../services/obsidian-triplet-renderer.js').MermaidCodeRendererLike} */
+const renderMermaid = async (root, options) => {
+  await renderMermaidCodeBlocks(root, /** @type {import('../services/rendered-mermaid.js').MermaidRenderOptions} */ (options));
+};
 
 describe('Obsidian Triplet Renderer runtime', () => {
   it('should render with renderMarkdown API and serialize output', async () => {
@@ -161,7 +174,7 @@ describe('Obsidian Triplet Renderer runtime', () => {
       markdown: '![x](attachments/y.png)',
       sourcePath: 'note.md',
       markdownRenderer: { renderMarkdown },
-      serializer: ({ root }) => root.innerHTML,
+      serializer: serializeRoot,
     });
 
     expect(html).toContain('<img');
@@ -260,12 +273,13 @@ describe('Obsidian Triplet Renderer runtime', () => {
 
   it('should execute markdown renderer + serializer path by default', async () => {
     const convert = vi.fn();
+    const converter = { md: {}, convert };
     const renderMarkdown = vi.fn();
     const serializer = vi.fn(() => '<section>triplet</section>');
 
     const html = await renderObsidianTripletMarkdown({
       app: {},
-      converter: { convert },
+      converter,
       markdown: '# triplet',
       sourcePath: 'notes/a.md',
       markdownRenderer: { renderMarkdown },
@@ -289,7 +303,7 @@ describe('Obsidian Triplet Renderer runtime', () => {
       markdown: '==重点== `==literal==`',
       sourcePath: 'notes/highlight.md',
       markdownRenderer: { renderMarkdown },
-      serializer: ({ root }) => root.innerHTML,
+      serializer: serializeRoot,
     });
 
     expect(html).toContain('<mark>重点</mark>');
@@ -316,7 +330,7 @@ describe('Obsidian Triplet Renderer runtime', () => {
       markdown: '![x](attachments/y.png)',
       sourcePath: 'note.md',
       markdownRenderer: { renderMarkdown },
-      serializer: ({ root }) => root.innerHTML,
+      serializer: serializeRoot,
     });
 
     expect(html).toContain('<img');
@@ -336,7 +350,7 @@ describe('Obsidian Triplet Renderer runtime', () => {
           '<path marker-end="url(#chart-1-arrow)" d="M30,20 L120,90"/></svg></div>',
         ].join('');
       } },
-      mermaidCodeRenderer: renderMermaidCodeBlocks,
+      mermaidCodeRenderer: renderMermaid,
       rasterizeMermaid: false,
       preserveSvgStyleTags: true,
     });
@@ -388,7 +402,7 @@ describe('Obsidian Triplet Renderer runtime', () => {
       sourcePath: 'note.md',
       markdownRenderer: { renderMarkdown },
       mermaidRasterizer,
-      serializer: ({ root }) => root.innerHTML,
+      serializer: serializeRoot,
     });
 
     expect(mermaidRasterizer).toHaveBeenCalledTimes(1);
@@ -420,10 +434,10 @@ describe('Obsidian Triplet Renderer runtime', () => {
       markdown: '```mermaid\ngraph TD\nA-->B\n```',
       sourcePath: 'note.md',
       markdownRenderer: { renderMarkdown },
-      mermaidCodeRenderer: renderMermaidCodeBlocks,
+      mermaidCodeRenderer: renderMermaid,
       mermaidApi,
       mermaidRasterizer,
-      serializer: ({ root }) => root.innerHTML,
+      serializer: serializeRoot,
     });
 
     expect(mermaidApi.render).toHaveBeenCalledTimes(1);
@@ -449,11 +463,11 @@ describe('Obsidian Triplet Renderer runtime', () => {
       markdown: '```mermaid\ngraph TD\nA-->B\n```',
       sourcePath: 'note.md',
       markdownRenderer: { renderMarkdown },
-      mermaidCodeRenderer: renderMermaidCodeBlocks,
+      mermaidCodeRenderer: renderMermaid,
       mermaidApi,
       mermaidRasterizer,
       rasterizeMermaid: false,
-      serializer: ({ root }) => root.innerHTML,
+      serializer: serializeRoot,
     });
 
     expect(mermaidApi.render).toHaveBeenCalledTimes(1);
@@ -487,7 +501,7 @@ describe('Obsidian Triplet Renderer runtime', () => {
       sourcePath: 'note.md',
       markdownRenderer: { renderMarkdown },
       mermaidRasterizer,
-      serializer: ({ root }) => root.innerHTML,
+      serializer: serializeRoot,
     });
 
     expect(mermaidRasterizer).toHaveBeenCalledTimes(1);
@@ -508,7 +522,7 @@ describe('Obsidian Triplet Renderer runtime', () => {
       markdown: '```mermaid\ngraph TD\nA-->B\n```',
       sourcePath: 'note.md',
       markdownRenderer: { renderMarkdown },
-      serializer: ({ root }) => root.innerHTML,
+      serializer: serializeRoot,
     });
 
     expect(connectedDuringRender).toBe(true);
@@ -531,7 +545,7 @@ describe('Obsidian Triplet Renderer runtime', () => {
         markdown: '```mermaid\ngraph TD\nA-->B\n```',
         sourcePath: 'notes/mermaid.md',
         markdownRenderer: { renderMarkdown },
-        serializer: ({ root }) => root.innerHTML,
+        serializer: serializeRoot,
       });
 
       expect(html).toContain('data-owc-mermaid-fallback="true"');
@@ -571,7 +585,7 @@ describe('Obsidian Triplet Renderer runtime', () => {
       markdown: '![封面][img]\n\n[img]: attachments/ref-local.png',
       sourcePath: 'note.md',
       markdownRenderer: { renderMarkdown },
-      serializer: ({ root }) => root.innerHTML,
+      serializer: serializeRoot,
     });
 
     expect(html).toContain('<img');

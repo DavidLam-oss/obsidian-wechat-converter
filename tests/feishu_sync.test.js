@@ -26,11 +26,8 @@
 */
 
 import { describe, it, expect, vi, beforeEach, beforeAll } from 'vitest';
-const obsidianMock = require('obsidian');
-
-if (!obsidianMock.requestUrl || typeof obsidianMock.requestUrl.mockReset !== 'function') {
-  obsidianMock.requestUrl = vi.fn();
-}
+import { getRequestHost, jsonBody, uploadText } from './helpers/obsidian-host.js';
+const obsidianMock = getRequestHost();
 
 let FeishuApiClient;
 let stripYamlFrontmatter;
@@ -446,7 +443,7 @@ describe('Feishu Api Client', () => {
       const start = Date.now();
       const writes = [];
       const request = vi.fn(async options => {
-        writes.push([Date.now() - start, options.method, options.url, JSON.parse(options.body)]);
+        writes.push([Date.now() - start, options.method, options.url, jsonBody(options)]);
         return { json: { code: 0, data: {} } };
       });
       const client = new FeishuApiClient('', '', request);
@@ -586,7 +583,7 @@ describe('Feishu Api Client', () => {
     const request = obsidianMock.requestUrl.mock.calls[0][0];
     expect(request.method).toBe('DELETE');
     expect(request.url).toContain('/docx/v1/documents/doc-token/blocks/doc-token/children/batch_delete');
-    expect(JSON.parse(request.body)).toEqual({ block_ids: ['child-block-1'] });
+    expect(jsonBody(request)).toEqual({ block_ids: ['child-block-1'] });
   });
 
   it('should upload markdown with the original .md filename in multipart payload', async () => {
@@ -602,7 +599,7 @@ describe('Feishu Api Client', () => {
     await client.uploadFile('测试.md', 'IyBUZXN0', 'folder-token');
 
     const request = obsidianMock.requestUrl.mock.calls[0][0];
-    const bodyText = new TextDecoder().decode(new Uint8Array(request.body));
+    const bodyText = uploadText(request);
     expect(bodyText).toContain('filename="测试.md"');
     expect(bodyText).toContain('Content-Type: text/markdown; charset=utf-8');
     expect(request.throw).toBe(false);
@@ -627,7 +624,7 @@ describe('Feishu Api Client', () => {
     );
 
     const request = obsidianMock.requestUrl.mock.calls[0][0];
-    const bodyText = new TextDecoder().decode(new Uint8Array(request.body));
+    const bodyText = uploadText(request);
     expect(bodyText).toContain('name="parent_type"');
     expect(bodyText).toContain('docx_image');
     expect(bodyText).toContain('name="parent_node"');
@@ -651,7 +648,7 @@ describe('Feishu Api Client', () => {
 
     const request = obsidianMock.requestUrl.mock.calls[0][0];
     expect(request.url).toContain('/drive/v1/permissions/doc-token/members/transfer_owner');
-    expect(JSON.parse(request.body)).toEqual({
+    expect(jsonBody(request)).toEqual({
       member_id: 'ou-user-123',
       member_type: 'userid',
     });

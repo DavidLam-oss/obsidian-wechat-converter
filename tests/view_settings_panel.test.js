@@ -109,8 +109,7 @@ describe('AppleStyleView settings panel + toolbar', () => {
     };
     const previousActiveWindow = window.activeWindow;
     const previousThemeApi = window.AppleTheme;
-    window.AppleTheme = themeApi;
-    window.activeWindow = {};
+    Object.assign(window, { AppleTheme: themeApi, activeWindow: {} });
 
     try {
       const container = createObsidianLikeElement();
@@ -376,7 +375,7 @@ describe('AppleStyleView settings panel + toolbar', () => {
     view.aiDebugPanelBody = debugBody;
     view.aiAdvancedOpen = true;
     view.aiLayoutDebugMode = 'json';
-    view.aiLayoutPendingAnchor = { blockKey: 'block-1', fallbackScrollTop: 160 };
+    view.aiLayoutPendingAnchor = { blockKey: 'block-1', relativeTop: 0, fallbackScrollTop: 160 };
 
     overlay.scrollTop = 160;
     area.scrollTop = 70;
@@ -416,7 +415,7 @@ describe('AppleStyleView settings panel + toolbar', () => {
     view.aiLayoutArea = createObsidianLikeElement();
     view.aiAdvancedOpen = true;
     view.aiLayoutDebugMode = 'error';
-    view.aiLayoutPendingAnchor = { blockKey: 'block-1', fallbackScrollTop: 120 };
+    view.aiLayoutPendingAnchor = { blockKey: 'block-1', relativeTop: 0, fallbackScrollTop: 120 };
     view.aiLayoutOverlay.scrollTop = 120;
     view.aiLayoutArea.scrollTop = 60;
 

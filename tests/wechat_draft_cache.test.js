@@ -5,6 +5,8 @@
 
 ## 输入
 
+使用显式定义的测试替身验证运行时接口。
+
 接收被测模块、mock 的 Obsidian/jsdom 环境、fixture Markdown/HTML 和断言数据。
 
 ## 输出
@@ -100,7 +102,8 @@ describe('wechat draft cache', () => {
   });
 
   it('sets and clears associations in place', () => {
-    vi.spyOn(Date, 'now').mockReturnValue(1234);
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(1234);
+    /** @type {{draftCache?: ReturnType<typeof createEmptyDraftCache>}} */
     const settings = {};
 
     setDraftAssociation(settings, {
@@ -119,6 +122,6 @@ describe('wechat draft cache', () => {
 
     clearDraftAssociation(settings, 'folder/note.md');
     expect(settings.draftCache.articles).toEqual({});
-    Date.now.mockRestore();
+    clock.mockRestore();
   });
 });

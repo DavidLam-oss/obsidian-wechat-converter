@@ -5,7 +5,7 @@
 
 ## 输入
 
-接收被测模块、mock 的 Obsidian/jsdom 环境、fixture Markdown/HTML 和断言数据。
+接收被测模块、mock 的 Obsidian/jsdom 环境、fixture Markdown/HTML 和断言数据。 使用类型化测试替身。
 
 ## 输出
 
@@ -30,9 +30,7 @@ const fs = require('fs');
 const path = require('path');
 
 // Mock markdown-it and global environment
-if (typeof window === 'undefined') {
-    global.window = global;
-}
+
 
 global.markdownit = function(_options) {
   return {

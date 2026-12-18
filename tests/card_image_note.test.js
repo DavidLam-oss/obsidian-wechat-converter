@@ -1,4 +1,5 @@
 import { EventEmitter } from 'node:events';
+import { getTestHost } from './helpers/obsidian-host.js';
 import { describe, expect, it, vi } from 'vitest';
 import { loadInputModule } from './helpers/input-module.cjs';
 import { createObsidianLikeElement } from './helpers/obsidian-dom.js';
@@ -12,6 +13,32 @@ import {
 const red = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC';
 const blue = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGNgYPgPAAEDAQAIicLsAAAAAElFTkSuQmCC';
 const png = (base64) => new Blob([Uint8Array.from(atob(base64), (char) => char.charCodeAt(0))], { type: 'image/png' });
+
+/**
+ * @template {HTMLElement} ElementType
+ * @param {Element} root
+ * @param {string} selector
+ * @param {new () => ElementType} expected
+ */
+function control(root, selector, expected) {
+  const element = root.querySelector(selector);
+  if (!(element instanceof expected)) throw new Error(`Expected ${expected.name}: ${selector}`);
+  return element;
+}
+
+function installCardModal() {
+  const obsidian = getTestHost();
+  obsidian.Modal = class {
+    titleEl = createObsidianLikeElement('h2');
+    contentEl = createObsidianLikeElement('div');
+    modalEl = createObsidianLikeElement('div');
+    /** @type {(() => void) | undefined} */
+    onClose;
+    open() {}
+    close() { this.onClose?.(); }
+  };
+  return obsidian;
+}
 
 describe('card image-note request', () => {
   it('preserves selected image order and duplicate pages with distinct IDs', async () => {
@@ -41,17 +68,7 @@ describe('card image-note request', () => {
   });
 
   it('requires explicit current-extension image-note capability and enables the target selector', () => {
-    const obsidian = require('obsidian');
-    class Modal {
-      constructor() {
-        this.titleEl = createObsidianLikeElement('h2');
-        this.contentEl = createObsidianLikeElement('div');
-        this.modalEl = createObsidianLikeElement('div');
-      }
-      open() {}
-      close() { this.onClose?.(); }
-    }
-    obsidian.Modal = Modal;
+    const obsidian = installCardModal();
     const { AppleStyleView } = loadInputModule();
     const view = new AppleStyleView({ view: null }, {
       settings: {
@@ -76,44 +93,34 @@ describe('card image-note request', () => {
     const modal = view.cardPublishModal;
     expect(modal.contentEl.querySelector('.wechat-publish-mode-tabs.icard-publish-tabs')).toBeTruthy();
     expect(modal.contentEl.querySelectorAll('.icard-publish-target-tab')).toHaveLength(2);
-    expect(modal.contentEl.querySelector('.icard-publish-target-tab[data-target="wechat"]').classList.contains('is-active')).toBe(true);
-    expect(modal.contentEl.querySelector('.icard-publish-account').hidden).toBe(false);
-    expect(modal.contentEl.querySelector('.icard-publish-target-hint').hidden).toBe(true);
-    expect(modal.contentEl.querySelector('.icard-publish-target-hint').textContent).toBe('');
-    expect(modal.contentEl.querySelector('.icard-publish-create').disabled).toBe(true);
-    const xhsTab = modal.contentEl.querySelector('.icard-publish-target-tab[data-target="xiaohongshu"]');
+    expect(control(modal.contentEl, '.icard-publish-target-tab[data-target="wechat"]', HTMLButtonElement).classList.contains('is-active')).toBe(true);
+    expect(control(modal.contentEl, '.icard-publish-account', HTMLDivElement).hidden).toBe(false);
+    expect(control(modal.contentEl, '.icard-publish-target-hint', HTMLDivElement).hidden).toBe(true);
+    expect(control(modal.contentEl, '.icard-publish-target-hint', HTMLDivElement).textContent).toBe('');
+    expect(control(modal.contentEl, '.icard-publish-create', HTMLButtonElement).disabled).toBe(true);
+    const xhsTab = control(modal.contentEl, '.icard-publish-target-tab[data-target="xiaohongshu"]', HTMLButtonElement);
     xhsTab.click();
     expect(xhsTab.classList.contains('is-active')).toBe(true);
     expect(xhsTab.getAttribute('aria-pressed')).toBe('true');
-    expect(modal.contentEl.querySelector('.icard-publish-account').hidden).toBe(true);
-    expect(modal.contentEl.querySelector('.icard-publish-target-hint').hidden).toBe(true);
-    expect(modal.contentEl.querySelector('.icard-publish-target-hint').textContent).toBe('');
-    expect(modal.contentEl.querySelector('.icard-publish-create').textContent).toBe('投递小红书图文草稿');
-    expect(modal.contentEl.querySelector('.icard-publish-create').disabled).toBe(false);
+    expect(control(modal.contentEl, '.icard-publish-account', HTMLDivElement).hidden).toBe(true);
+    expect(control(modal.contentEl, '.icard-publish-target-hint', HTMLDivElement).hidden).toBe(true);
+    expect(control(modal.contentEl, '.icard-publish-target-hint', HTMLDivElement).textContent).toBe('');
+    expect(control(modal.contentEl, '.icard-publish-create', HTMLButtonElement).textContent).toBe('投递小红书图文草稿');
+    expect(control(modal.contentEl, '.icard-publish-create', HTMLButtonElement).disabled).toBe(false);
 
-    const wechatTab = modal.contentEl.querySelector('.icard-publish-target-tab[data-target="wechat"]');
+    const wechatTab = control(modal.contentEl, '.icard-publish-target-tab[data-target="wechat"]', HTMLButtonElement);
     view.plugin.getWechatSyncBridgeService = () => ({ getActiveClientDescriptor: () => ({ status: 'connected', capabilities: { xiaohongshuImageNote: false } }) });
     wechatTab.click();
     xhsTab.click();
     expect(modal.contentEl.querySelector('.icard-publish-target-hint-text').textContent)
       .toBe('当前配套浏览器插件版本不支持小红书图文消息，请升级到最新版本。');
     expect(modal.contentEl.querySelector('.icard-publish-target-hint-icon')).toBeTruthy();
-    expect(modal.contentEl.querySelector('.icard-publish-target-hint').hidden).toBe(false);
-    expect(modal.contentEl.querySelector('.icard-publish-create').disabled).toBe(true);
+    expect(control(modal.contentEl, '.icard-publish-target-hint', HTMLDivElement).hidden).toBe(false);
+    expect(control(modal.contentEl, '.icard-publish-create', HTMLButtonElement).disabled).toBe(true);
   });
 
   it('keeps the WeChat account selector under its tab and preserves the selected account after switching', () => {
-    const obsidian = require('obsidian');
-    class Modal {
-      constructor() {
-        this.titleEl = createObsidianLikeElement('h2');
-        this.contentEl = createObsidianLikeElement('div');
-        this.modalEl = createObsidianLikeElement('div');
-      }
-      open() {}
-      close() { this.onClose?.(); }
-    }
-    obsidian.Modal = Modal;
+    const obsidian = installCardModal();
     const { AppleStyleView } = loadInputModule();
     const view = new AppleStyleView({ view: null }, {
       settings: {
@@ -141,10 +148,10 @@ describe('card image-note request', () => {
 
     view.showCardPublishModal();
     const modal = view.cardPublishModal;
-    const accountSection = modal.contentEl.querySelector('.icard-publish-account');
-    const accountSelect = accountSection.querySelector('.icard-publish-account-select');
-    const xhsTab = modal.contentEl.querySelector('.icard-publish-target-tab[data-target="xiaohongshu"]');
-    const wechatTab = modal.contentEl.querySelector('.icard-publish-target-tab[data-target="wechat"]');
+    const accountSection = control(modal.contentEl, '.icard-publish-account', HTMLDivElement);
+    const accountSelect = control(accountSection, '.icard-publish-account-select', HTMLSelectElement);
+    const xhsTab = control(modal.contentEl, '.icard-publish-target-tab[data-target="xiaohongshu"]', HTMLButtonElement);
+    const wechatTab = control(modal.contentEl, '.icard-publish-target-tab[data-target="wechat"]', HTMLButtonElement);
 
     expect(accountSelect).toBeTruthy();
     expect(accountSection.hidden).toBe(false);
@@ -158,17 +165,7 @@ describe('card image-note request', () => {
   });
 
   it('keeps WeChat card drafts on mobile but directs Xiaohongshu users to a computer', () => {
-    const obsidian = require('obsidian');
-    class Modal {
-      constructor() {
-        this.titleEl = createObsidianLikeElement('h2');
-        this.contentEl = createObsidianLikeElement('div');
-        this.modalEl = createObsidianLikeElement('div');
-      }
-      open() {}
-      close() { this.onClose?.(); }
-    }
-    obsidian.Modal = Modal;
+    const obsidian = installCardModal();
     const { AppleStyleView } = loadInputModule();
     const view = new AppleStyleView({ view: null }, {
       settings: { wechatAccounts: [{ id: 'wx', name: '账号', appId: 'app', appSecret: 'secret' }], defaultAccountId: 'wx' },
@@ -185,32 +182,22 @@ describe('card image-note request', () => {
 
     expect(view.showCardPublishModal()).toBeTruthy();
     const modal = view.cardPublishModal;
-    const wechatTab = modal.contentEl.querySelector('.icard-publish-target-tab[data-target="wechat"]');
-    const xhsTab = modal.contentEl.querySelector('.icard-publish-target-tab[data-target="xiaohongshu"]');
-    const button = modal.contentEl.querySelector('.icard-publish-create');
+    const wechatTab = control(modal.contentEl, '.icard-publish-target-tab[data-target="wechat"]', HTMLButtonElement);
+    const xhsTab = control(modal.contentEl, '.icard-publish-target-tab[data-target="xiaohongshu"]', HTMLButtonElement);
+    const button = control(modal.contentEl, '.icard-publish-create', HTMLButtonElement);
     expect(button.disabled).toBe(false);
     xhsTab.click();
-    expect(modal.contentEl.querySelector('.icard-publish-target-hint').textContent).toContain('电脑端');
-    expect(modal.contentEl.querySelector('.icard-publish-target-hint').hidden).toBe(false);
+    expect(control(modal.contentEl, '.icard-publish-target-hint', HTMLDivElement).textContent).toContain('电脑端');
+    expect(control(modal.contentEl, '.icard-publish-target-hint', HTMLDivElement).hidden).toBe(false);
     expect(button.disabled).toBe(true);
     wechatTab.click();
-    expect(modal.contentEl.querySelector('.icard-publish-account').hidden).toBe(false);
-    expect(modal.contentEl.querySelector('.icard-publish-target-hint').hidden).toBe(true);
+    expect(control(modal.contentEl, '.icard-publish-account', HTMLDivElement).hidden).toBe(false);
+    expect(control(modal.contentEl, '.icard-publish-target-hint', HTMLDivElement).hidden).toBe(true);
     expect(button.disabled).toBe(false);
   });
 
   it('blocks only Xiaohongshu while an image-note task is pending, keeping WeChat available', () => {
-    const obsidian = require('obsidian');
-    class Modal {
-      constructor() {
-        this.titleEl = createObsidianLikeElement('h2');
-        this.contentEl = createObsidianLikeElement('div');
-        this.modalEl = createObsidianLikeElement('div');
-      }
-      open() {}
-      close() { this.onClose?.(); }
-    }
-    obsidian.Modal = Modal;
+    const obsidian = installCardModal();
     obsidian.Platform = { isMobile: false };
     const { AppleStyleView } = loadInputModule();
     const view = new AppleStyleView({ view: null }, {
@@ -232,10 +219,10 @@ describe('card image-note request', () => {
     });
     view.showCardPublishModal();
     const modal = view.cardPublishModal;
-    const wechatTab = modal.contentEl.querySelector('.icard-publish-target-tab[data-target="wechat"]');
-    const xhsTab = modal.contentEl.querySelector('.icard-publish-target-tab[data-target="xiaohongshu"]');
-    const button = modal.contentEl.querySelector('.icard-publish-create');
-    const checkbox = modal.contentEl.querySelector('.icard-publish-uncertain-check input');
+    const wechatTab = control(modal.contentEl, '.icard-publish-target-tab[data-target="wechat"]', HTMLButtonElement);
+    const xhsTab = control(modal.contentEl, '.icard-publish-target-tab[data-target="xiaohongshu"]', HTMLButtonElement);
+    const button = control(modal.contentEl, '.icard-publish-create', HTMLButtonElement);
+    const checkbox = control(modal.contentEl, '.icard-publish-uncertain-check input', HTMLInputElement);
     view.cardPublishController.setProgress({ stage: 'enqueuing' });
     expect(checkbox.disabled).toBe(true);
     view.cardPublishController.setPending('投递结果未知', false);
@@ -255,13 +242,7 @@ describe('card image-note request', () => {
   });
 
   it('shows the computer message when selected and blocks sending on mobile', async () => {
-    const obsidian = require('obsidian');
-    class Modal {
-      constructor() { this.titleEl = createObsidianLikeElement('h2'); this.contentEl = createObsidianLikeElement('div'); this.modalEl = createObsidianLikeElement('div'); }
-      open() {}
-      close() { this.onClose?.(); }
-    }
-    obsidian.Modal = Modal;
+    const obsidian = installCardModal();
     obsidian.Platform = { isMobile: true };
     const { AppleStyleView } = loadInputModule();
     const view = new AppleStyleView({ view: null }, {
@@ -281,29 +262,23 @@ describe('card image-note request', () => {
     view.plugin.getWechatSyncBridgeService = vi.fn(() => { throw new Error('Mobile must not connect to the extension'); });
     expect(view.showCardPublishModal()).toBeTruthy();
     const modal = view.cardPublishModal;
-    const wechatTab = modal.contentEl.querySelector('.icard-publish-target-tab[data-target="wechat"]');
-    const xhsTab = modal.contentEl.querySelector('.icard-publish-target-tab[data-target="xiaohongshu"]');
+    const wechatTab = control(modal.contentEl, '.icard-publish-target-tab[data-target="wechat"]', HTMLButtonElement);
+    const xhsTab = control(modal.contentEl, '.icard-publish-target-tab[data-target="xiaohongshu"]', HTMLButtonElement);
     xhsTab.click();
-    expect(modal.contentEl.querySelector('.icard-publish-target-hint').textContent).toContain('电脑端');
-    expect(modal.contentEl.querySelector('.icard-publish-target-hint').hidden).toBe(false);
-    const submit = modal.contentEl.querySelector('.icard-publish-create');
+    expect(control(modal.contentEl, '.icard-publish-target-hint', HTMLDivElement).textContent).toContain('电脑端');
+    expect(control(modal.contentEl, '.icard-publish-target-hint', HTMLDivElement).hidden).toBe(false);
+    const submit = control(modal.contentEl, '.icard-publish-create', HTMLButtonElement);
     expect(submit.disabled).toBe(true);
     expect(xhsTab.textContent).toContain('需电脑端');
     expect(view.plugin.getWechatSyncBridgeService).not.toHaveBeenCalled();
     wechatTab.click();
-    expect(modal.contentEl.querySelector('.icard-publish-account').hidden).toBe(false);
-    expect(modal.contentEl.querySelector('.icard-publish-target-hint').hidden).toBe(true);
+    expect(control(modal.contentEl, '.icard-publish-account', HTMLDivElement).hidden).toBe(false);
+    expect(control(modal.contentEl, '.icard-publish-target-hint', HTMLDivElement).hidden).toBe(true);
     expect(submit.disabled).toBe(false);
   });
 
   it('shows the 18-card Xiaohongshu limit, then restores WeChat card selection', () => {
-    const obsidian = require('obsidian');
-    class Modal {
-      constructor() { this.titleEl = createObsidianLikeElement('h2'); this.contentEl = createObsidianLikeElement('div'); this.modalEl = createObsidianLikeElement('div'); }
-      open() {}
-      close() { this.onClose?.(); }
-    }
-    obsidian.Modal = Modal;
+    const obsidian = installCardModal();
     obsidian.Platform = { isMobile: false };
     const { AppleStyleView } = loadInputModule();
     const view = new AppleStyleView({ view: null }, {
@@ -321,15 +296,15 @@ describe('card image-note request', () => {
     view.plugin.getWechatSyncBridgeService = () => ({ getActiveClientDescriptor: () => ({ status: 'connected', capabilities: { xiaohongshuImageNote: true } }) });
     view.showCardPublishModal();
     const modal = view.cardPublishModal;
-    const wechatTab = modal.contentEl.querySelector('.icard-publish-target-tab[data-target="wechat"]');
-    const xhsTab = modal.contentEl.querySelector('.icard-publish-target-tab[data-target="xiaohongshu"]');
+    const wechatTab = control(modal.contentEl, '.icard-publish-target-tab[data-target="wechat"]', HTMLButtonElement);
+    const xhsTab = control(modal.contentEl, '.icard-publish-target-tab[data-target="xiaohongshu"]', HTMLButtonElement);
     xhsTab.click();
     expect(modal.contentEl.querySelector('.icard-publish-page-count').textContent).toBe('已选 20/18');
     expect(modal.contentEl.querySelector('.icard-publish-page-count').classList.contains('is-error')).toBe(true);
     expect(modal.contentEl.querySelector('.icard-publish-title .icard-publish-count').textContent).toContain('/20');
     expect(modal.contentEl.querySelector('.icard-publish-content-field .icard-publish-count').textContent).toContain('/1000');
-    expect(modal.contentEl.querySelector('.icard-publish-create').disabled).toBe(true);
-    modal.contentEl.querySelector('.icard-publish-first-20').click();
+    expect(control(modal.contentEl, '.icard-publish-create', HTMLButtonElement).disabled).toBe(true);
+    control(modal.contentEl, '.icard-publish-first-20', HTMLButtonElement).click();
     expect(modal.contentEl.querySelector('.icard-publish-page-count').textContent).toBe('已选 18/18');
     wechatTab.click();
     expect(modal.contentEl.querySelector('.icard-publish-page-count').textContent).toBe('已选 18/20');
@@ -338,16 +313,7 @@ describe('card image-note request', () => {
 
 describe('card image-note action', () => {
   function createActionHarness() {
-    const obsidian = require('obsidian');
-    obsidian.Modal = class {
-      constructor() {
-        this.titleEl = createObsidianLikeElement('h2');
-        this.contentEl = createObsidianLikeElement('div');
-        this.modalEl = createObsidianLikeElement('div');
-      }
-      open() {}
-      close() { this.onClose?.(); }
-    };
+    const obsidian = installCardModal();
     obsidian.Platform = { isMobile: false };
     const { AppleStyleView } = loadInputModule();
     const view = new AppleStyleView({ view: null }, {
@@ -385,6 +351,7 @@ describe('card image-note action', () => {
           isCover: index === 0,
         });
       }
+      return { ok: true, count: options.pageIds.length };
     });
     const context = {
       sourcePath: 'notes/a.md',
@@ -402,6 +369,13 @@ describe('card image-note action', () => {
     };
     view.cardPublishAttempt = attempt;
     const controller = {
+      getValues: vi.fn(),
+      getTarget: vi.fn(() => 'xiaohongshu'),
+      setState: vi.fn(),
+      setSuccess: vi.fn(),
+      setUncertain: vi.fn(),
+      isBusy: vi.fn(() => false),
+      getState: vi.fn(() => 'idle'),
       setProgress: vi.fn(),
       setPending: vi.fn(),
       setFailed: vi.fn(),
@@ -417,6 +391,7 @@ describe('card image-note action', () => {
     };
   }
 
+  /** @param {{ enqueueSyncArticle: boolean, xiaohongshuImageNote?: boolean }} capabilities */
   async function connectInMemoryBridge(view, respond, capabilities = { enqueueSyncArticle: true, xiaohongshuImageNote: true }) {
     class Server extends EventEmitter {
       listen(_options, ready) { ready(); }
@@ -426,8 +401,9 @@ describe('card image-note action', () => {
     const service = createWechatSyncBridgeService({
       token: 'fixture',
       logger: {},
-      WebSocketServer: class {
+      WebSocketServer: class extends Server {
         constructor() {
+          super();
           queueMicrotask(() => server.emit('listening'));
           return server;
         }
@@ -435,16 +411,15 @@ describe('card image-note action', () => {
       http: { createServer: () => new Server() },
     });
     await service.start();
-    const socket = new EventEmitter();
+    const socket = Object.assign(new EventEmitter(), { readyState: 1, send });
     const requests = [];
-    socket.readyState = 1;
-    socket.send = raw => {
+    function send(raw) {
       const { id, method, params } = JSON.parse(raw);
       if (!method) return;
       requests.push({ method, params });
       const reply = respond(socket);
       if (reply) socket.emit('message', JSON.stringify({ id, ...reply }));
-    };
+    }
     server.emit('connection', socket);
     socket.emit('message', JSON.stringify({
       type: 'extension_hello', token: 'fixture', extensionInstanceId: 'cards',
@@ -465,7 +440,7 @@ describe('card image-note action', () => {
       await view.startCardPublish({
         target: 'xiaohongshu', title: '卡片标题', content: desc, selectedPageIds: ['page-2', 'page-1'],
       }, controller, context);
-      expect(view.runCardPublishBridge.mock.calls[0][1].pageIds).toEqual(['page-1', 'page-2']);
+      expect(vi.mocked(view.runCardPublishBridge).mock.calls[0][1].pageIds).toEqual(['page-1', 'page-2']);
       expect(requests).toEqual([{
         method: 'enqueueSyncArticle',
         params: {
@@ -538,7 +513,7 @@ describe('card image-note action', () => {
   it('refuses image notes on old connections and synchronous routes', async () => {
     const { view } = createActionHarness();
     const { service, requests } = await connectInMemoryBridge(view, () => ({}), { enqueueSyncArticle: true });
-    const note = { platforms: ['xiaohongshu'], publishFormat: 'image_note', title: '卡片' };
+    const note = /** @type {const} */ ({ platforms: ['xiaohongshu'], publishFormat: 'image_note', title: '卡片' });
     try {
       await expect(service.enqueueSyncArticle(note)).rejects.toThrow('不支持小红书图文');
       await expect(service.sendArticle(note)).rejects.toThrow('异步');
@@ -550,7 +525,7 @@ describe('card image-note action', () => {
   });
 
   it('blocks on mobile without touching the browser bridge', async () => {
-    const obsidian = require('obsidian');
+    const obsidian = getTestHost();
     const { view, context, attempt, controller } = createActionHarness();
     obsidian.Platform = { isMobile: true };
     view.app = { isMobile: true };
@@ -587,6 +562,7 @@ describe('card image-note action', () => {
         status: 'connected',
         capabilities: { xiaohongshuImageNote: true },
       });
+      return { ok: true, count: 1 };
     });
 
     await view.sendCardImageNote(

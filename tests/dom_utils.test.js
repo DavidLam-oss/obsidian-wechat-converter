@@ -5,7 +5,7 @@
 
 ## 输入
 
-接收被测模块、mock 的 Obsidian/jsdom 环境、fixture Markdown/HTML 和断言数据。
+接收被测模块、mock 的 Obsidian/jsdom 环境、fixture Markdown/HTML 和断言数据。 使用类型化测试替身。
 
 ## 输出
 
@@ -94,22 +94,22 @@ describe('DOM utilities', () => {
   it('uses Obsidian-style findAll when provided by the element', () => {
     const first = document.createElement('span');
     const second = document.createElement('span');
-    const host = {
+    const host = Object.assign(document.createElement('div'), {
       findAll(selector) {
         return selector === '.chip' ? [first, 'not-an-element', second] : [];
       },
-    };
+    });
 
     expect(findAllElements(host, '.chip')).toEqual([first, second]);
   });
 
   it('reads values from the active window helper', () => {
-    window.__domUtilsTestValue = 'ok';
+    Reflect.set(window, '__domUtilsTestValue', 'ok');
 
     try {
       expect(getActiveWindowValue('__domUtilsTestValue')).toBe('ok');
     } finally {
-      delete window.__domUtilsTestValue;
+      Reflect.deleteProperty(window, '__domUtilsTestValue');
     }
   });
 });

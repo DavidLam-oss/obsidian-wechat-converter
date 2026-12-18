@@ -5,7 +5,7 @@
 
 ## 输入
 
-接收命令行参数、package scripts、仓库源码文件和生成物状态。
+接收命令行参数、仓库样本和 JSDOM 窗口，复用测试宿主模拟 Obsidian API。
 
 ## 输出
 
@@ -41,13 +41,14 @@ const __dirname = path.dirname(__filename);
 const repoRoot = path.resolve(__dirname, '..');
 
 const dom = new JSDOM('<!doctype html><html><body></body></html>');
-global.window = global;
+global.window = dom.window;
 global.document = dom.window.document;
 global.Node = dom.window.Node;
 global.NodeFilter = dom.window.NodeFilter;
 global.HTMLElement = dom.window.HTMLElement;
 global.MutationObserver = dom.window.MutationObserver;
 
+require('../tests/helpers/obsidian-resolver.cjs');
 const { createLegacyConverter } = require('../tests/helpers/render-runtime');
 const { createRenderPipelines } = require('../services/render-pipeline');
 const { renderObsidianTripletMarkdown } = require('../services/obsidian-triplet-renderer');

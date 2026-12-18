@@ -16,7 +16,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 require('obsidian');
 const obsidian = require('obsidian');
-const { __applyExtensions: applyExtensions } = obsidian;
+const { __applyExtensions: applyExtensions } = require('../__mocks__/obsidian.js');
 
 const {
   fetchUnsplashPhotos,
@@ -345,6 +345,10 @@ describe('卡片独立选图工作台 (Media Picker Modal)', () => {
             regularUrl: 'https://images.unsplash.com/regular-c1',
             rawUrl: 'https://images.unsplash.com/raw-c1',
             authorName: '张三',
+            authorUsername: '',
+            authorLink: '',
+            altDescription: '',
+            downloadLocation: '',
           },
         ],
       });

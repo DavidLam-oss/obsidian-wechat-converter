@@ -5,7 +5,7 @@
 
 ## 输入
 
-接收被测模块、mock 的 Obsidian/jsdom 环境、fixture Markdown/HTML 和断言数据。
+接收被测模块、mock 的 Obsidian/jsdom 环境、fixture Markdown/HTML 和断言数据。 使用类型化测试替身。
 
 ## 输出
 
@@ -28,37 +28,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 
 const { loadInputModule } = require('./helpers/input-module.cjs');
-function createObsidianLikeElement(tag = 'div') {
-  const el = document.createElement(tag);
-  el.empty = function empty() {
-    this.innerHTML = '';
-  };
-  el.addClass = function addClass(cls) {
-    this.classList.add(cls);
-  };
-  el.removeClass = function removeClass(cls) {
-    this.classList.remove(cls);
-  };
-  el.setText = function setText(text) {
-    this.textContent = text;
-  };
-  el.createEl = function createEl(childTag, opts = {}) {
-    const child = createObsidianLikeElement(childTag);
-    if (opts.cls) child.className = opts.cls;
-    if (opts.text !== undefined) child.textContent = opts.text;
-    if (opts.attr) {
-      Object.entries(opts.attr).forEach(([key, value]) => {
-        child.setAttribute(key, String(value));
-      });
-    }
-    this.appendChild(child);
-    return child;
-  };
-  el.createDiv = function createDiv(opts = {}) {
-    return this.createEl('div', opts);
-  };
-  return el;
-}
+const { createObsidianLikeElement } = require('./helpers/obsidian-dom.js');
 
 function installModalMock(obsidianMock) {
   const openedModals = [];
@@ -103,7 +73,7 @@ describe('AppleStyleView - sync action modal flows', () => {
     ({ getLastModal } = installModalMock(obsidianMock));
 
     notices = [];
-    obsidianMock.Notice = class {
+    Object.assign(obsidianMock, { Notice: class {
       constructor(message = '', duration = 0) {
         this.message = message;
         this.duration = duration;
@@ -115,7 +85,7 @@ describe('AppleStyleView - sync action modal flows', () => {
       hide() {
         this.hidden = true;
       }
-    };
+    } });
 
     AppleStyleView = loadInputModule().AppleStyleView;
     view = new AppleStyleView(null, {

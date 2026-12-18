@@ -167,6 +167,8 @@ describe('Card AI Image Service (C06.2)', () => {
   describe('generateCardCoverImage', () => {
     const validProvider = {
       id: 'p-img',
+      kind: 'openai-compatible',
+      model: '',
       name: 'Test Image Provider',
       baseUrl: 'https://api.example.com/v1',
       apiKey: 'sk-secret-key',
@@ -180,12 +182,12 @@ describe('Card AI Image Service (C06.2)', () => {
       })).rejects.toThrow('未配置生图 AI Provider');
 
       await expect(generateCardCoverImage({
-        provider: { baseUrl: '', apiKey: '' },
+        provider: { ...validProvider, baseUrl: '', apiKey: '', imageModel: '' },
         prompt: 'test',
       })).rejects.toThrow('缺少 Base URL 或 API Key');
 
       await expect(generateCardCoverImage({
-        provider: { baseUrl: 'https://api.example.com', apiKey: 'sk-123' },
+        provider: { ...validProvider, baseUrl: 'https://api.example.com', apiKey: 'sk-123', imageModel: '' },
         prompt: 'test',
       })).rejects.toThrow('缺少生图模型名称');
 
@@ -449,6 +451,9 @@ describe('Card AI Image Service (C06.2)', () => {
       await expect(
         generateCardCoverImage({
           provider: {
+            id: 'trusted',
+            kind: 'openai-compatible',
+            model: '',
             name: 'Test Provider',
             baseUrl: 'https://api.trusted-provider.com/v1',
             apiKey: 'super-secret-api-key',
@@ -657,6 +662,8 @@ describe('Card AI Image Service (C06.2)', () => {
   describe('generateCardCoverImage abort and fail-fast', () => {
     const validProvider = {
       id: 'p-img',
+      kind: 'openai-compatible',
+      model: '',
       name: 'Test Image Provider',
       baseUrl: 'https://api.example.com/v1',
       apiKey: 'sk-secret-key',

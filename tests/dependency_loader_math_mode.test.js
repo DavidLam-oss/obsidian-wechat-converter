@@ -50,14 +50,14 @@ describe('dependency loader math mode', () => {
     const hostModule = await import('../services/markdown-it-math.js');
 
     expect(hostPlugin).toBe(hostModule.markdownItMath);
-    expect(typeof hostPlugin.fixMathJaxTags).toBe('function');
+    expect(hostPlugin).toHaveProperty('fixMathJaxTags', expect.any(Function));
 
     delete window.ObsidianWechatMath;
     await loader.loadRuntimeDependencies();
     const reloadedPlugin = window.ObsidianWechatMath;
 
     expect(reloadedPlugin).toBe(hostPlugin);
-    expect(typeof reloadedPlugin.fixMathJaxTags).toBe('function');
+    expect(reloadedPlugin).toHaveProperty('fixMathJaxTags', expect.any(Function));
     delete window.__OWC_HOST_MATH_PREVIEW__;
   });
 });

@@ -55,6 +55,8 @@ describe('services/engagement-card', () => {
         theme: 'custom-forest',
         customThemes: [
           {
+            schemaVersion: /** @type {const} */ (1),
+            colors: { accent: '#D97706' },
             id: 'custom-forest',
             name: '秋日森系',
             footer: {
@@ -74,6 +76,8 @@ describe('services/engagement-card', () => {
         theme: 'custom-forest',
         customThemes: [
           {
+            schemaVersion: /** @type {const} */ (1),
+            colors: { accent: '#D97706' },
             id: 'custom-forest',
             name: '秋日森系',
             footer: {
@@ -97,6 +101,7 @@ describe('services/engagement-card', () => {
             themeColor: 'blue',
             customThemes: [
               {
+                schemaVersion: /** @type {const} */ (1),
                 id: 'custom-forest',
                 name: '秋日森系',
                 colors: {

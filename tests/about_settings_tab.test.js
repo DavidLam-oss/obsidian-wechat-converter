@@ -77,14 +77,7 @@ describe('Settings - About Tab & Sponsor Hall of Fame', () => {
     const containerEl = enhanceElement(container);
 
     const mockTabInstance = {
-      app: {
-        vault: {
-          configDir: '.config/obsidian',
-          adapter: {
-            getResourcePath: vi.fn((p) => `app://local/${p}`),
-          },
-        },
-      },
+      app: {},
       plugin: {
         manifest: {
           id: 'obsidian-wechat-converter',
@@ -94,7 +87,9 @@ describe('Settings - About Tab & Sponsor Hall of Fame', () => {
       },
     };
 
-    renderAboutSettingsTab(mockTabInstance, containerEl);
+    const { AppleStyleSettingTab } = require('./helpers/input-module.cjs').loadInputModule();
+    const tab = new AppleStyleSettingTab(mockTabInstance.app, { ...mockTabInstance.plugin, settings: {} });
+    renderAboutSettingsTab(tab, containerEl);
 
     // 检查赞助二维码图片直接使用内置可靠的 Base64 Data URL
     const qrImgs = containerEl.querySelectorAll('.apple-settings-sponsor-qr-img');

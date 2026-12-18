@@ -256,6 +256,7 @@ describe("createLayoutItems / mapManualBreaks", () => {
     const doc = createCardDocument(md);
     const renderable = doc.blocks.filter((b) => b.disposition === "render" && !b.parentId);
     // 全部给测量值：段落 60、标题 50、callout 120
+    /** @type {Record<string, number>} */
     const heights = {};
     for (const b of renderable) heights[b.id] = b.type === "heading" ? 50 : 60;
     heights[renderable[0].id] = 50;

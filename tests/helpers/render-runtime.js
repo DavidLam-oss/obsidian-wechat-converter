@@ -32,7 +32,7 @@ const { attachMathJaxTagBridge } = require('../../services/math-jax-tags.js');
 
 function ensureDomGlobals() {
   if (typeof window === 'undefined') {
-    global.window = global;
+    Object.assign(global, { window: global });
   }
   if (typeof global.require !== 'function') {
     global.require = require;

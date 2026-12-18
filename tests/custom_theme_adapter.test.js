@@ -30,6 +30,7 @@ import {
 } from '../services/custom-theme-adapter.js';
 
 describe('custom-theme-adapter', () => {
+  /** @type {import('../services/theme-token-validator.js').CustomThemeToken} */
   const sampleToken = {
     schemaVersion: 1,
     id: 'cyber-neon',
@@ -72,7 +73,10 @@ describe('custom-theme-adapter', () => {
     });
 
     it('对未填写的次要属性提供安全回退', () => {
+      /** @type {import('../services/theme-token-validator.js').CustomThemeToken} */
       const minimalToken = {
+        schemaVersion: 1,
+        id: 'minimalToken',
         name: '极简',
         colors: { accent: '#123456' },
       };
@@ -88,7 +92,10 @@ describe('custom-theme-adapter', () => {
     });
 
     it('正确映射自定义 blockquoteStyle、h3Style、strongStyle 与 canvas 背景色', () => {
+      /** @type {import('../services/theme-token-validator.js').CustomThemeToken} */
       const advancedToken = {
+        schemaVersion: 1,
+        id: 'advancedToken',
         name: '复古人文',
         colors: {
           accent: '#8C6239',
@@ -111,7 +118,10 @@ describe('custom-theme-adapter', () => {
       expect(config.strongStyle).toBe('highlight');
       expect(config.strongBg).toBe(true);
 
+      /** @type {import('../services/theme-token-validator.js').CustomThemeToken} */
       const minimalStyleToken = {
+        schemaVersion: 1,
+        id: 'minimalStyleToken',
         name: '极简冷色',
         colors: { accent: '#2563EB' },
         blockquoteStyle: 'minimal',
@@ -181,7 +191,9 @@ describe('custom-theme-adapter', () => {
 
   describe('CSS-driven custom theme compilation & inline override', () => {
     it('CSS 主题默认禁用 h3 干扰底线与 blockquote 左竖线，并保护互动卡/代码块及仅匹配根 section::before', () => {
+      /** @type {import('../services/theme-token-validator.js').CustomThemeToken} */
       const cssToken = {
+        schemaVersion: 1,
         id: 'custom-editorial-paper',
         name: '刊物人文',
         colors: { accent: '#8C5A3C' },

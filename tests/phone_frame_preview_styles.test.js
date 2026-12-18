@@ -5,7 +5,7 @@
 
 ## 输入
 
-读取 styles/preview.css、styles/toolbar.css 与 views/apple-style-view。
+读取 styles/preview.css、styles/toolbar.css 与 views/apple-style-view。 使用类型化测试替身。
 
 ## 输出
 
@@ -19,37 +19,11 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
-import { AppleStyleView } from '../views/apple-style-view.js';
+const { AppleStyleView } = require('./helpers/input-module.cjs').loadInputModule();
 
 const readProjectFile = (filePath) => readFileSync(resolve(process.cwd(), filePath), 'utf8');
 
-function createObsidianLikeElement(tag = 'div') {
-  const el = document.createElement(tag);
-  el.createEl = (childTag, options = {}) => {
-    const child = createObsidianLikeElement(childTag);
-    if (options.cls) child.className = options.cls;
-    if (options.text) child.textContent = options.text;
-    el.appendChild(child);
-    return child;
-  };
-  el.createSvg = (childTag, options = {}) => {
-    const child = document.createElementNS('http://www.w3.org/2000/svg', childTag);
-    if (options.cls) child.setAttribute('class', options.cls);
-    if (options.attr) {
-      for (const [k, v] of Object.entries(options.attr)) child.setAttribute(k, v);
-    }
-    child.createSvg = el.createSvg;
-    el.appendChild(child);
-    return child;
-  };
-  el.createDiv = (options = {}) => el.createEl('div', options);
-  el.empty = () => {
-    while (el.firstChild) el.removeChild(el.firstChild);
-  };
-  el.addClass = (cls) => el.classList.add(cls);
-  el.removeClass = (cls) => el.classList.remove(cls);
-  return el;
-}
+const { createObsidianLikeElement } = require('./helpers/obsidian-dom.js');
 
 describe('phone frame preview styles and small screen adaptation', () => {
   it('does not lock phone frame to a fixed 812px height and uses sleek 340px width', () => {

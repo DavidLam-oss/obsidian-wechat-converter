@@ -10,7 +10,7 @@
 
 ## 输入
 
-被测模块、模拟上下文与各类测试 Markdown 文本。
+被测模块、模拟上下文与各类测试 Markdown 文本。 使用类型化测试替身。
 
 ## 输出
 
@@ -75,6 +75,7 @@ describe('Frontmatter Interpolator - resolveVariableValue', () => {
   });
 
   it('should fallback to context when not in frontmatter', () => {
+    /** @type {Record<string, string>} */
     const emptyVars = {};
     const context = {
       account: { author: '公众号主笔' },

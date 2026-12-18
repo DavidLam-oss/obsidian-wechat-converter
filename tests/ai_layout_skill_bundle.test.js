@@ -42,6 +42,14 @@ const {
   validateAiLayoutPayload,
 } = require('../services/ai-layout-skill-bundle');
 
+/** @param {unknown} value @returns {AiLayoutBlockLike[]} */
+function layoutBlocks(value) {
+  if (!value || typeof value !== 'object' || !('blocks' in value) || !Array.isArray(value.blocks)) {
+    throw new Error('Expected a layout with a blocks array');
+  }
+  return value.blocks;
+}
+
 describe('ai-layout skill bundle', () => {
   it('should expose the canonical allowed block list', () => {
     expect(AI_LAYOUT_SKILL_VERSION).toBeTruthy();
@@ -84,7 +92,7 @@ describe('ai-layout skill bundle', () => {
       'tutorial-cards',
       'editorial-lite',
     ]);
-    expect(sourceFirst?.manifest?.providerStrategy).toBe('prefer-ai-fallback-local');
+    expect(sourceFirst?.manifest).toHaveProperty('providerStrategy', 'prefer-ai-fallback-local');
     expect(sourceFirst?.prompt).toContain('原文增强型');
     expect(shared.wechatSafeStylePrimitives?.profiles?.['tutorial-cards']).toBeTruthy();
     expect(shared.colorPalettes?.colorPalettes?.map((item) => item.id)).toEqual([
@@ -121,13 +129,14 @@ describe('ai-layout skill bundle', () => {
   it('should expose callout-aware section-block fields in shared resources', () => {
     const shared = getAiLayoutSharedResources();
     const sectionBlock = shared.blockCatalog.blocks.find((block) => block.type === 'section-block');
-    const sectionBlockSchema = shared.schema.properties.blocks.items.oneOf.find((block) => block.properties?.type?.const === 'section-block');
+    const schema = /** @type {{blocks: {items: {oneOf: {properties?: {type?: {const?: string}}}[]}}}} */ (shared.schema.properties);
+    const sectionBlockSchema = schema.blocks.items.oneOf.find((block) => block.properties?.type?.const === 'section-block');
 
     expect(sectionBlock.fields).toContain('callouts');
     expect(sectionBlock.fields).toContain('subsections[{title,level,paragraphs,bulletGroups,callouts}]');
-    expect(sectionBlock.description).toContain('callout');
-    expect(sectionBlockSchema.properties.callouts).toBeTruthy();
-    expect(sectionBlockSchema.properties.subsections.items.properties.callouts).toBeTruthy();
+    expect(sectionBlock).toHaveProperty('description', expect.stringContaining('callout'));
+    expect(sectionBlockSchema).toHaveProperty('properties.callouts', expect.anything());
+    expect(sectionBlockSchema).toHaveProperty('properties.subsections.items.properties.callouts', expect.anything());
   });
 
   it('should validate section and subsection callouts via shared schema-compatible payloads', () => {
@@ -183,11 +192,11 @@ describe('ai-layout skill bundle', () => {
     expect(template.recommendedLayoutFamily).toBe('tutorial-cards');
     expect(template.recommendedColorPalette).toBe('tech-green');
     expect(Array.isArray(template.blocks)).toBe(true);
-    const sectionBlock = template.blocks.find((block) => block.type === 'section-block');
+    const sectionBlock = layoutBlocks(template).find((block) => block.type === 'section-block');
     expect(sectionBlock).toBeTruthy();
     expect(sectionBlock.callouts?.length).toBeGreaterThan(0);
     expect(sectionBlock.subsections?.[0]?.callouts?.length).toBeGreaterThan(0);
-    expect(template.blocks.some((block) => block.type === 'cta-card')).toBe(false);
+    expect(layoutBlocks(template).some((block) => block.type === 'cta-card')).toBe(false);
   });
 
   it('should ship examples that reflect callout-preserving section blocks', () => {
@@ -195,9 +204,9 @@ describe('ai-layout skill bundle', () => {
     const tutorialCards = getAiLayoutSkillById('tutorial-cards');
     const editorialLite = getAiLayoutSkillById('editorial-lite');
 
-    const sourceFirstSection = sourceFirst.examples[0].value.blocks.find((block) => block.type === 'section-block');
-    const tutorialSection = tutorialCards.examples[0].value.blocks.find((block) => block.type === 'section-block');
-    const editorialSection = editorialLite.examples[0].value.blocks.find((block) => block.type === 'section-block');
+    const sourceFirstSection = layoutBlocks(sourceFirst.examples[0].value).find((block) => block.type === 'section-block');
+    const tutorialSection = layoutBlocks(tutorialCards.examples[0].value).find((block) => block.type === 'section-block');
+    const editorialSection = layoutBlocks(editorialLite.examples[0].value).find((block) => block.type === 'section-block');
 
     expect(sourceFirstSection.callouts?.length).toBeGreaterThan(0);
     expect(tutorialSection.callouts?.length).toBeGreaterThan(0);

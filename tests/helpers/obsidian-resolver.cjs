@@ -1,7 +1,7 @@
 /*
 ## 核心功能
 
-提供测试辅助能力：obsidian resolver。
+为 Vitest 和独立预览基准脚本提供 Obsidian 模块解析与 DOM 兼容方法。
 
 ## 输入
 
@@ -40,7 +40,9 @@
 // CJS tests (settings_*, wechat_api, sync_modal_*, etc.) without touching
 // node_modules or the production build.
 
-const Module = require('module');
+/** @typedef {(request: string, parent: NodeModule | null, ...rest: unknown[]) => string} ResolveFilename */
+const Module = /** @type {typeof import('node:module') & { _resolveFilename: ResolveFilename }} */ (require('module'));
+if (typeof Module._resolveFilename !== 'function') throw new Error('Node module resolver is unavailable');
 const path = require('path');
 
 const mockPath = path.resolve(__dirname, '../../__mocks__/obsidian.js');

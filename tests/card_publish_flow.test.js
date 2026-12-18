@@ -34,6 +34,8 @@ const { createObsidianLikeElement } = require('./helpers/obsidian-dom.js');
 function installModalMock(obsidianMock) {
   const opened = [];
   class ModalMock {
+    /** @type {(() => void) | undefined} */
+    onClose;
     constructor() {
       this.titleEl = createObsidianLikeElement('h2');
       this.contentEl = createObsidianLikeElement('div');

@@ -178,6 +178,7 @@ function applyExtensions(el) {
     });
     return this;
   };
+  /** @param {ElementCreateOptionsLike} opts */
   el.createEl = function createEl(tag, opts = {}, callback) {
     const child = applyExtensions(document.createElement(tag));
     if (opts && typeof opts === 'object') {
@@ -320,7 +321,7 @@ module.exports = {
           configDir: '.obsidian',
           adapter: {
             exists: async () => true,
-            read: async () => JSON.stringify(typeof this.loadData === 'function' ? (await this.loadData()) || {} : {}),
+            read: async () => JSON.stringify('loadData' in this && typeof this.loadData === 'function' ? (await this.loadData()) || {} : {}),
             write: async () => {},
           },
         },

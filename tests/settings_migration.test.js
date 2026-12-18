@@ -39,12 +39,13 @@ describe('AppleStylePlugin - Settings Migration', () => {
   it('serializes bridge lifecycle operations across configuration changes', async () => {
     const plugin = new AppleStylePlugin();
     const events = [];
-    let releaseStop;
+    /** @type {() => void} */
+    let releaseStop = () => { throw new Error('Stop not queued'); };
 
     const stop = plugin._queueWechatSyncBridgeLifecycle('stop', async () => {
       events.push('stop:start');
       await new Promise((resolve) => {
-        releaseStop = resolve;
+        releaseStop = () => resolve(undefined);
       });
       events.push('stop:end');
     });

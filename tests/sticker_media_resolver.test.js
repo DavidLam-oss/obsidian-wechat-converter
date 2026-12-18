@@ -5,7 +5,7 @@
 
 ## 输入
 
-接收正文、本地上传、素材库图片项，以及 mock 微信上传 API 和缓存。
+接收正文、本地上传、素材库图片项，以及 mock 微信上传 API 和缓存。 使用类型化测试替身。
 
 ## 输出
 
@@ -69,7 +69,7 @@ describe('sticker media resolver', () => {
   it('keeps successful uploads in retry cache while failed items remain uncached', async () => {
     const first = createBodyStickerImageItem('a.png');
     const second = createUploadStickerImageItem({
-      blob: { name: 'b.png' },
+      blob: new File(['b'], 'b.png', { type: 'image/png' }),
       fingerprint: 'b-fingerprint',
       displaySrc: 'blob:b',
       name: 'b.png',

@@ -5,6 +5,8 @@
 
 ## 输入
 
+使用显式定义的测试替身验证运行时接口。 使用类型化测试替身。
+
 接收被测模块、mock 的 Obsidian/jsdom 环境、fixture Markdown/HTML 和断言数据。
 
 ## 输出
@@ -28,7 +30,8 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 
 // Use standard mock setup from universal-guardrails patterns
-const obsidian = require('obsidian');
+import { getRequestHost } from './helpers/obsidian-host.js';
+const obsidian = getRequestHost();
 const { loadInputModule } = require('./helpers/input-module.cjs');
 const { WechatAPI, AppleStyleView } = loadInputModule();
 
@@ -139,8 +142,7 @@ describe('Circuit Breaker (Rate Limit & Quota Handling)', () => {
         `;
 
         // Mock: First upload throws FATAL error
-        const fatalError = new Error('Fatal 45009');
-        fatalError.isFatal = true;
+        const fatalError = Object.assign(new Error('Fatal 45009'), { isFatal: true });
 
         mockApi.uploadImage
             .mockRejectedValueOnce(fatalError) // 1st fails fatally
@@ -215,7 +217,7 @@ describe('Circuit Breaker (Rate Limit & Quota Handling)', () => {
 
         // Mock: First upload throws FATAL error (e.g. 45001 Quota Full)
         const fatalError = new Error('Fatal 45001');
-        fatalError.isFatal = true;
+        Object.assign(fatalError, { isFatal: true });
 
         mockApi.uploadImage
             .mockRejectedValueOnce(fatalError) // 1st fails fatally

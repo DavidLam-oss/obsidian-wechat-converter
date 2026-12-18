@@ -401,29 +401,35 @@ describe('article image asset resolver', () => {
     ]);
   });
 
+  /** @param {string} id @param {{originalSrc: string, resourceSrc: string, vaultRelativePath: string}} source */
+  function imageAsset(id, source) {
+    return {
+      id,
+      filename: path.basename(source.vaultRelativePath),
+      mimeType: source.vaultRelativePath.endsWith('.jpg') ? 'image/jpeg' : 'image/png',
+      size: 1,
+      base64: 'AA==',
+      source: { kind: 'obsidian-local', notePath: 'notes/note.md', ...source },
+    };
+  }
+
   it('rewrites prepared HTML local image src values with asset placeholders', () => {
     const html = '<p><img src="app://local/notes%2Fassets%2Flocal.png" alt="x"></p>';
-    const output = replaceArticleContentImageSources(html, [{
-      id: 'image-1',
-      source: {
-        originalSrc: 'assets/local.png',
-        resourceSrc: 'app://local/notes%2Fassets%2Flocal.png',
-        vaultRelativePath: 'notes/assets/local.png',
-      },
-    }]);
+    const output = replaceArticleContentImageSources(html, [imageAsset('image-1', {
+      originalSrc: 'assets/local.png',
+      resourceSrc: 'app://local/notes%2Fassets%2Flocal.png',
+      vaultRelativePath: 'notes/assets/local.png',
+    })]);
 
     expect(output).toContain('src="asset://image-1"');
   });
 
   describe('bridge flow helpers (findAssetForRenderedSrc / mapAppUrlImagesToAssetUrls)', () => {
-    const sampleAsset = {
-      id: 'image-7',
-      source: {
-        originalSrc: 'Wechat/img/cover.png',
-        resourceSrc: 'app://abc/Wechat/img/cover.png',
-        vaultRelativePath: 'Wechat/img/cover.png',
-      },
-    };
+    const sampleAsset = imageAsset('image-7', {
+      originalSrc: 'Wechat/img/cover.png',
+      resourceSrc: 'app://abc/Wechat/img/cover.png',
+      vaultRelativePath: 'Wechat/img/cover.png',
+    });
 
     it('findAssetForRenderedSrc: exact resourceSrc match', () => {
       const found = findAssetForRenderedSrc('app://abc/Wechat/img/cover.png', [sampleAsset]);
@@ -436,15 +442,12 @@ describe('article image asset resolver', () => {
     });
 
     it('findAssetForRenderedSrc: vaultRelativePath suffix match when resourceSrc differs', () => {
-      const asset = {
-        id: 'image-9',
-        source: {
-          originalSrc: 'attachments/photo.jpg',
-          // resourceSrc was generated with a different vault id
-          resourceSrc: 'app://OLD/attachments/photo.jpg',
-          vaultRelativePath: 'attachments/photo.jpg',
-        },
-      };
+      const asset = imageAsset('image-9', {
+        originalSrc: 'attachments/photo.jpg',
+        // resourceSrc was generated with a different vault id
+        resourceSrc: 'app://OLD/attachments/photo.jpg',
+        vaultRelativePath: 'attachments/photo.jpg',
+      });
       const found = findAssetForRenderedSrc('app://NEW/attachments/photo.jpg', [asset]);
       expect(found).toBe(asset);
     });
@@ -454,14 +457,11 @@ describe('article image asset resolver', () => {
     });
 
     it('findAssetForRenderedSrc: handles URL-encoded vault paths', () => {
-      const asset = {
-        id: 'image-10',
-        source: {
-          originalSrc: 'Wechat/中文图.png',
-          resourceSrc: 'app://abc/Wechat/%E4%B8%AD%E6%96%87%E5%9B%BE.png',
-          vaultRelativePath: 'Wechat/中文图.png',
-        },
-      };
+      const asset = imageAsset('image-10', {
+        originalSrc: 'Wechat/中文图.png',
+        resourceSrc: 'app://abc/Wechat/%E4%B8%AD%E6%96%87%E5%9B%BE.png',
+        vaultRelativePath: 'Wechat/中文图.png',
+      });
       const found = findAssetForRenderedSrc(
         'app://abc/Wechat/%E4%B8%AD%E6%96%87%E5%9B%BE.png?42',
         [asset],
@@ -501,28 +501,22 @@ describe('article image asset resolver', () => {
 
     it('mapAppUrlImagesToAssetUrls: handles capacitor:// (mobile) the same way as app://', () => {
       const html = '<img src="capacitor://localhost/Wechat/img/cover.png">';
-      const out = mapAppUrlImagesToAssetUrls(html, [{
-        id: 'image-mob',
-        source: {
-          originalSrc: 'Wechat/img/cover.png',
-          resourceSrc: 'capacitor://localhost/Wechat/img/cover.png',
-          vaultRelativePath: 'Wechat/img/cover.png',
-        },
-      }]);
+      const out = mapAppUrlImagesToAssetUrls(html, [imageAsset('image-mob', {
+        originalSrc: 'Wechat/img/cover.png',
+        resourceSrc: 'capacitor://localhost/Wechat/img/cover.png',
+        vaultRelativePath: 'Wechat/img/cover.png',
+      })]);
       expect(out).toContain('src="asset://image-mob"');
     });
 
     it('mapAppUrlImagesToAssetUrls: handles Android http://localhost/_capacitor_file_ URLs', () => {
       const resourceSrc = 'http://localhost/_capacitor_file_/storage/emulated/0/obsidianLUKE/Wechat/img/cover.png';
       const html = `<img src="${resourceSrc}">`;
-      const out = mapAppUrlImagesToAssetUrls(html, [{
-        id: 'image-android',
-        source: {
-          originalSrc: 'Wechat/img/cover.png',
-          resourceSrc,
-          vaultRelativePath: 'Wechat/img/cover.png',
-        },
-      }]);
+      const out = mapAppUrlImagesToAssetUrls(html, [imageAsset('image-android', {
+        originalSrc: 'Wechat/img/cover.png',
+        resourceSrc,
+        vaultRelativePath: 'Wechat/img/cover.png',
+      })]);
       expect(out).toContain('src="asset://image-android"');
     });
 

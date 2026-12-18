@@ -23,31 +23,15 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
-import obsidian from 'obsidian';
-import { obsidianApi } from '../services/obsidian-compat.js';
 import { showEditAiProviderModal } from '../views/settings/ai-provider-modal.js';
 import { wechatAccountModalMethods } from '../views/settings/wechat-account-modal.js';
-
-const { __applyExtensions: applyExtensions } = obsidian;
 
 describe('AI Provider Modal & Dropdown Styles', () => {
   let openedModals;
 
   beforeEach(() => {
     openedModals = [];
-    class CapturingModal {
-      constructor(app) {
-        this.app = app;
-        this.titleEl = applyExtensions(document.createElement('h2'));
-        this.contentEl = applyExtensions(document.createElement('div'));
-        this.modalEl = applyExtensions(document.createElement('div'));
-        openedModals.push(this);
-      }
-      open() { this.isOpen = true; }
-      close() { this.isOpen = false; }
-    }
-    obsidian.Modal = CapturingModal;
-    obsidianApi.Modal = CapturingModal;
+    globalThis.__obsidianModalRegistry = openedModals;
   });
 
   it('ensures styles.css has explicit height and min-height for wechat-form-select to prevent truncation', () => {

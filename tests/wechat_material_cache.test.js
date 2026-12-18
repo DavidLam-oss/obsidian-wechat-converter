@@ -5,6 +5,8 @@
 
 ## 输入
 
+使用显式定义的测试替身验证运行时接口。
+
 接收被测模块、mock 的 Obsidian/jsdom 环境、fixture Markdown/HTML 和断言数据。
 
 ## 输出
@@ -64,7 +66,7 @@ describe('AppleStyleView - WeChat material cache', () => {
   });
 
   it('should reuse cached material pages within the ttl', async () => {
-    vi.spyOn(Date, 'now')
+    const clock = vi.spyOn(Date, 'now')
       .mockReturnValueOnce(1000)
       .mockReturnValueOnce(1100);
     const view = new AppleStyleView(null, null);
@@ -84,11 +86,11 @@ describe('AppleStyleView - WeChat material cache', () => {
     expect(first.fromCache).toBe(false);
     expect(second.fromCache).toBe(true);
     expect(second.item[0].media_id).toBe('m1');
-    Date.now.mockRestore();
+    clock.mockRestore();
   });
 
   it('should lazily remove expired material page cache entries', async () => {
-    vi.spyOn(Date, 'now')
+    const clock = vi.spyOn(Date, 'now')
       .mockReturnValueOnce(1000)
       .mockReturnValueOnce(1000 + 5 * 60 * 1000 + 1);
     const view = new AppleStyleView(null, null);
@@ -107,11 +109,11 @@ describe('AppleStyleView - WeChat material cache', () => {
     expect(reloaded.fromCache).toBe(false);
     expect(reloaded.item[0].media_id).toBe('new');
     expect(view.wechatMaterialCache.size).toBe(1);
-    Date.now.mockRestore();
+    clock.mockRestore();
   });
 
   it('should refresh cached material pages when requested', async () => {
-    vi.spyOn(Date, 'now')
+    const clock = vi.spyOn(Date, 'now')
       .mockReturnValueOnce(1000)
       .mockReturnValueOnce(1100);
     const view = new AppleStyleView(null, null);
@@ -129,11 +131,11 @@ describe('AppleStyleView - WeChat material cache', () => {
     expect(api.batchGetMaterials).toHaveBeenCalledTimes(2);
     expect(refreshed.fromCache).toBe(false);
     expect(refreshed.item[0].media_id).toBe('new');
-    Date.now.mockRestore();
+    clock.mockRestore();
   });
 
   it('should isolate cache entries by account and page', async () => {
-    vi.spyOn(Date, 'now').mockReturnValue(1000);
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(1000);
     const view = new AppleStyleView(null, null);
     const apiA = {
       appId: 'wx-a',
@@ -152,11 +154,11 @@ describe('AppleStyleView - WeChat material cache', () => {
 
     expect(apiA.batchGetMaterials).toHaveBeenCalledTimes(2);
     expect(apiB.batchGetMaterials).toHaveBeenCalledTimes(1);
-    Date.now.mockRestore();
+    clock.mockRestore();
   });
 
   it('should separate total material count from current page cache copy', async () => {
-    vi.spyOn(Date, 'now').mockReturnValue(1000);
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(1000);
     const view = new AppleStyleView(null, null);
     const api = {
       appId: 'wx-1',
@@ -175,7 +177,7 @@ describe('AppleStyleView - WeChat material cache', () => {
     expect(modal.contentEl.querySelector('.wechat-material-count').textContent).toBe('共 444 张图片素材');
     expect(modal.contentEl.querySelector('.wechat-material-cache-note').textContent).toBe('当前页列表来自缓存');
     expect(modal.contentEl.textContent).not.toContain('共 444 张图片素材，来自缓存');
-    Date.now.mockRestore();
+    clock.mockRestore();
   });
 
   it('should size the material picker for a compact 12-item grid', () => {

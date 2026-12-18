@@ -254,7 +254,7 @@ describe("清单：写入失败 → paused-manifest / manifestPending", () => {
     expect(ctx.session.hasActiveJob()).toBe(true);
 
     const cancelResult = await exporter.cancel();
-    expect(cancelResult.status).toBe("canceled");
+    expect(cancelResult).toMatchObject({ status: "canceled" });
     expect(exporter.isPausedManifest()).toBe(false);
     expect(ctx.session.hasActiveJob()).toBe(false);
     expect(ctx.session.getLastJob()?.state).toBe("canceled");

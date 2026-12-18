@@ -145,7 +145,7 @@ describe("导出资格再校验（§5.4 出口防线）", () => {
     const ctx = sessionWithSnapshot();
     const exporter = buildExporter(ctx, createFakeFs());
     const okRun = await exporter.exportCards(exportInput(ctx, { omissionTotal: 2 }));
-    expect(okRun.status).toBe("completed");
+    expect(okRun).toMatchObject({ status: "completed" });
   });
 
   it("页序重复/非法/超出快照页计划 → 拒绝", async () => {
@@ -297,8 +297,9 @@ describe("取消语义（§6.2）", () => {
 
   it("运行中不允许第二个导出任务（单会话单任务）", async () => {
     const ctx = sessionWithSnapshot();
-    let releaseCapture;
-    const gate = new Promise((resolve) => { releaseCapture = resolve; });
+    /** @type {() => void} */
+    let releaseCapture = () => { throw new Error('Capture gate not initialized'); };
+    const gate = new Promise((resolve) => { releaseCapture = () => resolve(undefined); });
     const fakeFs = createFakeFs();
     const exporter = buildExporter(ctx, fakeFs, async () => {
       await gate;
@@ -428,7 +429,7 @@ describe("进度回调与写盘足迹（B05 进度反馈 / §6.1 不在 vault �
       return { bytes: makePngBytes(750, 1000) };
     }, { interPageDelayMs: 40 });
     const result = await exporter.exportCards(exportInput(ctx));
-    expect(result.status).toBe("completed");
+    expect(result).toMatchObject({ status: "completed" });
     expect(timestamps.length).toBe(2);
     expect(timestamps[1] - timestamps[0]).toBeGreaterThanOrEqual(25);
   });

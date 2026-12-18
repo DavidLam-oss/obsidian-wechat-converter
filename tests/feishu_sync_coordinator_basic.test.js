@@ -26,11 +26,8 @@
 */
 
 import { describe, it, expect, vi, beforeEach, beforeAll } from 'vitest';
-const obsidianMock = require('obsidian');
-
-if (!obsidianMock.requestUrl || typeof obsidianMock.requestUrl.mockReset !== 'function') {
-  obsidianMock.requestUrl = vi.fn();
-}
+import { getRequestHost, jsonBody, uploadText } from './helpers/obsidian-host.js';
+const obsidianMock = getRequestHost();
 
 let prepareLocalImagesForFeishu;
 let prepareMermaidDiagramsForFeishu;
@@ -327,7 +324,7 @@ describe('Feishu Sync Coordinator basic import and preparation', () => {
     const uploadCall = obsidianMock.requestUrl.mock.calls.find((call) => (
       call[0].url.includes('files/upload_all') && call[0].method === 'POST'
     ));
-    const bodyText = new TextDecoder().decode(new Uint8Array(uploadCall[0].body));
+    const bodyText = uploadText(uploadCall[0]);
     expect(mermaidApi.render).not.toHaveBeenCalled();
     expect(rasterizeSvg).not.toHaveBeenCalled();
     expect(bodyText).toContain('```mermaid');
@@ -389,13 +386,13 @@ describe('Feishu Sync Coordinator basic import and preparation', () => {
 
     const calls = obsidianMock.requestUrl.mock.calls.map((call) => call[0]);
     const markdownUpload = calls.find((request) => request.url.includes('files/upload_all'));
-    const markdownBody = new TextDecoder().decode(new Uint8Array(markdownUpload.body));
+    const markdownBody = uploadText(markdownUpload);
     expect(markdownBody).toContain('![Mermaid diagram 1](https://obsidian-wechat-converter.invalid/feishu-local-image/feishu-mermaid-1.png)');
     expect(markdownBody).not.toContain('```mermaid');
 
     const imageUpload = calls.find((request) => request.url.includes('medias/upload_all'));
     expect(imageUpload).toBeTruthy();
-    const imageUploadBody = new TextDecoder().decode(new Uint8Array(imageUpload.body));
+    const imageUploadBody = uploadText(imageUpload);
     expect(imageUploadBody).toContain('filename="mermaid-diagram-1.png"');
     expect(imageUploadBody).toContain('Content-Type: image/png');
   });
@@ -426,7 +423,7 @@ describe('Feishu Sync Coordinator basic import and preparation', () => {
     const uploadCall = obsidianMock.requestUrl.mock.calls.find((call) => (
       call[0].url.includes('files/upload_all') && call[0].method === 'POST'
     ));
-    const bodyText = new TextDecoder().decode(new Uint8Array(uploadCall[0].body));
+    const bodyText = uploadText(uploadCall[0]);
     expect(bodyText).toContain('```mermaid');
     expect(bodyText).toContain('graph TD');
 
@@ -444,7 +441,7 @@ describe('Feishu Sync Coordinator basic import and preparation', () => {
     const importTaskRequest = obsidianMock.requestUrl.mock.calls.find((call) => (
       call[0].url.includes('import_tasks') && call[0].method === 'POST'
     ))[0];
-    expect(JSON.parse(importTaskRequest.body).file_name).toBe('test-note');
+    expect(jsonBody(importTaskRequest).file_name).toBe('test-note');
   });
 
   it('should prefer an edited title, trim it, and enforce the Feishu title limit', async () => {
@@ -462,7 +459,7 @@ describe('Feishu Sync Coordinator basic import and preparation', () => {
       call[0].url.includes('import_tasks') && call[0].method === 'POST'
     ))[0];
     expect(result.title).toBe(expectedTitle);
-    expect(JSON.parse(importTaskRequest.body).file_name).toBe(expectedTitle);
+    expect(jsonBody(importTaskRequest).file_name).toBe(expectedTitle);
     expect(settings.uploadHistory[0].title).toBe(expectedTitle);
   });
 

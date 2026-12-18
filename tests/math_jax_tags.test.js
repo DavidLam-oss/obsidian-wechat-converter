@@ -84,6 +84,6 @@ describe('math-jax-tags', () => {
 
     expect(typeof attached).toBe('function');
     expect(attached.fixMathJaxTags).toBe(fixMathJaxTags);
-    expect(() => attachMathJaxTagBridge({})).toThrow(TypeError);
+    expect(() => Reflect.apply(attachMathJaxTagBridge, undefined, [{}])).toThrow(TypeError);
   });
 });

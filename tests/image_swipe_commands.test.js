@@ -5,7 +5,7 @@
 
 ## 输入
 
-接收被测模块、mock 的 Obsidian/jsdom 环境、fixture Markdown/HTML 和断言数据。
+接收编辑器选区、语言设置和模拟的 Obsidian 命令注册接口。
 
 ## 输出
 
@@ -87,6 +87,7 @@ describe('Image swipe editor commands', () => {
   it('should register image swipe commands as always-visible command palette actions', async () => {
     const commands = [];
     const editor = {
+      getValue: () => '',
       getSelection: () => '![[a.png]]\n![[b.png]]',
       replaceSelection: (value) => {
         editor.inserted = value;
@@ -94,8 +95,9 @@ describe('Image swipe editor commands', () => {
     };
     const plugin = new AppleStylePlugin();
     plugin.app = {
-      vault: { getConfig: () => 'zh-CN' },
+      vault: { read: async () => '', getConfig: () => 'zh-CN' },
       workspace: {
+        on: () => {}, getRightLeaf: () => null,
         getActiveViewOfType: () => ({ editor }),
         getLeavesOfType: () => [],
         onLayoutReady: () => {},
@@ -104,8 +106,8 @@ describe('Image swipe editor commands', () => {
     plugin.loadData = async () => ({});
     plugin.saveData = async () => {};
     plugin.registerView = () => {};
-    plugin.addRibbonIcon = () => {};
-    plugin.addCommand = (command) => commands.push(command);
+    plugin.addRibbonIcon = () => document.createElement('div');
+    plugin.addCommand = (command) => { commands.push(command); return command; };
     plugin.addSettingTab = () => {};
     plugin.startWechatSyncBridgeInBackground = () => {};
 

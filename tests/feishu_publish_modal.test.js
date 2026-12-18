@@ -5,7 +5,7 @@
 
 ## 输入
 
-接收被测模块、mock 的 Obsidian/jsdom 环境、fixture Markdown/HTML 和断言数据。
+接收被测模块、带类型的宿主与发布回执替身、fixture Markdown/HTML 和断言数据。
 
 ## 输出
 
@@ -31,9 +31,10 @@ vi.mock('../services/feishu-sync.js', () => ({
   syncNoteToFeishu: vi.fn(),
 }));
 
-const obsidian = require('obsidian');
+import { getTestHost } from './helpers/obsidian-host.js';
+const obsidian = getTestHost();
 const { __applyExtensions: applyExtensions } = obsidian;
-const { syncNoteToFeishu } = await import('../services/feishu-sync.js');
+const syncNoteToFeishu = vi.mocked((await import('../services/feishu-sync.js')).syncNoteToFeishu);
 const { renderFeishuPublishTab } = await import('../views/publish-modal/feishu.js');
 
 class TestSetting {
@@ -131,9 +132,9 @@ describe('Feishu publish modal UX', () => {
   beforeEach(() => {
     globalThis.__feishuPublishNotices = [];
     syncNoteToFeishu.mockReset();
-    navigator.clipboard = {
-      writeText: vi.fn(async () => undefined),
-    };
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true, value: { writeText: vi.fn(async () => undefined) },
+    });
   });
 
   it('uses Notice for in-progress updates and renders one clean result action area', async () => {
@@ -224,7 +225,7 @@ describe('Feishu publish modal UX', () => {
       });
       const view = makeView();
       const containerEl = applyExtensions(document.createElement('div'));
-      let nextFrame;
+      let nextFrame = () => { throw new Error('未安排滚动回调'); };
       renderFeishuPublishTab(view, { close: vi.fn() }, containerEl, {
         obsidianApi: { Setting: TestSetting, Notice: TestNotice, requestUrl: vi.fn() },
         requestAnimationFrame: vi.fn((callback) => {

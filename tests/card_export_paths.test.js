@@ -122,21 +122,21 @@ describe("validateExportRoot", () => {
   });
 
   it("拒绝 .. 与 . 路径段及空字节", () => {
-    expect(validateExportRoot("a/../b").reason).toBe("path-parent-escape");
-    expect(validateExportRoot("a/./b").reason).toBe("path-parent-escape");
-    expect(validateExportRoot("a\u0000b").reason).toBe("path-null-byte");
+    expect(validateExportRoot("a/../b")).toMatchObject({ ok: false, reason: "path-parent-escape" });
+    expect(validateExportRoot("a/./b")).toMatchObject({ ok: false, reason: "path-parent-escape" });
+    expect(validateExportRoot("a\u0000b")).toMatchObject({ ok: false, reason: "path-null-byte" });
   });
 
   it("拒绝保留目录与 . 开头段", () => {
-    expect(validateExportRoot(".obsidian").reason).toBe("path-reserved");
-    expect(validateExportRoot(".trash/x").reason).toBe("path-reserved");
-    expect(validateExportRoot("notes/.hidden").reason).toBe("path-reserved");
-    expect(validateExportRoot("config", { configDir: "config" }).reason).toBe("path-reserved");
+    expect(validateExportRoot(".obsidian")).toMatchObject({ ok: false, reason: "path-reserved" });
+    expect(validateExportRoot(".trash/x")).toMatchObject({ ok: false, reason: "path-reserved" });
+    expect(validateExportRoot("notes/.hidden")).toMatchObject({ ok: false, reason: "path-reserved" });
+    expect(validateExportRoot("config", { configDir: "config" })).toMatchObject({ ok: false, reason: "path-reserved" });
   });
 
   it("拒绝含非法字符的配置（不静默修改成另一条路径）", () => {
-    expect(validateExportRoot('a<b').reason).toBe("path-illegal-chars");
-    expect(validateExportRoot("a|b").reason).toBe("path-illegal-chars");
+    expect(validateExportRoot('a<b')).toMatchObject({ ok: false, reason: "path-illegal-chars" });
+    expect(validateExportRoot("a|b")).toMatchObject({ ok: false, reason: "path-illegal-chars" });
   });
 });
 

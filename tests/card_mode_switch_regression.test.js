@@ -262,9 +262,10 @@ describe('card mode switch regressions', () => {
     expect(view.landingGateUserInteracted).toBe(true);
     expect(view.convertCurrent).not.toHaveBeenCalled();
 
-      let resolveCardRender;
+      /** @type {() => void} */
+      let resolveCardRender = () => { throw new Error('Card render not initialized'); };
       const cardRenderGate = new Promise((resolve) => {
-        resolveCardRender = resolve;
+        resolveCardRender = () => resolve(undefined);
       });
       view.renderCardPreview = vi.fn(async () => {
         await cardRenderGate;
@@ -413,9 +414,10 @@ describe('card mode switch regressions', () => {
 
   it('renderCardPreview binds cardPreviewPendingInput early and retries once on version-changed', async () => {
     const container = enhanceObsidianEl(document.createElement('div'));
-    let resolveDiskCache;
+    /** @type {() => void} */
+    let resolveDiskCache = () => { throw new Error('Disk cache not initialized'); };
     const diskCacheGate = new Promise((resolve) => {
-      resolveDiskCache = resolve;
+      resolveDiskCache = () => resolve(undefined);
     });
 
     const sessionState = {

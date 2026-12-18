@@ -5,6 +5,8 @@
 
 ## 输入
 
+使用显式定义的测试替身验证运行时接口。
+
 接收 wechatsync bridge 被测模块、Node HTTP/WebSocket 运行时和测试断言数据。
 
 ## 输出
@@ -184,7 +186,7 @@ async function connectExtension(port, handler, options = {}) {
   return ws;
 }
 
-function httpRequest({ host = '127.0.0.1', port, path, method = 'GET', headers = {}, body }) {
+function httpRequest({ host = '127.0.0.1', port, path, method = 'GET', headers = {}, body = undefined }) {
   return new Promise((resolve, reject) => {
     const finalHeaders = { ...headers };
     let payload;

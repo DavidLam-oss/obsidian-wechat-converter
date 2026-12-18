@@ -5,7 +5,7 @@
 
 ## 输入
 
-接收被测模块、mock 的 Obsidian/jsdom 环境、fixture Markdown/HTML 和断言数据。
+接收被测模块、mock 的 Obsidian/jsdom 环境、fixture Markdown/HTML 和断言数据。 使用类型化测试替身。
 
 ## 输出
 
@@ -74,7 +74,9 @@ describe('obsidian publisher remote policy', () => {
 
   it('fetches, verifies and caches an Obsidian plugin policy response', async () => {
     const signed = createSignedPolicy();
-    const fetchImpl = vi.fn(async () => ({
+    const fetchImpl = vi.fn(async (_url, _options) => ({
+      ok: true,
+      text: async () => '',
       status: 200,
       json: async () => ({
         payload: signed.payload,
@@ -97,7 +99,7 @@ describe('obsidian publisher remote policy', () => {
     });
 
     expect(result.source).toBe('network');
-    expect(result.payload.quota.freeLimit).toBe(2);
+    expect(result.payload).toHaveProperty('quota.freeLimit', 2);
     expect(plugin.settings.multiPlatformSync.policyCache).toEqual(expect.objectContaining({
       signature: signed.signature,
       payload: expect.objectContaining({ policyVersion: 7 }),

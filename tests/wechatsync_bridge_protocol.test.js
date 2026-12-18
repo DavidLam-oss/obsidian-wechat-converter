@@ -5,6 +5,8 @@
 
 ## 输入
 
+使用显式定义的测试替身验证运行时接口。 使用类型化测试替身。
+
 接收 wechatsync bridge 被测模块、Node HTTP/WebSocket 运行时和测试断言数据。
 
 ## 输出
@@ -200,7 +202,7 @@ describe('WebSocket frame parsing', () => {
     expect(result.messages[0]).toMatchObject({
       __ws_control: 'ping',
     });
-    expect(result.messages[0].payload).toEqual(payload);
+    expect(result.messages[0]).toHaveProperty('payload', payload);
   });
 
   it('recognises a close frame (opcode 0x8) as a control sentinel', () => {
@@ -221,6 +223,7 @@ describe('WebSocket frame parsing', () => {
     expect(result.messages[0]).toMatchObject({
       __ws_control: 'close',
     });
+    if (typeof result.messages[0] === 'string' || result.messages[0].__ws_control !== 'close') throw new Error('Expected close frame');
     expect(result.messages[0].code).toBeUndefined();
   });
 
@@ -262,7 +265,7 @@ describe('WebSocket frame parsing', () => {
     }
     const frame = Buffer.concat([header, maskKey, maskedPayload]);
     const result = parseWebSocketFrames(frame);
-    expect(result.messages[0].payload).toEqual(payload);
+    expect(result.messages[0]).toHaveProperty('payload', payload);
   });
 });
 

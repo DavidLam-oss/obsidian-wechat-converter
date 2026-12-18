@@ -5,7 +5,7 @@
 
 ## 输入
 
-接收被测模块、mock 的 Obsidian/jsdom 环境、fixture Markdown/HTML 和断言数据。
+接收被测模块、mock 的 Obsidian/jsdom 环境、fixture Markdown/HTML 和断言数据。 使用类型化测试替身。
 
 ## 输出
 
@@ -37,7 +37,7 @@ const {
 describe('Dependency Loader Service', () => {
   beforeEach(() => {
     vi.restoreAllMocks();
-    global.window = {};
+    vi.stubGlobal('window', {});
     delete global.markdownit;
     delete global.hljs;
     delete global.window.markdownit;
@@ -101,7 +101,7 @@ describe('Dependency Loader Service', () => {
     });
     expect(opts.theme).toBe('my-custom');
     expect(opts.customThemeConfig).toBeDefined();
-    expect(opts.customThemeConfig?.primaryColor).toBe('#10B981');
+    expect(opts.customThemeConfig).toHaveProperty('primaryColor', '#10B981');
   });
 
   it('buildRenderRuntime should construct runtime without dynamic script injection', async () => {
@@ -139,11 +139,11 @@ describe('Dependency Loader Service', () => {
 
     expect(runtime.theme).toBeTruthy();
     expect(runtime.converter).toBeTruthy();
-    expect(runtime.theme.themeName).toBe('wechat');
-    expect(runtime.converter.avatarSrc).toBe('data:image/png;base64,abc');
-    expect(runtime.converter.showImageCaption).toBe(true);
-    expect(runtime.theme.imageBorderEnabled).toBe(true);
-    expect(runtime.converter.md).toBeTruthy();
+    expect(runtime.theme).toHaveProperty('themeName', 'wechat');
+    expect(runtime.converter).toHaveProperty('avatarSrc', 'data:image/png;base64,abc');
+    expect(runtime.converter).toHaveProperty('showImageCaption', true);
+    expect(runtime.theme).toHaveProperty('imageBorderEnabled', true);
+    expect(Reflect.get(runtime.converter, 'md')).toBeTruthy();
     expect(read).not.toHaveBeenCalled();
     expect(exists).not.toHaveBeenCalled();
     expect(createElement).not.toHaveBeenCalledWith('script');
@@ -185,10 +185,10 @@ describe('Dependency Loader Service', () => {
 
     expect(runtime.theme).toBeTruthy();
     expect(runtime.converter).toBeTruthy();
-    expect(runtime.theme.themeName).toBe('wechat');
-    expect(runtime.converter.avatarSrc).toBe('data:image/png;base64,abc');
-    expect(runtime.converter.showImageCaption).toBe(true);
-    expect(runtime.converter.md).toBeTruthy();
+    expect(runtime.theme).toHaveProperty('themeName', 'wechat');
+    expect(runtime.converter).toHaveProperty('avatarSrc', 'data:image/png;base64,abc');
+    expect(runtime.converter).toHaveProperty('showImageCaption', true);
+    expect(Reflect.get(runtime.converter, 'md')).toBeTruthy();
     expect(read).not.toHaveBeenCalled();
     expect(exists).not.toHaveBeenCalled();
   });

@@ -34,6 +34,11 @@ const {
   AiProviderConnectionTimeoutError,
 } = require('../services/ai-layout');
 
+/** @this {Pick<FetchResponseLike, 'json'>} */
+async function responseText() {
+  return JSON.stringify(await this.json());
+}
+
 describe('ai-layout service generation providers', () => {
   it('should test OpenAI-compatible providers with a minimal text request', async () => {
     const provider = {
@@ -412,6 +417,8 @@ describe('ai-layout service generation providers', () => {
     };
     const fetchImpl = async () => ({
       ok: true,
+      status: 200,
+      text: responseText,
       json: async () => ({
         choices: [
           {
@@ -466,6 +473,8 @@ describe('ai-layout service generation providers', () => {
     };
     const fetchImpl = async () => ({
       ok: true,
+      status: 200,
+      text: responseText,
       json: async () => ({
         choices: [
           {
@@ -511,6 +520,8 @@ describe('ai-layout service generation providers', () => {
     };
     const fetchImpl = async () => ({
       ok: true,
+      status: 200,
+      text: responseText,
       json: async () => ({
         choices: [
           {
@@ -563,6 +574,8 @@ describe('ai-layout service generation providers', () => {
     };
     const fetchImpl = async () => ({
       ok: true,
+      status: 200,
+      text: responseText,
       json: async () => ({
         choices: [
           {
@@ -622,12 +635,15 @@ describe('ai-layout service generation providers', () => {
       model: 'test-model',
       enabled: true,
     };
+    /** @type {{messages: {content: string}[]}|null} */
     let requestBody = null;
     const longMarkdown = `# 标题\n\n${'长内容 '.repeat(5000)}\n\n## 尾部\n${'收尾 '.repeat(1000)}`;
     const fetchImpl = async (_url, options) => {
       requestBody = JSON.parse(options.body);
       return {
         ok: true,
+        status: 200,
+        text: responseText,
         json: async () => ({
           choices: [
             {
@@ -689,6 +705,8 @@ describe('ai-layout service generation providers', () => {
 }`;
     const fetchImpl = vi.fn().mockResolvedValue({
       ok: true,
+      status: 200,
+      text: responseText,
       json: async () => ({
         choices: [
           {
@@ -742,6 +760,8 @@ describe('ai-layout service generation providers', () => {
   ]`;
     const fetchImpl = vi.fn().mockResolvedValue({
       ok: true,
+      status: 200,
+      text: responseText,
       json: async () => ({
         choices: [
           {
@@ -781,11 +801,14 @@ describe('ai-layout service generation providers', () => {
       model: 'gemini-2.5-flash',
       enabled: true,
     };
+    /** @type {{url: string, options: {headers: Record<string, string>, body: string}}|null} */
     let request = null;
     const fetchImpl = vi.fn(async (url, options) => {
       request = { url, options };
       return {
         ok: true,
+        status: 200,
+        text: responseText,
         json: async () => ({
           candidates: [
             {
@@ -835,11 +858,14 @@ describe('ai-layout service generation providers', () => {
       model: 'claude-3-5-haiku-latest',
       enabled: true,
     };
+    /** @type {{url: string, options: {headers: Record<string, string>, body: string}}|null} */
     let request = null;
     const fetchImpl = vi.fn(async (url, options) => {
       request = { url, options };
       return {
         ok: true,
+        status: 200,
+        text: responseText,
         json: async () => ({
           content: [
             {
@@ -888,6 +914,8 @@ describe('ai-layout service generation providers', () => {
     };
     const fetchImpl = vi.fn(async () => ({
       ok: true,
+      status: 200,
+      text: responseText,
       json: async () => ({
         stop_reason: 'max_tokens',
         content: [
@@ -919,8 +947,10 @@ describe('ai-layout service generation providers', () => {
       model: 'o1-mini',
       enabled: true,
     };
-    const o1Fetch = vi.fn(async () => ({
+    const o1Fetch = vi.fn(async (_url, _options) => ({
       ok: true,
+      status: 200,
+      text: responseText,
       json: async () => ({
         choices: [
           {
@@ -972,6 +1002,8 @@ describe('ai-layout service generation providers', () => {
       })
       .mockResolvedValueOnce({
         ok: true,
+        status: 200,
+        text: responseText,
         json: async () => ({
           choices: [
             {

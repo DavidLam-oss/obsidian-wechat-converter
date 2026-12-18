@@ -184,7 +184,8 @@ describe("checkCardOutputEligibility：统一输出资格", () => {
   });
 
   it("有省略不阻断导出（确认闸门已退役，2026-09-20 David）", () => {
-    const r = checkCardOutputEligibility(fakeSession(), { ...okInput, omissionTotal: 2 });
+    const withOmissions = { ...okInput, omissionTotal: 2 };
+    const r = checkCardOutputEligibility(fakeSession(), withOmissions);
     expect(r.eligible).toBe(true);
     expect(r.blockers).toEqual([]);
   });

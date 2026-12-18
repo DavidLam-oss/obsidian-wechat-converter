@@ -28,7 +28,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { MathHostUnavailableError } from '../services/math-host-error.js';
 vi.mock('obsidian', async (importOriginal) => {
-  const actual = await importOriginal();
+  const actual = /** @type {typeof import('obsidian')} */ (await importOriginal());
   return {
     ...actual,
     MarkdownRenderer: {

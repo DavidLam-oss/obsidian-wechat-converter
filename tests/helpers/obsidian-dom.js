@@ -66,6 +66,7 @@ function applyExtensions(el) {
       return this;
     };
   }
+  /** @param {ElementCreateOptionsLike} opts */
   el.createEl = function createEl(tag, opts = {}, callback) {
     const child = applyExtensions(document.createElement(tag));
     if (opts && typeof opts === 'object') {
@@ -93,6 +94,7 @@ function applyExtensions(el) {
   el.createSpan = function createSpan(opts = {}, callback) {
     return this.createEl('span', opts, callback);
   };
+  /** @param {ElementCreateOptionsLike} opts */
   el.createSvg = function createSvg(tag, opts = {}, callback) {
     const child = applyExtensions(
       document.createElementNS('http://www.w3.org/2000/svg', tag)

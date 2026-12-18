@@ -240,12 +240,8 @@ describe('Native Renderer', () => {
 
   it('should keep native preprocessing even when legacy parity option is passed', async () => {
     const md = readFixture('control-micro.md');
-    const html = await renderNativeMarkdown({
-      converter,
-      markdown: md,
-      sourcePath: '',
-      strictLegacyParity: true, // ignored in native-only mode
-    });
+    const legacyOptions = { converter, markdown: md, sourcePath: '', strictLegacyParity: true };
+    const html = await renderNativeMarkdown(legacyOptions);
 
     const container = document.createElement('div');
     container.innerHTML = html;

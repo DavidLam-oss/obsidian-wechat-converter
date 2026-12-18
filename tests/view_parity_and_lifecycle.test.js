@@ -45,7 +45,8 @@ describe('AppleStyleView native render + lifecycle', () => {
 
   it('onOpen should keep the landing placeholder until a markdown note is clicked', async () => {
     vi.useFakeTimers();
-    let activeLeafHandler;
+    /** @type {(leaf?: LeafLike) => Promise<void>} */
+    let activeLeafHandler = async () => { throw new Error('Leaf handler not registered'); };
     const recentFile = {
       path: 'notes/first-open.md',
       basename: 'first-open',
@@ -74,7 +75,9 @@ describe('AppleStyleView native render + lifecycle', () => {
       view.converter = {};
     });
     vi.spyOn(view, 'createSettingsPanel').mockImplementation((container) => {
-      view.docTitleText = container.createDiv({ text: '未选择文档' });
+      view.docTitleText = createObsidianLikeElement();
+      view.docTitleText.textContent = '未选择文档';
+      container.appendChild(view.docTitleText);
     });
     vi.spyOn(view, 'renderMarkdownForPreview').mockResolvedValue('<section><p>first open</p></section>');
     vi.spyOn(view, 'registerScrollSync').mockImplementation(() => {});
@@ -158,9 +161,9 @@ describe('AppleStyleView native render + lifecycle', () => {
     };
     view.registerEvent = vi.fn();
     view.loadDependencies = vi.fn(async () => {});
-    view.converter = {
+    view.converter = Object.assign(view.converter || {}, {
       convert: vi.fn(async (md) => `<p>${md}</p>`),
-    };
+    });
     view.renderMarkdownForPreview = vi.fn(async (md) => `<p>${md}</p>`);
 
     await view.onOpen();
@@ -290,9 +293,8 @@ describe('AppleStyleView native render + lifecycle', () => {
     const removePreviewScroll = vi.fn();
     vi.spyOn(console, 'log').mockImplementation(() => {});
 
-    view.activeEditorScroller = {
-      removeEventListener: removeEditorScroll,
-    };
+    view.activeEditorScroller = createObsidianLikeElement();
+    view.activeEditorScroller.removeEventListener = removeEditorScroll;
     view.editorScrollListener = vi.fn();
 
     view.previewContainer = createObsidianLikeElement();
@@ -301,7 +303,7 @@ describe('AppleStyleView native render + lifecycle', () => {
     view.previewScrollListener = vi.fn();
 
     view.articleStates = new Map([['note-a', { coverBase64: 'x', digest: 'd' }]]);
-    view.svgUploadCache = new Map([['svg-hash', 'https://wx/svg.png']]);
+    view.svgUploadCache = new Map([['svg-hash', { url: 'https://wx/svg.png' }]]);
     view.imageUploadCache = new Map([['acc-1::app://img', 'https://wx/img.png']]);
     view.coverUploadCache = new Map([['acc-1::cover::app://cover', { mediaId: 'thumb-1', fingerprint: 'fp' }]]);
     view.mermaidImageCache = new Map([['mermaid-hash', { dataUrl: 'data:image/png;base64,abc' }]]);
@@ -319,7 +321,7 @@ describe('AppleStyleView native render + lifecycle', () => {
   });
 
   it('registerScrollSync should coalesce rapid preview scroll events into one animation frame', () => {
-    let scheduledFrame;
+    let scheduledFrame = () => { throw new Error('No frame scheduled'); };
     const requestAnimationFrame = vi.fn((callback) => {
       scheduledFrame = callback;
       return 7;
@@ -345,9 +347,7 @@ describe('AppleStyleView native render + lifecycle', () => {
     view.previewContainer.scrollTop = 0;
 
     view.registerScrollSync({
-      contentEl: {
-        querySelector: vi.fn(() => editorScroller),
-      },
+      contentEl: Object.assign(document.createElement('div'), { querySelector: vi.fn(() => editorScroller) }),
     });
 
     view.previewContainer.scrollTop = 180;
@@ -389,9 +389,7 @@ describe('AppleStyleView native render + lifecycle', () => {
     view.previewContainer.scrollTop = 0;
 
     view.registerScrollSync({
-      contentEl: {
-        querySelector: vi.fn(() => editorScroller),
-      },
+      contentEl: Object.assign(document.createElement('div'), { querySelector: vi.fn(() => editorScroller) }),
     });
 
     view.previewContainer.scrollTop = 225;
@@ -457,7 +455,8 @@ describe('AppleStyleView native render + lifecycle', () => {
 
   it('active converter leaf should render the workspace recent Markdown file on first use', async () => {
     vi.useFakeTimers();
-    let activeLeafHandler;
+    /** @type {(leaf?: LeafLike) => Promise<void>} */
+    let activeLeafHandler = async () => { throw new Error('Leaf handler not registered'); };
     const recentFile = {
       path: 'notes/first-use.md',
       basename: 'first-use',
@@ -498,8 +497,10 @@ describe('AppleStyleView native render + lifecycle', () => {
 
   it('active leaf change should refresh AI panel only after preview render settles', async () => {
     vi.useFakeTimers();
-    let activeLeafHandler;
-    let resolveRender;
+    /** @type {(leaf?: LeafLike) => Promise<void>} */
+    let activeLeafHandler = async () => { throw new Error('Leaf handler not registered'); };
+    /** @type {() => void} */
+    let resolveRender = () => { throw new Error('Render not started'); };
     const activeView = {
       editor: { getValue: () => '# next' },
       file: { path: 'fixtures/next.md', basename: 'next' },
@@ -652,7 +653,8 @@ describe('AppleStyleView native render + lifecycle', () => {
       },
     };
 
-    let resolveRender;
+    /** @type {() => void} */
+    let resolveRender = () => { throw new Error('Render not started'); };
     vi.spyOn(view, 'renderMarkdownForPreview').mockImplementation(() => new Promise((resolve) => {
       resolveRender = () => resolve('<section><p>new</p></section>');
     }));
@@ -762,8 +764,8 @@ describe('AppleStyleView native render + lifecycle', () => {
 
     view.scheduleActiveLeafRender();
     view.scheduleSidePaddingPreview(120);
-    view.loadingVisibilityTimer = setTimeout(() => {}, 200);
-    view.aiLayoutStaleSuppressTimer = setTimeout(() => {}, 200);
+    view.loadingVisibilityTimer = window.setTimeout(() => {}, 200);
+    view.aiLayoutStaleSuppressTimer = window.setTimeout(() => {}, 200);
 
     await view.onClose();
     await vi.runAllTimersAsync();

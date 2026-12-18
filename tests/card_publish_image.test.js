@@ -27,46 +27,66 @@
 */
 
 import { describe, expect, it, vi } from 'vitest';
-import { Blob as NodeBlob } from 'node:buffer';
 import {
   CARD_PUBLISH_JPEG_QUALITIES,
   CardPublishImageError,
   optimizeCardPublishImage,
 } from '../services/card-publish-image.js';
 
+class ImageBlob extends Blob {
+  slice(start, end, type) {
+    const part = super.slice(start, end, type);
+    return new ImageBlob([part], { type: part.type });
+  }
+
+  /** @returns {Promise<ArrayBuffer>} */
+  arrayBuffer() {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => {
+        if (reader.result instanceof ArrayBuffer) resolve(reader.result);
+        else reject(new Error('Expected image bytes'));
+      };
+      reader.onerror = () => reject(reader.error);
+      reader.readAsArrayBuffer(this);
+    });
+  }
+}
+
 function jpegBlob(extra = 2) {
-  return new NodeBlob([new Uint8Array([0xff, 0xd8, 0xff, ...Array(extra).fill(0)])], {
+  return new ImageBlob([new Uint8Array([0xff, 0xd8, 0xff, ...Array(extra).fill(0)])], {
     type: 'image/jpeg',
   });
 }
 
 function createCanvasHarness() {
+  /** @type {Pick<CanvasRenderingContext2D, 'fillStyle' | 'fillRect' | 'drawImage'>} */
   const context = {
     fillStyle: '',
     fillRect: vi.fn(),
     drawImage: vi.fn(),
   };
-  const canvas = {
-    width: 0,
-    height: 0,
-  };
+  const canvas = document.createElement('canvas');
   return {
     context,
     canvas,
     createCanvas: vi.fn((_document, width, height) => {
       canvas.width = width;
       canvas.height = height;
-      return { canvas, context };
+      return { canvas, context: /** @type {CanvasRenderingContext2D} */ (context) };
     }),
   };
 }
 
 function createDecodeHarness() {
   const dispose = vi.fn();
+  const image = document.createElement('img');
+  image.id = 'decoded-image';
   return {
+    image,
     dispose,
     decodeImage: vi.fn(async () => ({
-      image: { id: 'decoded-image' },
+      image,
       width: 1200,
       height: 1600,
       dispose,
@@ -77,7 +97,7 @@ function createDecodeHarness() {
 describe('card-publish-image', () => {
   it('returns an image at or below the limit unchanged', async () => {
     const decodeImage = vi.fn();
-    const blob = new NodeBlob(['small'], { type: 'image/png' });
+    const blob = new ImageBlob(['small'], { type: 'image/png' });
 
     const result = await optimizeCardPublishImage(blob, {
       maxBytes: blob.size,
@@ -96,7 +116,7 @@ describe('card-publish-image', () => {
   });
 
   it('converts to same-size JPEG with white background and picks the first fitting quality', async () => {
-    const original = new NodeBlob([new Uint8Array(20)], { type: 'image/png' });
+    const original = new ImageBlob([new Uint8Array(20)], { type: 'image/png' });
     const decode = createDecodeHarness();
     const canvasHarness = createCanvasHarness();
     const outputs = new Map([
@@ -120,7 +140,7 @@ describe('card-publish-image', () => {
     expect(canvasHarness.context.fillStyle).toBe('#ffffff');
     expect(canvasHarness.context.fillRect).toHaveBeenCalledWith(0, 0, 1200, 1600);
     expect(canvasHarness.context.drawImage).toHaveBeenCalledWith(
-      { id: 'decoded-image' },
+      decode.image,
       0,
       0,
       1200,
@@ -140,10 +160,10 @@ describe('card-publish-image', () => {
   });
 
   it('rejects invalid JPEG signatures', async () => {
-    const original = new NodeBlob([new Uint8Array(20)], { type: 'image/png' });
+    const original = new ImageBlob([new Uint8Array(20)], { type: 'image/png' });
     const decode = createDecodeHarness();
     const canvasHarness = createCanvasHarness();
-    const invalid = new NodeBlob([new Uint8Array([0x89, 0x50, 0x4e, 0x47])], {
+    const invalid = new ImageBlob([new Uint8Array([0x89, 0x50, 0x4e, 0x47])], {
       type: 'image/jpeg',
     });
 
@@ -161,7 +181,7 @@ describe('card-publish-image', () => {
   });
 
   it('fails after the lowest quality still exceeds the hard limit', async () => {
-    const original = new NodeBlob([new Uint8Array(20)], { type: 'image/png' });
+    const original = new ImageBlob([new Uint8Array(20)], { type: 'image/png' });
     const decode = createDecodeHarness();
     const canvasHarness = createCanvasHarness();
     const tooLarge = jpegBlob(40);
@@ -181,10 +201,10 @@ describe('card-publish-image', () => {
   });
 
   it('rejects non-JPEG MIME output even when the bytes look valid', async () => {
-    const original = new NodeBlob([new Uint8Array(20)], { type: 'image/png' });
+    const original = new ImageBlob([new Uint8Array(20)], { type: 'image/png' });
     const decode = createDecodeHarness();
     const canvasHarness = createCanvasHarness();
-    const output = new NodeBlob([new Uint8Array([0xff, 0xd8, 0xff, 0])], {
+    const output = new ImageBlob([new Uint8Array([0xff, 0xd8, 0xff, 0])], {
       type: 'image/png',
     });
 
@@ -200,7 +220,7 @@ describe('card-publish-image', () => {
   });
 
   it('stops before decoding when the signal is already aborted', async () => {
-    const original = new NodeBlob([new Uint8Array(20)], { type: 'image/png' });
+    const original = new ImageBlob([new Uint8Array(20)], { type: 'image/png' });
     const decodeImage = vi.fn();
     const controller = new AbortController();
     controller.abort();

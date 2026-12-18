@@ -5,7 +5,7 @@
 
 ## 输入
 
-接收被测模块、mock 的 Obsidian/jsdom 环境、fixture Markdown/HTML 和断言数据。
+接收被测模块、mock 的 Obsidian/jsdom 环境、fixture Markdown/HTML 和断言数据。 使用类型化测试替身。
 
 ## 输出
 
@@ -78,7 +78,7 @@ describe('Wechat Media Service', () => {
       api: { uploadImage: vi.fn() },
       progressCallback: null,
       pMap: serialPMap,
-      simpleHash: () => 1,
+      simpleHash: () => '1',
       svgUploadCache: new Map(),
       svgToPngBlob: vi.fn(),
     });

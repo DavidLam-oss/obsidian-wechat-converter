@@ -5,7 +5,7 @@
 
 ## 输入
 
-接收被测模块、mock 的 Obsidian/jsdom 环境、fixture Markdown/HTML 和断言数据。
+接收被测模块、mock 的 Obsidian/jsdom 环境、fixture Markdown/HTML 和断言数据。 使用类型化测试替身。
 
 ## 输出
 
@@ -37,7 +37,6 @@ const { createLegacyConverter } = require('./helpers/render-runtime');
 describe('AppleStyleView - copyHTML clipboard behavior', () => {
   let view;
   let writeMock;
-  let realBlob;
   const blobToText = async (blob) => {
     if (blob && typeof blob.text === 'function') return blob.text();
     return new Response(blob).text();
@@ -49,8 +48,8 @@ describe('AppleStyleView - copyHTML clipboard behavior', () => {
     view.baseRenderedHtml = view.currentHtml;
     view.resolveArticleHtmlSource = vi.fn(() => ({
       html: view.currentHtml,
-      layoutMode: 'native',
-      sourceKind: 'base',
+      layoutMode: /** @type {const} */ ('native'),
+      sourceKind: /** @type {const} */ ('base'),
     }));
     view.processImagesToDataURL = vi.fn().mockResolvedValue(false);
     view.cleanHtmlForDraft = vi.fn(() => '<ol><li>清理时机： 正文</li></ol>');
@@ -61,15 +60,14 @@ describe('AppleStyleView - copyHTML clipboard behavior', () => {
       configurable: true,
     });
 
-    global.ClipboardItem = class ClipboardItemMock {
+    vi.stubGlobal('ClipboardItem', class ClipboardItemMock {
       constructor(items) {
         this.items = items;
         this.types = Object.keys(items);
       }
-    };
+    });
 
-    realBlob = global.Blob;
-    global.Blob = class BlobMock {
+    vi.stubGlobal('Blob', class BlobMock {
       constructor(parts = [], options = {}) {
         this.parts = parts;
         this.type = options.type || '';
@@ -79,7 +77,7 @@ describe('AppleStyleView - copyHTML clipboard behavior', () => {
           .map((part) => (typeof part === 'string' ? part : String(part)))
           .join('');
       }
-    };
+    });
 
     window.__OWC_LAST_CLIPBOARD_HTML = undefined;
     window.__OWC_LAST_CLIPBOARD_TEXT = undefined;
@@ -87,8 +85,7 @@ describe('AppleStyleView - copyHTML clipboard behavior', () => {
 
   afterEach(() => {
     vi.useRealTimers();
-    delete global.ClipboardItem;
-    global.Blob = realBlob;
+    vi.unstubAllGlobals();
   });
 
   it('should use clipboard html on desktop and expose debug snapshots', async () => {
@@ -110,6 +107,7 @@ describe('AppleStyleView - copyHTML clipboard behavior', () => {
     copyBtn.innerHTML = '<svg data-old-copy-stroke="true"><path d="M0 0H10"></path></svg>';
     const setIconSpy = vi.spyOn(obsidian, 'setIcon');
     view.copyBtn = copyBtn;
+    /** @type {(value: boolean) => void} */
     let resolveImages;
     view.processImagesToDataURL = vi.fn(() => new Promise((resolve) => {
       resolveImages = resolve;

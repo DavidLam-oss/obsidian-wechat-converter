@@ -95,15 +95,15 @@ describe('卡片全局默认：设置层归一化（C02）', () => {
         watermarkText: '  内部\n资料  ',
       },
     });
-    expect(settings.cardDefaults.coverEnabled).toBe(true); // 非布尔回落默认（C01③ 起默认为开启）
-    expect(settings.cardDefaults.pageNumberEnabled).toBe(false);
-    expect(settings.cardDefaults.watermarkText).toBe('内部 资料');
+    expect(settings.cardDefaults).toMatchObject({ coverEnabled: true }); // 非布尔回落默认（C01③ 起默认为开启）
+    expect(settings.cardDefaults).toMatchObject({ pageNumberEnabled: false });
+    expect(settings.cardDefaults).toMatchObject({ watermarkText: '内部 资料' });
     const { settings: keep } = normalizeLoadedSettings({
       clientId: 'c1',
       cardDefaults: { coverEnabled: true, pageNumberEnabled: true, watermarkText: '长'.repeat(60) },
     });
-    expect(keep.cardDefaults.coverEnabled).toBe(true);
-    expect(keep.cardDefaults.watermarkText).toBe('长'.repeat(60)); // 不静默截断
+    expect(keep.cardDefaults).toMatchObject({ coverEnabled: true });
+    expect(keep.cardDefaults).toMatchObject({ watermarkText: '长'.repeat(60) }); // 不静默截断
   });
 
   it('已合法的 cardDefaults 不标记迁移；缺失时补默认', () => {
@@ -124,7 +124,7 @@ describe('卡片全局默认：设置层归一化（C02）', () => {
       clientId: 'c1',
       cardDefaults: { ...createDefaultCardSettings(), coverEnabled: false },
     });
-    expect(first.settings.cardDefaults.coverEnabled).toBe(true);
+    expect(first.settings.cardDefaults).toMatchObject({ coverEnabled: true });
     expect(first.settings.cardCoverDefaultMigrated).toBe(true);
     expect(first.didMigrate).toBe(true);
 
@@ -134,7 +134,7 @@ describe('卡片全局默认：设置层归一化（C02）', () => {
       cardDefaults: { ...createDefaultCardSettings(), coverEnabled: false },
       cardCoverDefaultMigrated: true,
     });
-    expect(second.settings.cardDefaults.coverEnabled).toBe(false);
+    expect(second.settings.cardDefaults).toMatchObject({ coverEnabled: false });
 
     // 未配置 / 已开启封面的装机不该因为这条迁移被多写一次盘
     expect(normalizeLoadedSettings({ clientId: 'c1' }).didMigrate).toBe(false);

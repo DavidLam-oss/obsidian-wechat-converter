@@ -238,9 +238,7 @@ describe("冻结快照：不可变与资源所有权", () => {
     plan.pages[0].height = 99999;
     plan.meta.ratio = "9:16";
     plan.pages.push({ pageId: "p2", height: 1 });
-    expect(snapshot.plan.pages[0].height).toBe(500);
-    expect(snapshot.plan.meta.ratio).toBe("3:4");
-    expect(snapshot.plan.pages).toHaveLength(1);
+    expect(snapshot.plan).toEqual({ pages: [{ pageId: "p1", height: 500 }], meta: { ratio: "3:4" } });
     expect(Object.isFrozen(snapshot.plan)).toBe(true);
     expect(snapshot.versions).toEqual({ content: 1, config: 1, theme: 1, resource: 1 });
   });

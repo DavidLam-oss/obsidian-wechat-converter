@@ -38,7 +38,7 @@ describe('文章分节标题风格侧边栏控制组件 (heading-style-controls.
 
     view = new AppleStyleView(null, {
       settings: savedSettings,
-      saveSettings: vi.fn(async () => {}),
+      saveSettings: vi.fn(async () => ({ success: true })),
     });
 
     view.convertCurrent = vi.fn(async () => {});
@@ -143,7 +143,7 @@ describe('文章分节标题风格侧边栏控制组件 (heading-style-controls.
 
     const mockPlugin = {
       settings: savedSettings,
-      saveSettings: vi.fn(async () => {}),
+      saveSettings: vi.fn(async () => ({ success: true })),
     };
 
     const tab = new AppleStyleSettingTab(mockApp, mockPlugin);

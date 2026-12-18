@@ -5,7 +5,7 @@
 
 ## 输入
 
-接收被测模块、mock 的 Obsidian/jsdom 环境、fixture Markdown/HTML 和断言数据。
+接收被测模块、mock 的 Obsidian/jsdom 环境、fixture Markdown/HTML 和断言数据。 使用类型化测试替身。
 
 ## 输出
 
@@ -245,7 +245,7 @@ describe('Wechat HTML Cleaner Service', () => {
 
     it('预览（主题）与发布（清洗）对等宽列表使用同一缩进值，保证两处一致', () => {
       const { LIST_INDENT, resolveListIndent } = require('../themes/apple-theme-config');
-      const AppleTheme = require('../themes/apple-theme.js').default || require('../themes/apple-theme.js');
+      const AppleTheme = require('../themes/apple-theme.js').default;
 
       // 主题：预览渲染路径
       const theme = new AppleTheme({ fontFamily: 'monospace' });

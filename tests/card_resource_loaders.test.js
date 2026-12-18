@@ -15,7 +15,10 @@
 
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { createDefaultLoaders } from "../services/card-resource-loaders.js";
-import { obsidianApi } from "../services/obsidian-compat.js";
+import { obsidianApi as runtimeApi } from "../services/obsidian-compat.js";
+
+/** @type {{requestUrl: (params: import('obsidian').RequestUrlParam) => Promise<Partial<import('obsidian').RequestUrlResponse>>}} */
+const obsidianApi = runtimeApi;
 
 const readBytes = (blob) => new Promise((resolve, reject) => {
   const reader = new FileReader();

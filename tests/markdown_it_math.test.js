@@ -30,7 +30,9 @@ import { obsidianApi } from '../services/obsidian-compat.js';
 import { markdownItMath } from '../services/markdown-it-math.js';
 import { ensureMathJaxLoaded, resetMathRendererForTests } from '../services/math-renderer.js';
 
-const MarkdownIt = require('../lib/markdown-it.min.js');
+const markdownModule = require('../lib/markdown-it.min.js');
+if (typeof markdownModule !== 'function') throw new TypeError('Expected the embedded markdown-it constructor');
+const MarkdownIt = /** @type {new (options: {html: boolean, linkify: boolean}) => {use(plugin: typeof markdownItMath): void, render(markdown: string): string}} */ (markdownModule);
 
 const ORIGINAL_HOST_API = {
   loadMathJax: obsidianApi.loadMathJax,

@@ -117,7 +117,8 @@ describe('WeChat Video Service (services/wechat-video.js)', () => {
 
   describe('uploadVideoMultipartCore', () => {
     it('should format multipart body with media and description for direct uploads', async () => {
-      let sentOptions = null;
+      /** @type {import('obsidian').RequestUrlParam} */
+      let sentOptions;
       const fakeRequestUrl = vi.fn().mockImplementation(async (opts) => {
         sentOptions = opts;
         return {
@@ -145,7 +146,8 @@ describe('WeChat Video Service (services/wechat-video.js)', () => {
     });
 
     it('should forward extraFields containing description JSON when using proxy', async () => {
-      let proxyPayload = null;
+      /** @type {{method: string, mimeType: string, extraFields: {description: string}}} */
+      let proxyPayload;
       const fakeProxyRequestUrl = vi.fn(async (opts) => {
         proxyPayload = JSON.parse(opts.body);
         return {
@@ -180,7 +182,8 @@ describe('WeChat Video Service (services/wechat-video.js)', () => {
 
     it('should fallback to direct upload if proxy fails or returns 41005', async () => {
       let callCount = 0;
-      let directPayloadOptions = null;
+      /** @type {import('obsidian').RequestUrlParam} */
+      let directPayloadOptions;
       const fakeRequestUrl = vi.fn(async (opts) => {
         callCount++;
         if (opts.url.includes('proxy.example.com')) {

@@ -3,6 +3,7 @@
 加载器全部注入替身，不依赖真实网络与 Obsidian。
 */
 import { describe, it, expect, vi } from "vitest";
+import { createDefaultLoaders } from "../services/card-resource-loaders.js";
 import {
   CARD_IMAGE_TIMEOUT_MS,
   CARD_MAX_IMAGE_BYTES,
@@ -25,6 +26,7 @@ import {
  */
 function makeLoaders(partial) {
   return {
+    blobToDataUrl: createDefaultLoaders().blobToDataUrl,
     fetchBlob: async () => ({ blob: new Blob([new Uint8Array(4)], { type: "image/png" }) }),
     decodeImage: async () => ({ width: 10, height: 10 }),
     waitFonts: (doc, signal) =>
@@ -67,7 +69,10 @@ function makeApp(files, linkMap = {}) {
     },
     vault: {
       getAbstractFileByPath: (path) => (path in files ? { path } : null),
-      getResourcePath: (file) => `app://local/${file.path}`,
+      getResourcePath: (file) => {
+        if (!file || typeof file !== 'object' || !('path' in file)) throw new Error('Expected a vault file');
+        return `app://local/${file.path}`;
+      },
     },
   };
 }
@@ -115,7 +120,11 @@ describe("appendCoverImageRef 封面引用并入准备清单", () => {
   it("回归：frontmatter 封面路径进快照后，预览 resolver 能解析出 vault 资源地址", async () => {
     const app = makeApp({ "Wechat/published/img/cover.jpg": true });
     const pool = createCardResourcePool({ app, sourcePath: "Wechat/published/a.md", loaders: makeLoaders({}) });
-    const snap = await pool.prepare(appendCoverImageRef([], "Wechat/published/img/cover.jpg"));
+    const refs = appendCoverImageRef([], "Wechat/published/img/cover.jpg");
+    const snap = await pool.prepare(refs.map(({ ref, gif, kind }) => {
+      if (kind !== 'local') throw new Error('Expected a local cover');
+      return { ref, gif, kind };
+    }));
     expect(createSnapshotResolver(snap)("Wechat/published/img/cover.jpg"))
       .toBe("app://local/Wechat/published/img/cover.jpg");
     snap.release();

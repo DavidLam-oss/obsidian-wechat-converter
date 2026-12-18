@@ -5,7 +5,7 @@
 
 ## 输入
 
-测试平台数据列表、模拟 DOM 容器。
+测试平台数据列表、模拟 DOM 容器与异步刷新回调。
 
 ## 输出
 
@@ -117,9 +117,7 @@ describe('platform-wall', () => {
       expect(img?.getAttribute('src')).toContain('icons.duckduckgo.com');
 
       // 失败后最终降级为首字符微标
-      if (typeof img?.onerror === 'function') {
-        img.onerror();
-      }
+      img.dispatchEvent(new Event('error'));
       const letterFallback = card.querySelector('.wechat-platform-wall-letter');
       expect(letterFallback).not.toBeNull();
       expect(letterFallback?.textContent).toBe('技');
@@ -156,7 +154,7 @@ describe('platform-wall', () => {
       const juejinInput = juejinChip.querySelector('input');
       juejinInput.checked = true;
       if (typeof juejinInput.onchange === 'function') {
-        juejinInput.onchange();
+        juejinInput.dispatchEvent(new Event('change'));
       }
       expect(selectedSet.has('juejin')).toBe(true);
       expect(juejinChip.className).toContain('is-selected');
@@ -189,6 +187,7 @@ describe('platform-wall', () => {
       expect(plat12Tile.className).not.toContain('is-collapsed-hidden');
       expect(plat12Tile.className).toContain('is-selected');
 
+      /** @type {HTMLButtonElement} */
       const expandBtn = card.querySelector('.wechat-platform-wall-expand-btn');
       expect(expandBtn).not.toBeNull();
       expect(expandBtn?.textContent).toContain('展开更多平台 (共 15 个)');
@@ -211,9 +210,10 @@ describe('platform-wall', () => {
     it('在 selectable 模式下渲染头部就近刷新状态按钮（含图标与文案），并联动 onRefreshAuth 回调', async () => {
       const container = createObsidianLikeElement('div');
       let refreshCalled = false;
+      /** @type {() => void} */
       let resolveRefresh;
       const refreshPromise = new Promise((resolve) => {
-        resolveRefresh = resolve;
+        resolveRefresh = () => resolve(undefined);
       });
 
       const card = renderPlatformWall(container, {
@@ -225,13 +225,14 @@ describe('platform-wall', () => {
         },
       });
 
+      /** @type {HTMLButtonElement} */
       const refreshBtn = card.querySelector('.wechat-platform-wall-refresh-btn');
       expect(refreshBtn).not.toBeNull();
       expect(refreshBtn?.textContent).toContain('刷新已选状态');
       expect(refreshBtn?.querySelector('.wechat-platform-wall-refresh-icon')).not.toBeNull();
 
       // 触发刷新
-      const clickPromise = refreshBtn?.onclick();
+      const clickPromise = refreshBtn.onclick(new MouseEvent('click'));
       expect(refreshBtn?.disabled).toBe(true);
       expect(refreshBtn?.className).toContain('is-loading');
       expect(refreshBtn?.textContent).toContain('刷新中...');

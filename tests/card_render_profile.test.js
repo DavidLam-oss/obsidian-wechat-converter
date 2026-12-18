@@ -274,6 +274,6 @@ describe("card-render-engine 页面装配", () => {
 
     // 未提供 resolver 或 resolver 返回 null 时，回退到原始 http(s) URL 放行
     expect(resolveCoverImageUrl(rawRemoteUrl, () => null)).toBe(rawRemoteUrl);
-    expect(resolveCoverImageUrl(rawRemoteUrl)).toBe(rawRemoteUrl);
+    expect(resolveCoverImageUrl(rawRemoteUrl, undefined)).toBe(rawRemoteUrl);
   });
 });

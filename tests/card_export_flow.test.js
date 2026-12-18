@@ -714,7 +714,7 @@ describe('Card export bridge - fs adapter (B05/§6.1)', () => {
     const view = new AppleStyleView({ view: null }, { settings: { wechatAccounts: [] } });
     // 生产代码经 active-window 的 require('process') 判定平台，这里按同样方式注入
     const originalRequire = window.require;
-    window.require = (name) => (name === 'process' ? { platform: 'win32' } : originalRequire?.(name));
+    window.require = Object.assign((name) => (name === 'process' ? { platform: 'win32' } : originalRequire?.(name)), originalRequire);
     try {
       // getBasePath 返回带盘符的原生 Windows 路径：拼接后不得出现 `C:\...\Vault/卡片导出`
       view.app = { vault: { adapter: { getBasePath: () => 'C:\\Users\\me\\Vault\\' } } };
@@ -738,7 +738,7 @@ describe('Card export bridge - fs adapter (B05/§6.1)', () => {
   it('resolveCardExportAbsPath：非 Windows 平台保持正斜杠（macOS / Linux 行为不变）', () => {
     const view = new AppleStyleView({ view: null }, { settings: { wechatAccounts: [] } });
     const originalRequire = window.require;
-    window.require = (name) => (name === 'process' ? { platform: 'darwin' } : originalRequire?.(name));
+    window.require = Object.assign((name) => (name === 'process' ? { platform: 'darwin' } : originalRequire?.(name)), originalRequire);
     try {
       // getBasePath 若回传反斜杠（异常实现），非 Windows 下也要归一回 `/`
       view.app = { vault: { adapter: { getBasePath: () => '\\Users\\me\\Vault\\' } } };

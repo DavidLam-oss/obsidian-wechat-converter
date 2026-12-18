@@ -26,10 +26,11 @@
 */
 
 import { vi } from 'vitest';
+import { getRequestHost } from './obsidian-host.js';
 
 const { loadInputModule } = require('./input-module.cjs');
 const { AppleStyleView } = loadInputModule();
-const obsidian = require('obsidian');
+const obsidian = getRequestHost();
 const { __applyExtensions: applyExtensions } = obsidian;
 
 function installModalCapture() {
@@ -89,12 +90,12 @@ function makeView({ selectedPlatforms = ['zhihu'], cachedPlatforms = null, bridg
   view.lastResolvedMarkdown = '';
   view.getPublishContextFile = vi.fn(() => ({ path: 'a.md', basename: 'a' }));
   view.getCurrentExportHtml = vi.fn(() => '<p>hello</p>');
-  view.resolveArticleHtmlSource = vi.fn(() => ({
+  view.resolveArticleHtmlSource = vi.fn(() => /** @type {const} */ ({
     html: view.getCurrentExportHtml(),
     layoutMode: 'native',
     sourceKind: 'base',
   }));
-  view.getFrontmatterPublishMeta = vi.fn(() => ({ coverSrc: '' }));
+  view.getFrontmatterPublishMeta = vi.fn(() => ({ coverSrc: '', title: '', cover: '', cover_dir: '', excerpt: '' }));
   view.getFirstImageFromArticle = vi.fn(() => '');
   view.prepareHtmlForWechatsyncArticle = vi.fn(async (html) => html);
   view.generateCoverThumbnailFromAsset = vi.fn(async () => '');

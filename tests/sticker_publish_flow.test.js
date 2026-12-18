@@ -5,7 +5,7 @@
 
 ## 输入
 
-接收 AppleStyleView、mock 的 Obsidian Modal/Notice 环境与贴图提取结果。
+接收 AppleStyleView、mock 的 Obsidian Modal/Notice 环境与贴图提取结果。 使用类型化测试替身。
 
 ## 输出
 
@@ -25,6 +25,7 @@
 - 保持职责边界清晰，跨层行为优先通过既有服务、视图或测试 helper 协作。
 */
 
+import { getRequestHost } from './helpers/obsidian-host.js';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -47,6 +48,8 @@ function installModalMock(obsidianMock) {
     open() {
       this.isOpen = true;
     }
+
+    onClose = undefined;
 
     close() {
       this.isOpen = false;
@@ -83,7 +86,7 @@ describe('WeChat sticker publish flow', () => {
     ({ getLastModal } = installModalMock(obsidianMock));
 
     notices = [];
-    obsidianMock.Notice = class NoticeMock {
+    Object.assign(obsidianMock, { Notice: class NoticeMock {
       constructor(message) {
         this.message = message;
         notices.push(this);
@@ -94,7 +97,7 @@ describe('WeChat sticker publish flow', () => {
       hide() {
         this.hidden = true;
       }
-    };
+    } });
 
     const inputModule = loadInputModule();
     AppleStyleView = inputModule.AppleStyleView;
@@ -111,7 +114,7 @@ describe('WeChat sticker publish flow', () => {
     view.app = { isMobile: false };
     view.previewMode = 'sticker';
     view.getPublishContextFile = vi.fn(() => ({ path: 'note-a.md', basename: 'note-a' }));
-    view.getFrontmatterPublishMeta = vi.fn(() => ({ excerpt: '', coverSrc: null, title: '' }));
+    view.getFrontmatterPublishMeta = vi.fn(() => ({ excerpt: '', coverSrc: null, title: '', cover: '', cover_dir: '' }));
     view.getFirstImageFromArticle = vi.fn(() => null);
   });
 
@@ -205,6 +208,7 @@ describe('WeChat sticker publish flow', () => {
 
     it('should wait for sticker data before opening when the current source has no cache', async () => {
       view.previewStickerData = null;
+      /** @type {(value: ReturnType<typeof createStickerData>) => void} */
       let resolveStickerData;
       view.buildStickerData = vi.fn(() => new Promise((resolve) => {
         resolveStickerData = resolve;
@@ -498,9 +502,8 @@ describe('WeChat sticker publish flow', () => {
       view.sessionTitle = '弹窗里改过的标题';
 
       const uploadCover = vi.fn(async () => ({ media_id: 'media-x' }));
-      const createImageDraft = vi.fn(async () => ({ media_id: 'sticker-draft-1' }));
-      const obsidianMock = require('obsidian');
-      obsidianMock.requestUrl = vi.fn(async () => ({ json: {}, status: 200 }));
+      const createImageDraft = vi.fn(async (_article) => ({ media_id: 'sticker-draft-1' }));
+      getRequestHost().requestUrl.mockResolvedValue({ json: {}, status: 200, headers: {}, text: '{}', arrayBuffer: new ArrayBuffer(0) });
 
       const inputModule = loadInputModule();
       const { WechatAPI } = inputModule;

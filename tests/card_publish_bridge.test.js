@@ -258,6 +258,7 @@ describe('card-publish-bridge - lifecycle', () => {
 
     await expect(harness.bridge.run(context(), {
       pageIds: ['page-1'],
+      onPage: undefined,
     })).rejects.toThrow('缺少逐页上传回调');
   });
 });
@@ -271,7 +272,7 @@ describe('card-publish-bridge - frozen context', () => {
       sourcePath: 'notes/a.md',
       sourcePathKey: 'notes/a.md',
     };
-    view.cardPreviewOutcome = {
+    const outcome = {
       ok: true,
       layoutKey: 'stale-key',
       pageCount: 1,
@@ -280,14 +281,16 @@ describe('card-publish-bridge - frozen context', () => {
       coverPage: null,
       sourcePath: 'notes/a.md',
     };
+    view.cardPreviewOutcome = outcome;
     const session = view.getCardSessions().getSession('notes/a.md');
     const key = session.currentLayoutKey();
 
     expect(view.createCardPublishContext()).toEqual({ ok: false, reason: 'version-changed' });
 
-    view.cardPreviewOutcome.layoutKey = key;
+    outcome.layoutKey = key;
     const created = view.createCardPublishContext();
     expect(created.ok).toBe(true);
+    if (created.ok === false) throw new Error(created.reason);
     expect(created.context).toMatchObject({
       markdown: '# 标题\n\n正文',
       sourcePath: 'notes/a.md',
@@ -302,7 +305,7 @@ describe('card-publish-bridge - frozen context', () => {
     session.bumpContent();
     expect(view.createCardPublishContext()).toEqual({ ok: false, reason: 'version-changed' });
 
-    view.cardPreviewOutcome.layoutKey = session.currentLayoutKey();
+    outcome.layoutKey = session.currentLayoutKey();
     view.cardPreviewPendingInput.sourcePath = 'notes/b.md';
     expect(view.createCardPublishContext()).toEqual({ ok: false, reason: 'version-changed' });
   });

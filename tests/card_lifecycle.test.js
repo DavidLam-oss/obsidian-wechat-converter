@@ -101,7 +101,8 @@ describe("C04 卡片生命周期与捕获槽预算", () => {
     it("逻辑超时发生后底层槽位仍保持占用，直到底层真正结束才释放（§5.6）", async () => {
       // 模拟底层任务需要 100ms
       let underlyingSettled = false;
-      let resolveUnderlying;
+      /** @type {() => void} */
+      let resolveUnderlying = () => { throw new Error('Capture not initialized'); };
       const underlyingPromise = new Promise((resolve) => {
         resolveUnderlying = () => {
           underlyingSettled = true;
@@ -170,7 +171,7 @@ describe("C04 卡片生命周期与捕获槽预算", () => {
 
       expect(task2Resolved).toBe(false);
       expect(task2Error).toBeTruthy();
-      expect(task2Error.name).toBe("AbortError");
+      expect(task2Error).toMatchObject({ name: "AbortError" });
       // Task 2 已被移出队列，队列只剩 Task 3
       expect(getCaptureSlotState()).toEqual({ busy: true, queued: 1 });
 
@@ -207,9 +208,9 @@ describe("C04 卡片生命周期与捕获槽预算", () => {
       await Promise.resolve();
 
       expect(err1).toBeTruthy();
-      expect(err1.name).toBe("AbortError");
+      expect(err1).toMatchObject({ name: "AbortError" });
       expect(err2).toBeTruthy();
-      expect(err2.name).toBe("AbortError");
+      expect(err2).toMatchObject({ name: "AbortError" });
       expect(getCaptureSlotState()).toEqual({ busy: true, queued: 0 });
 
       releaseCaptureSlotForTests();
@@ -329,7 +330,7 @@ describe("C04 卡片生命周期与捕获槽预算", () => {
 
       const { ensurePageStyle } = require("../services/card-render-engine.js");
       const { getCardTheme } = require("../services/card-themes.js");
-      const theme = getCardTheme();
+      const theme = getCardTheme('');
 
       ensurePageStyle(theme, document, undefined, view1);
       ensurePageStyle(theme, document, undefined, view2);
@@ -408,6 +409,7 @@ describe("C04 卡片生命周期与捕获槽预算", () => {
         pages,
       });
 
+      if (!('status' in outcome1)) throw new Error(outcome1.reason);
       expect(outcome1.status).toBe("canceled");
       expect(captureCount).toBe(5);
       expect(outcome1.summary.saved).toBe(5);
@@ -431,6 +433,7 @@ describe("C04 卡片生命周期与捕获槽预算", () => {
         pages: remainingPages,
       });
 
+      if (!('status' in outcome2)) throw new Error(outcome2.reason);
       expect(outcome2.status).toBe("completed");
       expect(outcome2.summary.saved).toBe(15);
       expect(fakeFs.files.size).toBe(20); // 全部 20 张均已保存

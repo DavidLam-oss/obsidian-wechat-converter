@@ -5,7 +5,7 @@
 
 ## 输入
 
-接收被测模块、mock 的 Obsidian/jsdom 环境、fixture Markdown/HTML 和断言数据。
+接收被测模块、mock 的 Obsidian/jsdom 环境、fixture Markdown/HTML 和断言数据。 使用类型化测试替身。
 
 ## 输出
 
@@ -42,7 +42,7 @@ describe('AppleStyleView - Frontmatter Meta & Configured Directory Cleanup', () 
     const obsidianMock = require('obsidian');
     if (obsidianMock?.Notice?.prototype) {
       if (typeof obsidianMock.Notice.prototype.setMessage !== 'function') {
-        obsidianMock.Notice.prototype.setMessage = function noop() {};
+        obsidianMock.Notice.prototype.setMessage = function noop() { return this; };
       }
       if (typeof obsidianMock.Notice.prototype.hide !== 'function') {
         obsidianMock.Notice.prototype.hide = function noop() {};
@@ -73,6 +73,7 @@ describe('AppleStyleView - Frontmatter Meta & Configured Directory Cleanup', () 
     view = new AppleStyleView(null, plugin);
     view.resolveArticleHtmlSource = vi.fn(() => ({
       html: view.currentHtml || '',
+      layoutMode: /** @type {const} */ ('native'), sourceKind: /** @type {const} */ ('base'),
       restore: async () => {},
     }));
     activeFile = { path: 'published/post.md', basename: 'post' };
