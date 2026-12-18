@@ -31,7 +31,7 @@ Bridge 能力、健康状态、平台选择和发布结果的动态记录。
 - 修改额度、Pro 判定或结果字段时同步更新对应测试。
 */
 
-/* eslint-disable @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-argument, @typescript-eslint/no-unsafe-return -- reason: policy adapters normalize dynamic Bridge capability and result records */
+/* eslint-disable @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-argument, @typescript-eslint/no-unsafe-return -- reason: policy adapters normalize dynamic Bridge capability and result records */
 
 import {
   normalizeWechatSyncCapabilities,
@@ -118,6 +118,7 @@ function mergePolicyCapabilityDetails(target, source) {
   return next;
 }
 
+/** @returns {Record<string, unknown>} */
 function mergeHealthPolicyCapabilities(cachedCapabilities, health) {
   const healthRecord = toRecord(health);
   return mergePolicyCapabilityDetails(
@@ -139,6 +140,7 @@ function resolveInitialFreeQuotaLimit(bridgeSettings, capabilities) {
   return getDailyPlatformQuotaLimit(cachedPolicy, fallback);
 }
 
+/** @param {string[]} requestedPlatformIds */
 function resolvePluginSideQuotaTruncation(requestedPlatformIds, effectivePolicy, capabilities) {
   if (capabilities.proLicensed === true) {
     return {
@@ -189,6 +191,7 @@ function resolvePluginSideQuotaTruncation(requestedPlatformIds, effectivePolicy,
   };
 }
 
+/** @param {import('./multi-platform.js').EnqueueResultLike} result */
 function mergePluginSkippedPlatformsIntoResult(result, truncation) {
   if (!truncation.skippedPlatformIds.length) return result;
   const skippedPlatformIds = parseWechatsyncPlatformIds([
@@ -219,4 +222,4 @@ export {
   mergePluginSkippedPlatformsIntoResult,
 };
 
-/* eslint-enable @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-argument, @typescript-eslint/no-unsafe-return -- reason: restore unsafe-rule checking after the dynamic policy adapter */
+/* eslint-enable @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-argument, @typescript-eslint/no-unsafe-return -- reason: restore unsafe-rule checking after the dynamic policy adapter */

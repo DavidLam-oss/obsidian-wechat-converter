@@ -97,7 +97,7 @@ function saveModalSelectedPlatformIds(modal, selectedPlatforms) {
 
 /**
  * @param {object} options
- * @returns {{ disabled: boolean, isBridgeReady?: boolean, syncButton?: HTMLElement, selectedPlatforms?: Set<string>, updateSyncButtonState?: () => void }}
+ * @returns {{ disabled: boolean, isBridgeReady?: boolean, syncButton?: HTMLButtonElement, xModeSelect?: HTMLSelectElement, selectedPlatforms?: Set<string>, updateSyncButtonState?: () => void }}
  */
 function renderMultiPlatformModalUI({
   view,

@@ -9,7 +9,7 @@ Vitest、发布弹窗 fixture、模拟的 Bridge 能力和发布结果。
 
 ## 输出
 
-额度截断、Pro 放行和扩展额度拒绝行为的回归断言。
+额度截断、Pro 放行和浏览器插件额度拒绝回执的类型化断言。
 
 ## 定位
 
@@ -205,6 +205,6 @@ describe('multi-platform modal publish policy', () => {
       platforms: ['zhihu', 'juejin'],
       quotaPolicy: 'truncate',
     }));
-    expect(view.showWechatsyncEnqueueAcceptedModal.mock.calls[0][0].quotaResult.quotaBlocked).not.toBe(true);
+    expect(vi.mocked(view.showWechatsyncEnqueueAcceptedModal).mock.calls[0][0].quotaResult.quotaBlocked).not.toBe(true);
   });
 });

@@ -114,7 +114,7 @@ describe('multi-platform modal image and cover assets', () => {
     };
     const view = makeView({ selectedPlatforms: ['zhihu'], bridge, app });
     view.lastResolvedMarkdown = '![封面](assets/cover.png)';
-    view.getFrontmatterPublishMeta = vi.fn(() => ({ cover: 'assets/cover.png', coverSrc: 'app://local/notes%2Fassets%2Fcover.png' }));
+    view.getFrontmatterPublishMeta = vi.fn(() => ({ title: '', excerpt: '', cover_dir: '', cover: 'assets/cover.png', coverSrc: 'app://local/notes%2Fassets%2Fcover.png' }));
     view.getCurrentExportHtml = vi.fn(() => '<p><img src="app://local/notes%2Fassets%2Fcover.png" alt="封面"></p>');
     view.prepareHtmlForWechatsyncArticle = vi.fn(async (html) => html);
     view.showWechatsyncEnqueueAcceptedModal = vi.fn();
@@ -158,7 +158,7 @@ describe('multi-platform modal image and cover assets', () => {
     const view = makeView({ selectedPlatforms: ['zhihu'], bridge, app });
     view.sessionCoverBase64 = 'app://local/Users/demo/Vault/Wechat/published/img/cover-combined.jpg?123';
     view.lastResolvedMarkdown = '正文';
-    view.getFrontmatterPublishMeta = vi.fn(() => ({
+    view.getFrontmatterPublishMeta = vi.fn(() => ({ title: '', excerpt: '', cover_dir: '',
       cover: 'Wechat/published/img/cover-combined.jpg',
       coverSrc: 'app://local/Users/demo/Vault/Wechat/published/img/cover-combined.jpg?123',
     }));
@@ -192,7 +192,7 @@ describe('multi-platform modal image and cover assets', () => {
     view.sessionThumbMediaId = 'thumb-from-material';
     view.sessionCoverBase64 = 'https://mmbiz.qpic.cn/mmbiz_jpg/material-cover/0?wx_fmt=jpeg';
     view.lastResolvedMarkdown = '正文';
-    view.getFrontmatterPublishMeta = vi.fn(() => ({ cover: 'assets/fallback.png', coverSrc: '' }));
+    view.getFrontmatterPublishMeta = vi.fn(() => ({ title: '', excerpt: '', cover_dir: '', cover: 'assets/fallback.png', coverSrc: '' }));
     view.getFirstImageFromArticle = vi.fn(() => 'https://example.com/fallback.png');
     view.showWechatsyncEnqueueAcceptedModal = vi.fn();
 
@@ -228,7 +228,7 @@ describe('multi-platform modal image and cover assets', () => {
     view.sessionThumbMediaId = 'thumb-from-material';
     view.sessionCoverBase64 = 'https://mmbiz.qpic.cn/mmbiz_jpg/material-cover/1?wx_fmt=jpeg';
     view.lastResolvedMarkdown = '正文';
-    view.getFrontmatterPublishMeta = vi.fn(() => ({ cover: '', coverSrc: '' }));
+    view.getFrontmatterPublishMeta = vi.fn(() => ({ title: '', excerpt: '', cover_dir: '', cover: '', coverSrc: '' }));
     view.showWechatsyncEnqueueAcceptedModal = vi.fn();
 
     await view.showMultiPlatformSyncModal();
@@ -304,6 +304,8 @@ describe('multi-platform modal image and cover assets', () => {
       .filter((request) => String(request?.url || '').includes('mmbiz.qpic.cn'));
     expect(materialRequests).toHaveLength(1);
     expect(bridge.enqueueSyncArticle).not.toHaveBeenCalled();
-    expect(view.showMultiPlatformSyncResultModal.mock.calls[0][0].fatalError.message).toContain('格式不支持');
+    expect(view.showMultiPlatformSyncResultModal).toHaveBeenCalledWith(expect.objectContaining({
+      fatalError: expect.objectContaining({ message: expect.stringContaining('格式不支持') }),
+    }));
   });
 });

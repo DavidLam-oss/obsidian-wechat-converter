@@ -40,6 +40,7 @@ export function buildWechatsyncArticle({
   coverThumbnail,
   assets,
 }) {
+  /** @type {Record<string, unknown>} */
   const article = publishFormat === 'image_note'
     ? { title, desc, publishFormat, cover, assets }
     : { title, markdown, content, cover, assets, ...(publishFormat === 'article' ? { publishFormat } : {}) };

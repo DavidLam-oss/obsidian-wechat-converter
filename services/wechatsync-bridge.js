@@ -1,7 +1,7 @@
 /*
 ## 核心功能
 
-桥接浏览器发布助手，按当前连接能力发送 X 发布方式和图文笔记，标记回执丢失。
+桥接浏览器发布助手，按当前连接能力发送 X 发布方式和图文笔记；绑定连接的投递只发送一次。
 
 ## 输入
 
@@ -90,7 +90,7 @@ const MAX_CONNECTED_CLIENT_REGISTRY = 20;
  * @typedef {{ timeoutMs?: number }} BridgeRequestOptionsLike
  * @typedef {{ forceRefresh?: boolean, timeoutMs?: number }} BridgeListPlatformsOptionsLike
  * @typedef {{ timeoutMs?: number }} BridgeTimeoutOptionsLike
- * @typedef {{ platforms?: unknown, title?: unknown, markdown?: unknown, content?: unknown, desc?: unknown, publishFormat?: 'article'|'image_note', xPublishMode?: 'auto'|'thread'|'article', cover?: unknown, coverThumbnail?: unknown, assets?: unknown, quotaPolicy?: unknown, timeoutMs?: number, source?: string }} BridgeArticleOptionsLike
+ * @typedef {{ platforms?: unknown, title?: unknown, markdown?: unknown, content?: unknown, desc?: unknown, publishFormat?: 'article'|'image_note', xPublishMode?: 'auto'|'thread'|'article', cover?: unknown, coverThumbnail?: unknown, assets?: unknown, quotaPolicy?: unknown, timeoutMs?: number, source?: string, expectedConnectionId?: string }} BridgeArticleOptionsLike
  * @typedef {{ WebSocketServer?: WebSocketServerCtorLike | null, http?: BridgeHttpModuleLike | null, httpLoader?: () => Promise<BridgeHttpModuleLike | null>, port?: number, token?: string, requestTimeoutMs?: number, connectTimeoutMs?: number, helloTimeoutMs?: number, allowRemote?: boolean, originAllowlist?: Array<string | RegExp> | null, serverVersion?: string, logger?: BridgeLoggerLike, idFactory?: () => string, connectionIdFactory?: () => string, onClientRegistryChange?: ((clients: ConnectedClientLike[]) => void) | null, onPairingRegistryChange?: ((registry: { pairedClients: PairedClientLike[], pendingClients: PendingPairingLike[] }) => void) | null, initialConnectedClients?: ConnectedClientLike[], initialPairedClients?: PairedClientLike[], initialPendingClients?: PendingPairingLike[], maxClients?: number }} BridgeServiceOptionsLike
  */
 
@@ -139,7 +139,7 @@ function credentialsMatch(leftHash, rightHash) {
 
 function normalizeRuntimeLicense(value, capabilities = {}) {
   const source = toRecord(value);
-  const state = ['pro', 'free', 'unknown'].includes(source.state)
+  const state = typeof source.state === 'string' && ['pro', 'free', 'unknown'].includes(source.state)
     ? source.state
     : (toRecord(capabilities).proLicensed === true ? 'pro' : 'unknown');
   const observedAt = Number(source.observedAt);
@@ -252,43 +252,43 @@ function createReadableBridgeError(error) {
   const readableError = toBridgeErrorLike(error);
   const message = String(readableError.message || error || '');
   if (/EADDRINUSE|Primary|ECONNREFUSED|not reachable|port .*in use/i.test(message)) {
-    const friendly = new Error('无法连接本地服务。请确认没有其他同步进程占用端口，或稍后重试。');
+    const friendly = /** @type {Error & { code?: string }} */ (new Error('无法连接本地服务。请确认没有其他同步进程占用端口，或稍后重试。'));
     friendly.code = 'BRIDGE_UNAVAILABLE';
     friendly.cause = error;
     return friendly;
   }
   if (/Invalid or missing token|MCP token not configured|401|403/i.test(message)) {
-    const friendly = new Error('浏览器插件已响应，但连接令牌校验失败。请确认 Obsidian 与浏览器插件使用同一个连接令牌。');
+    const friendly = /** @type {Error & { code?: string }} */ (new Error('浏览器插件已响应，但连接令牌校验失败。请确认 Obsidian 与浏览器插件使用同一个连接令牌。'));
     friendly.code = 'AUTH_FAILED';
     friendly.cause = error;
     return friendly;
   }
   if (/Extension not authenticated/i.test(message)) {
-    const friendly = new Error('浏览器插件已连接但未通过认证。请确认插件已升级到支持安全握手的版本，且使用与 Obsidian 一致的连接令牌。');
+    const friendly = /** @type {Error & { code?: string }} */ (new Error('浏览器插件已连接但未通过认证。请确认插件已升级到支持安全握手的版本，且使用与 Obsidian 一致的连接令牌。'));
     friendly.code = 'EXTENSION_NOT_AUTHENTICATED';
     friendly.cause = error;
     return friendly;
   }
   if (/Extension not connected|not connected|timeout:no_extension/i.test(message)) {
-    const friendly = new Error('尚未连接到浏览器插件。请确认已在正在运行的 Chromium 浏览器中安装插件，并检查地址、端口和连接令牌。');
+    const friendly = /** @type {Error & { code?: string }} */ (new Error('尚未连接到浏览器插件。请确认已在正在运行的 Chromium 浏览器中安装插件，并检查地址、端口和连接令牌。'));
     friendly.code = 'EXTENSION_NOT_CONNECTED';
     friendly.cause = error;
     return friendly;
   }
   if (/Request timeout: listPlatforms/i.test(message)) {
-    const friendly = new Error('浏览器插件已连接，但读取平台列表超时。平台较多或部分平台检查较慢时可能发生，请稍后重试。');
+    const friendly = /** @type {Error & { code?: string }} */ (new Error('浏览器插件已连接，但读取平台列表超时。平台较多或部分平台检查较慢时可能发生，请稍后重试。'));
     friendly.code = 'PLATFORM_LIST_TIMEOUT';
     friendly.cause = error;
     return friendly;
   }
   if (/Request timeout: syncArticle/i.test(message)) {
-    const friendly = new Error('浏览器插件长时间没有返回同步结果。插件可能仍在后台处理，请先到插件历史或目标平台草稿箱确认结果；如果某个平台卡住，建议减少平台后重试。');
+    const friendly = /** @type {Error & { code?: string }} */ (new Error('浏览器插件长时间没有返回同步结果。插件可能仍在后台处理，请先到插件历史或目标平台草稿箱确认结果；如果某个平台卡住，建议减少平台后重试。'));
     friendly.code = 'SYNC_TIMEOUT';
     friendly.cause = error;
     return friendly;
   }
   if (/Request timeout: (health|listSupportedPlatforms|enqueueSyncArticle|getSyncTask|getSyncTaskLink|openSyncTask|getAuthSnapshot)/i.test(message)) {
-    const friendly = new Error('浏览器插件响应超时，请确认浏览器正在运行，地址、端口和连接令牌正确后重试。');
+    const friendly = /** @type {Error & { code?: string }} */ (new Error('浏览器插件响应超时，请确认浏览器正在运行，地址、端口和连接令牌正确后重试。'));
     friendly.code = 'BRIDGE_REQUEST_TIMEOUT';
     friendly.cause = error;
     return friendly;
@@ -989,7 +989,7 @@ function createWechatSyncBridgeService(options = {}) {
       }
 
       const auth = isAuthorizedHttpRequest(request);
-      if (!auth.ok) {
+      if (auth.ok === false) {
         const status = Number(auth.status);
         const reason = String(auth.reason);
         audit('http_request_unauthorized', {
@@ -1339,14 +1339,14 @@ function createWechatSyncBridgeService(options = {}) {
 
   /** @param {BridgeArticleOptionsLike} options */
   function enqueueSyncArticle(options) {
-    const { source = 'obsidian', timeoutMs = options.xPublishMode === 'auto' ? 90000 : 10000 } = options;
+    const { source = 'obsidian', expectedConnectionId, timeoutMs = options.xPublishMode === 'auto' ? 90000 : 10000 } = options;
+    const client = getActiveClientDescriptor();
+    if (expectedConnectionId && client?.connectionId !== expectedConnectionId) return Promise.reject(new Error('PREPARE_AGAIN'));
     const params = { ...articleParams(options), source };
-    if (options.publishFormat === 'image_note') {
-      if (getActiveClientDescriptor()?.capabilities.xiaohongshuImageNote !== true) {
-        return Promise.reject(new Error('当前连接的浏览器插件不支持小红书图文任务。'));
-      }
-      return requestInternal('enqueueSyncArticle', params, { timeoutMs });
+    if (options.publishFormat === 'image_note' && client?.capabilities.xiaohongshuImageNote !== true) {
+      return Promise.reject(new Error('当前连接的浏览器插件不支持小红书图文任务。'));
     }
+    if (expectedConnectionId || options.publishFormat === 'image_note') return requestInternal('enqueueSyncArticle', params, { timeoutMs });
     return requestWithMethodFallback('enqueueSyncArticle', 'enqueue_sync_article', params, { timeoutMs });
   }
 

@@ -56,10 +56,9 @@ function toText(value) {
 
 function toReadableError(error) {
   if (error instanceof Error) {
-    const errorRecord = error;
     return {
       message: error.message,
-      code: toText(errorRecord.code),
+      code: toText('code' in error ? error.code : undefined),
       stack: toText(error.stack),
     };
   }
@@ -71,6 +70,7 @@ function toReadableError(error) {
   };
 }
 
+/** @returns {import('./multi-platform.js').EnqueueResultLike} */
 function toEnqueueResult(value) {
   return { ...toRecord(value) };
 }

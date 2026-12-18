@@ -1,7 +1,7 @@
 /*
 ## 核心功能
 
-编排多平台投递，按当前浏览器插件能力和最终目标传递 X 发布方式。
+调用共享投递服务并展示回执，按当前浏览器插件能力和最终目标传递 X 发布方式。
 
 ## 输入
 
@@ -38,7 +38,7 @@
 // follow-up modals (showWechatsyncEnqueueAcceptedModal, showMultiPlatformSyncResultModal),
 // so the view stays the orchestrator — this module only owns the UI shell.
 
-/* eslint-disable @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-argument, @typescript-eslint/no-unsafe-return -- reason: JS module crosses dynamic Obsidian/Bridge response boundaries without strict TypeScript declarations */
+/* eslint-disable @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-argument, @typescript-eslint/no-unsafe-return -- reason: JS module crosses dynamic Obsidian/Bridge response boundaries without strict TypeScript declarations */
 
 import {
   isWechatSyncConnectionFailure,
@@ -52,72 +52,42 @@ import {
   normalizeMultiPlatformSyncSettings,
   normalizeWechatSyncRecentTasks,
 } from '../../services/wechatsync-settings.js';
-
-import { stripMarkdownFrontmatter } from '../../services/markdown-utils.js';
-import {
-  DEFAULT_MAX_IMAGE_SIZE_BYTES,
-  DEFAULT_MAX_TOTAL_IMAGE_SIZE_BYTES,
-  findAssetForCover,
-  formatArticleImageWarnings,
-  resolveArticleImages,
-} from '../../services/article-image-assets.js';
-import {
-  checkExtensionPolicyGate,
-  checkObsidianPluginPolicyGate,
-  getEffectiveObsidianPublisherPolicy,
-  getObsidianPluginVersion,
-} from '../../services/obsidian-publisher-policy.js';
+import { dispatchArticle } from '../../services/multi-platform-dispatch.js';
 import { getActiveWindowValue } from '../../services/dom-utils.js';
 import {
   getQuotaHintText,
   mergePolicyCapabilityDetails,
-  mergeHealthPolicyCapabilities,
   resolveInitialFreeQuotaLimit,
-  resolvePluginSideQuotaTruncation,
-  mergePluginSkippedPlatformsIntoResult,
 } from './multi-platform-policy.js';
-import {
-  getBridgeSafeSessionCover,
-  downloadMaterialCoverAsBridgeAsset,
-} from './multi-platform-cover-assets.js';
-import {
-  inspectMultiPlatformHtml,
-  resolveMultiPlatformExportSanitizeOptions,
-} from '../../services/multi-platform-html-cleaner.js';
+
 import { renderMultiPlatformModalUI } from './multi-platform-modal-ui.js';
 import {
   toRecord,
   toRecordList,
-  toText,
   toReadableError,
-  toEnqueueResult,
-  toResolvedImages,
-  toBridgeAsset,
   toTaskResults,
   getRecentTaskPlatforms,
   toUnknownList,
-  isUnsupportedBridgeError,
 } from './multi-platform-data.js';
 
-const QUOTA_POLICY = 'truncate';
+
 
 /**
  * @typedef {{ id?: string, filename: string, mimeType: string, size: number, base64: string, source?: Record<string, unknown> }} BridgeAssetLike
  * @typedef {{ cachedAt: number, asset: BridgeAssetLike }} MaterialCoverCacheEntryLike
- * @typedef {{ requestUrl?: (options: Record<string, unknown>) => Promise<unknown>, obsidianApi?: Partial<ObsidianApiLike>, modal?: PublishModalLike }} PublishModalOptionsLike
+ * @typedef {{ requestUrl?: (options: Record<string, unknown>) => Promise<unknown>, obsidianApi?: Partial<ObsidianApiLike> | typeof import('obsidian'), modal?: PublishModalLike }} PublishModalOptionsLike
  * @typedef {{ isMobile?: boolean }} PlatformLike
- * @typedef {{ Modal: new (app: unknown) => PublishModalLike, Notice: new (message: string, timeout?: number) => NoticeLike, Platform?: PlatformLike, requestUrl?: (options: Record<string, unknown>) => Promise<unknown>, setIcon?: (element: HTMLElement, iconName: string) => void }} ObsidianApiLike
+ * @typedef {{ Modal: new (app: unknown) => ModalLike, Notice: new (message: string, timeout?: number) => NoticeLike, Platform?: PlatformLike, requestUrl?: (options: import('obsidian').RequestUrlParam & Record<string, unknown>) => Promise<unknown>, setIcon?: (element: HTMLElement, iconName: string) => void }} ObsidianApiLike
  * @typedef {{ hide: () => void, setMessage?: (message: string) => void }} NoticeLike
- * @typedef {{ contentEl: ModalContentElementLike, open: () => void, close: () => void }} PublishModalLike
- * @typedef {HTMLElement & { createDiv: (options?: { cls?: string }) => ModalContentElementLike, createEl: (tagName: string, options?: { text?: string, cls?: string, attr?: Record<string, string> }) => ModalContentElementLike, empty?: () => void, addClass?: (className: string) => void, removeClass?: (className: string) => void }} ModalContentElementLike
+ * @typedef {ModalLike} PublishModalLike
  * @typedef {{ status?: string, checkedAt?: number, message?: string, platforms?: unknown, capabilities?: unknown }} ConnectionLike
- * @typedef {{ syncId?: string, requestId?: string, accepted?: boolean, quotaBlocked?: boolean, skippedPlatforms?: unknown, message?: string, publishedPlatforms?: unknown, platforms?: unknown, maxPlatforms?: number }} EnqueueResultLike
+ * @typedef {WechatsyncQuotaResultLike & { syncId?: string, requestId?: string, accepted?: boolean, maxPlatforms?: number }} EnqueueResultLike
  * @typedef {{ health?: (options?: Record<string, unknown>) => Promise<unknown>, getActiveClientDescriptor?: () => unknown, getStatus?: () => unknown, enqueueSyncArticle?: (payload: Record<string, unknown>) => Promise<unknown>, sendArticle?: (payload: Record<string, unknown>) => Promise<unknown> }} BridgeLike
- * @typedef {{ settings: { multiPlatformSync?: unknown }, obsidianApi?: Partial<ObsidianApiLike>, getWechatSyncBridgeService: () => BridgeLike, saveSettings: () => Promise<void> }} PluginLike
+ * @typedef {{ settings: { multiPlatformSync?: unknown }, obsidianApi?: Partial<ObsidianApiLike> | typeof import('obsidian'), getWechatSyncBridgeService: () => BridgeLike, saveSettings: () => Promise<unknown> }} PluginLike
  * @typedef {{ path: string, basename: string }} FileLike
  * @typedef {{ title?: string, cover?: string }} PublishMetaLike
  * @typedef {{ markdown: string, assets: BridgeAssetLike[], cover?: string, firstImageSrc?: string, warnings?: unknown[] }} ResolvedImagesLike
- * @typedef {{ app?: unknown, previewMode?: string, currentHtml?: string, lastResolvedMarkdown?: string, sessionCoverBase64?: string, sessionThumbMediaId?: string, wechatMaterialCoverAssetCache?: Map<string, MaterialCoverCacheEntryLike>, articleStates: Map<string, Record<string, unknown>>, plugin: PluginLike, getMissingRenderNotice: () => string, preparePublishModalShell: (modal: PublishModalLike, options: Record<string, unknown>) => void, createPublishModeTabs: (modal: PublishModalLike, mode: string) => { wechatTab: ModalContentElementLike }, showSyncModal: (options: Record<string, unknown>) => void, openPluginSettings: () => boolean, getPublishContextFile: () => FileLike | null, getFrontmatterPublishMeta: (file: FileLike | null) => PublishMetaLike, resolveArticleHtmlSource: (options: { target: 'multi-platform' }) => { html: string, layoutMode: 'native'|'ai', sourceKind: 'base'|'ai-export' } | null, getFirstImageFromArticle: () => string, convertMathToBridgeAssets: (html: string, assets: BridgeAssetLike[], options?: Record<string, unknown>) => Promise<{ html: string, assets: BridgeAssetLike[], mathAssets: BridgeAssetLike[], converted: number }>, prepareHtmlForWechatsyncArticleViaBridge: (html: string, assets: BridgeAssetLike[], options?: { stripEngagementCard?: boolean, stripImageCaption?: boolean }) => Promise<string>, generateCoverThumbnailFromAsset: (asset: BridgeAssetLike) => Promise<string>, getWechatsyncTaskSnapshot: (bridge: BridgeLike, syncId: string) => Promise<unknown>, showMultiPlatformQuotaBlockedModal: (options: Record<string, unknown>) => void, showWechatsyncEnqueueAcceptedModal: (options: Record<string, unknown>) => void, showMultiPlatformSyncResultModal: (options: Record<string, unknown>) => void }} PublishViewLike
+ * @typedef {AppleStyleViewContract} PublishViewLike
  */
 
 /**
@@ -131,14 +101,6 @@ function callBooleanMethod(target, methodName, args = []) {
   if (typeof method !== 'function') return null;
   const methodFn = /** @type {(...methodArgs: unknown[]) => unknown} */ (method);
   return methodFn.apply(target, args) === true;
-}
-
-/**
- * @param {unknown} element
- * @returns {ModalContentElementLike}
- */
-function asModalElement(element) {
-  return /** @type {ModalContentElementLike} */ (element);
 }
 
 /**
@@ -177,28 +139,7 @@ function openPublisherGuidePage(view, section = 'install-extension') {
   return false;
 }
 
-/**
- * @param {BridgeLike | null | undefined} bridge
- * @param {ConnectionLike} [cachedConnection]
- * @returns {Promise<Record<string, unknown>>}
- */
-async function detectQuotaPolicySupport(bridge, cachedConnection = {}) {
-  const cachedCapabilities = normalizeWechatSyncCapabilities(toRecord(cachedConnection.capabilities));
-  if (!bridge || typeof bridge.health !== 'function') return cachedCapabilities;
 
-  try {
-    const health = await bridge.health({ timeoutMs: 5000 });
-    return mergeHealthPolicyCapabilities(cachedCapabilities, health);
-  } catch (error) {
-    if (isUnsupportedBridgeError(error)) return cachedCapabilities;
-    const readableError = toReadableError(error);
-    console.debug?.('[Wechatsync] quota feature detection skipped', {
-      code: readableError.code,
-      message: readableError.message,
-    });
-    return cachedCapabilities;
-  }
-}
 
 /**
  * @param {PublishViewLike} view
@@ -236,11 +177,6 @@ function resolvePublishModalCapabilities(view, cachedConnection = {}) {
  * @param {PublishModalOptionsLike} [options]
  * @returns {ObsidianApiLike}
  */
-/**
- * @param {PublishViewLike} view
- * @param {PublishModalOptionsLike} [options]
- * @returns {ObsidianApiLike}
- */
 function getObsidianApi(view, options = {}) {
   return /** @type {ObsidianApiLike} */ (options.obsidianApi
     || view.plugin.obsidianApi
@@ -262,7 +198,6 @@ async function showMultiPlatformPublishModal(view, options = {}) {
   }
 
   const modal = options.modal || new obsidian.Modal(view.app);
-  modal.contentEl = asModalElement(modal.contentEl);
   const shouldOpenModal = !options.modal;
   const mobileSync = isMobileClient(view.app, Platform);
   const bridgeSettings = normalizeMultiPlatformSyncSettings(toRecord(view.plugin.settings.multiPlatformSync));
@@ -319,232 +254,22 @@ async function showMultiPlatformPublishModal(view, options = {}) {
       new Notice('请先选择至少一个平台');
       return;
     }
-    const activeFile = view.getPublishContextFile();
-    const publishMeta = view.getFrontmatterPublishMeta(activeFile);
-    const currentPath = activeFile ? activeFile.path : null;
-    const cachedState = currentPath ? view.articleStates.get(currentPath) : null;
-    const title = cachedState?.title || publishMeta?.title || activeFile?.basename || '无标题文章';
-    const rawMarkdown = stripMarkdownFrontmatter(view.lastResolvedMarkdown || '');
-    const exportSource = view.resolveArticleHtmlSource({ target: 'multi-platform' });
-    const exportHtml = exportSource?.html || '';
-    if (!exportHtml) {
-      new Notice('当前文章还没有可发送的渲染结果');
-      return;
-    }
-    const selectedWechatMaterialCover = !!view.sessionThumbMediaId;
-    const rawCover = getBridgeSafeSessionCover(view.sessionCoverBase64) || publishMeta.cover || '';
+
     const notice = new Notice('正在准备并发送到浏览器插件...', 0);
     syncBtn.disabled = true;
     syncBtn.addClass?.('apple-btn-disabled');
     const sendStartedAt = Date.now();
     const requestedPlatformIds = Array.from(selectedPlatforms);
-    const xPublishMode = xModeSelect?.value;
+    const mode = xModeSelect?.value;
+    const xPublishMode = mode === 'auto' || mode === 'article' || mode === 'thread' ? mode : undefined;
     try {
-      const bridge = view.plugin.getWechatSyncBridgeService();
-      const [detectedCapabilities, effectivePolicy] = await Promise.all([
-        detectQuotaPolicySupport(bridge, cachedConnection),
-        getEffectiveObsidianPublisherPolicy(view.plugin, {
-          requestUrl: obsidian.requestUrl,
-          clientVersion: getObsidianPluginVersion(view.plugin),
-        }),
-      ]);
-      const pluginPolicyGate = checkObsidianPluginPolicyGate(
-        effectivePolicy.payload,
-        getObsidianPluginVersion(view.plugin)
-      );
-      if (!pluginPolicyGate.allowed) {
+      const response = await dispatchArticle(view, { requestedPlatformIds, cachedConnection, requestUrl: obsidian.requestUrl, xPublishMode });
+      if (response.blocked) {
         notice.hide();
-        new Notice(`${pluginPolicyGate.message || '当前 Obsidian 插件版本过低，请升级后继续发布。'}`, 10000);
+        new Notice(response.blocked, 10000);
         return;
       }
-      const extensionPolicyGate = checkExtensionPolicyGate(effectivePolicy.payload, {
-        currentVersion: toText(detectedCapabilities.extensionVersion),
-        remotePolicySupported: detectedCapabilities.remotePolicy === true,
-      });
-      if (!extensionPolicyGate.allowed) {
-        notice.hide();
-        new Notice(`${extensionPolicyGate.message || '当前浏览器扩展版本过低，请升级后继续发布。'}`, 10000);
-        return;
-      }
-      if (pluginPolicyGate.warning) {
-        console.debug('[Wechatsync] Obsidian plugin upgrade recommended by policy', {
-          currentVersion: getObsidianPluginVersion(view.plugin),
-          minObsidianPluginVersion: pluginPolicyGate.minObsidianPluginVersion,
-          policyVersion: toRecord(effectivePolicy.payload).policyVersion,
-        });
-      }
-      if (extensionPolicyGate.warning) {
-        console.debug('[Wechatsync] browser extension upgrade recommended by policy', {
-          currentVersion: toText(detectedCapabilities.extensionVersion),
-          minExtensionVersion: extensionPolicyGate.minExtensionVersion,
-          policyVersion: toRecord(effectivePolicy.payload).policyVersion,
-        });
-      }
-      const platformTruncation = resolvePluginSideQuotaTruncation(
-        requestedPlatformIds,
-        effectivePolicy,
-        detectedCapabilities
-      );
-      if (platformTruncation.truncated) {
-        console.debug('[Wechatsync] request pre-truncated by Obsidian plugin policy', {
-          requestedPlatformCount: requestedPlatformIds.length,
-          enqueuedPlatformCount: platformTruncation.platformIds.length,
-          skippedPlatformCount: platformTruncation.skippedPlatformIds.length,
-          quotaLimit: platformTruncation.quotaLimit,
-          policyVersion: toRecord(effectivePolicy.payload).policyVersion,
-          policySource: effectivePolicy.source,
-        });
-      }
-      const resolvedImages = toResolvedImages(await resolveArticleImages(rawMarkdown, activeFile, {
-        app: view.app,
-        cover: rawCover,
-      }));
-      if (resolvedImages.warnings?.length) {
-        throw new Error(`本地图片处理失败：${formatArticleImageWarnings(resolvedImages.warnings)}`);
-      }
-      const markdown = resolvedImages.markdown;
-      let assets = resolvedImages.assets;
-      const fallbackCover = view.getFirstImageFromArticle();
-      let cover = resolvedImages.cover
-        || resolvedImages.firstImageSrc
-        || (/^(https?:\/\/|data:image\/)/i.test(fallbackCover || '') ? fallbackCover : '')
-        || '';
-      if (selectedWechatMaterialCover) {
-        const materialCover = await downloadMaterialCoverAsBridgeAsset(view, view.sessionCoverBase64, assets, {
-          requestUrl: obsidian.requestUrl,
-        });
-        cover = materialCover.cover;
-      }
-      const mathConversion = await view.convertMathToBridgeAssets(exportHtml, assets, {
-        width: 760,
-        notePath: activeFile?.path || '',
-        maxImageSizeBytes: DEFAULT_MAX_IMAGE_SIZE_BYTES,
-        maxTotalImageSizeBytes: DEFAULT_MAX_TOTAL_IMAGE_SIZE_BYTES,
-      });
-      assets = mathConversion.assets;
-      // Bridge flow: do NOT inline base64 (assets[] carries bytes
-      // separately). The ViaBridge variant maps app:// img srcs to
-      // asset://<id> using the assets[] metadata directly. Sticking with
-      // the legacy prepareHtmlForWechatsyncArticle would double-encode
-      // every local image and break extension-side retry on redacted
-      // base64.
-      const sanitizeOptions = resolveMultiPlatformExportSanitizeOptions(view);
-      const content = await view.prepareHtmlForWechatsyncArticleViaBridge(mathConversion.html, assets, sanitizeOptions);
-
-      const payloadInspection = inspectMultiPlatformHtml(content, {
-        strictBase64: mathConversion.converted > 0,
-      });
-      if (!payloadInspection.ok) {
-        const details = payloadInspection.blocking.map((issue) => issue.message).join('；');
-        throw new Error(`多平台正文检查未通过：${details}`);
-      }
-      if (payloadInspection.warnings.length > 0) {
-        console.warn('[Wechatsync] multi-platform payload warnings', payloadInspection.warnings);
-      }
-
-      // Invariant guard (handover §3.2): bridge content[] must never carry
-      // inline base64 image bytes — assets[] is the single source of truth
-      // for image bytes, and the extension has to redact base64 from
-      // history to fit chrome.storage.local quota. A leak here would break
-      // the extension's retry path. Warn loud (do not abort) so an
-      // unrelated regression surfaces in dev while users can still publish.
-      const base64Matches = String(content || '').match(/data:image\/[a-z]+;base64,/gi);
-      if (base64Matches && base64Matches.length) {
-        console.error('[Wechatsync] bridge content contains inline base64 images — this should never happen on bridge flow. Likely a regression in prepareHtmlForWechatsyncArticleViaBridge or a forgotten callsite using the legacy preparator.', {
-          inlineBase64ImageCount: base64Matches.length,
-          contentLength: content.length,
-          assetCount: assets.length,
-          title,
-        });
-      }
-
-      // Generate a small inline cover thumbnail when the resolved cover is
-      // a local asset. The extension popup History list cannot resolve
-      // asset:// URLs in plain <img src>; previously the only fallback was
-      // for the extension to re-decode + resize the full asset bytes at
-      // first paint. coverThumbnail short-circuits that: a ≤8KB JPEG data
-      // URL the extension can drop straight into <img src>. Purely
-      // additive — older extensions just ignore the field.
-      const coverAsset = toBridgeAsset(findAssetForCover(cover, assets));
-      const coverThumbnail = coverAsset
-        ? await view.generateCoverThumbnailFromAsset(coverAsset)
-        : '';
-
-      console.debug('[Wechatsync] enqueueSyncArticle started', {
-        platformCount: platformTruncation.platformIds.length,
-        requestedPlatformCount: requestedPlatformIds.length,
-        platforms: requestedPlatformIds,
-        enqueuedPlatforms: platformTruncation.platformIds,
-        skippedByPluginPolicy: platformTruncation.skippedPlatformIds,
-        title,
-        hasMarkdown: !!markdown,
-        contentLength: content.length,
-        hasCover: !!cover,
-        hasCoverThumbnail: !!coverThumbnail,
-        coverThumbnailBytes: coverThumbnail.length,
-        assetCount: assets.length,
-        assetBytes: assets.reduce((sum, asset) => sum + (asset.size || 0), 0),
-      });
-      /** @type {EnqueueResultLike | null} */
-      let result = null;
-      let usedFallbackSend = false;
-      if (platformTruncation.platformIds.length === 0) {
-        result = {
-          accepted: false,
-          reason: 'daily_limit',
-          quotaBlocked: true,
-          maxPlatforms: platformTruncation.quotaLimit,
-          publishedPlatforms: [],
-          skippedPlatforms: requestedPlatformIds,
-          message: `免费版今日 ${platformTruncation.quotaLimit} 个平台额度已用完，明天 0:00 重置，或升级 Pro。`,
-        };
-      } else {
-        const xOptions = platformTruncation.platformIds.includes('x') && xPublishMode ? { xPublishMode } : {};
-        try {
-          result = toEnqueueResult(await bridge.enqueueSyncArticle({
-            ...xOptions,
-            platforms: platformTruncation.platformIds,
-            title,
-            markdown,
-            content,
-            cover,
-            coverThumbnail,
-            assets,
-            source: 'obsidian',
-            quotaPolicy: QUOTA_POLICY,
-          }));
-        } catch (enqueueError) {
-          if (!isUnsupportedBridgeError(enqueueError)) throw enqueueError;
-          usedFallbackSend = true;
-          console.warn('[Wechatsync] enqueueSyncArticle unsupported, falling back to one-way syncArticle', enqueueError);
-          result = toEnqueueResult(await bridge.sendArticle({
-            ...xOptions,
-            platforms: platformTruncation.platformIds,
-            title,
-            markdown,
-            content,
-            cover,
-            coverThumbnail,
-            assets,
-            quotaPolicy: QUOTA_POLICY,
-          }));
-        }
-        result = mergePluginSkippedPlatformsIntoResult(result, platformTruncation);
-      }
-      console.debug('[Wechatsync] enqueueSyncArticle accepted', {
-        elapsedMs: Date.now() - sendStartedAt,
-        resultKind: Array.isArray(result) ? 'array' : typeof result,
-        syncId: result?.syncId,
-        requestId: result?.requestId,
-        accepted: result?.accepted,
-        quotaBlocked: result?.quotaBlocked,
-        skippedPlatforms: result?.skippedPlatforms,
-        usedFallbackSend,
-        platformCount: platformTruncation.platformIds.length,
-        requestedPlatformCount: requestedPlatformIds.length,
-        supportsQuotaPolicy: detectedCapabilities.quotaPolicy === true,
-        remotePolicy: detectedCapabilities.remotePolicy === true,
-      });
+      const { bridge, result, title, detectedCapabilities, usedFallbackSend } = response;
       const currentMultiPlatformSettings = normalizeMultiPlatformSyncSettings(view.plugin.settings.multiPlatformSync);
       const connectionRecord = toRecord(currentMultiPlatformSettings.connection);
       if (result?.accepted === false) {
@@ -668,4 +393,4 @@ async function showMultiPlatformPublishModal(view, options = {}) {
 
 export { showMultiPlatformPublishModal };
 
-/* eslint-enable @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-argument, @typescript-eslint/no-unsafe-return -- reason: restore unsafe-rule checking after the dynamic publish modal adapter */
+/* eslint-enable @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-argument, @typescript-eslint/no-unsafe-return -- reason: restore unsafe-rule checking after the dynamic publish modal adapter */

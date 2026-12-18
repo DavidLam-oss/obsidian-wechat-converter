@@ -1,9 +1,11 @@
 /*
 ## 核心功能
 
-覆盖 Wechatsync bridge 队列入站、X 方式序列化、任务查询、兼容降级、错误分类和短暂故障重试。
+覆盖 Wechatsync bridge 队列入站、连接绑定、X 方式序列化、任务查询、兼容降级、错误分类和短暂故障重试。
 
 ## 输入
+
+使用显式定义的测试替身验证运行时接口。
 
 接收 wechatsync bridge 被测模块、Node HTTP/WebSocket 运行时和测试断言数据。
 
@@ -324,6 +326,28 @@ describe('Wechatsync bridge queue operations and recovery', () => {
     });
   });
 
+  it('pins confirmed writes to one connection without a legacy RPC retry', async () => {
+    const port = await getFreePort();
+    const service = createWechatSyncBridgeService({ WebSocketServer, http, port, token: 'pin-test' });
+    cleanup.push(service);
+    await service.start();
+    const messages = [];
+    const extension = await connectExtension(port, message => {
+      messages.push(message);
+      return { error: { message: 'unknown method: enqueueSyncArticle' } };
+    }, { token: 'pin-test' });
+    cleanup.push(extension);
+    await service.waitForConnection(1000);
+    const payload = { platforms: ['zhihu'], title: '标题', markdown: '正文', quotaPolicy: 'block' };
+    await expect(service.enqueueSyncArticle({ ...payload, expectedConnectionId: 'previous' })).rejects.toThrow('PREPARE_AGAIN');
+    const expectedConnectionId = service.getActiveClientDescriptor().connectionId;
+    await expect(service.enqueueSyncArticle({ ...payload, expectedConnectionId })).rejects.toThrow(/unknown method/i);
+    expect(messages).toHaveLength(1);
+    expect(messages[0]).toMatchObject({ method: 'enqueueSyncArticle', params: { quotaPolicy: 'block' } });
+    expect(messages[0].params).not.toHaveProperty('expectedConnectionId');
+    expect(messages[0].params.article).not.toHaveProperty('expectedConnectionId');
+  });
+
   it('serializes X mode inside article only for the X target', async () => {
     const port = await getFreePort();
     const service = createWechatSyncBridgeService({ WebSocketServer, http, port, token: 'x-mode-test' });
@@ -590,7 +614,7 @@ describe('Wechatsync bridge queue operations and recovery', () => {
       retries: 2,
       delayMs: 25,
       delay: async (delayMs, attempt, error) => {
-        delays.push({ delayMs, attempt, code: error.code });
+        delays.push({ delayMs, attempt, code: error && typeof error === 'object' && 'code' in error ? error.code : undefined });
       },
       logger: { debug() {} },
       label: 'health',

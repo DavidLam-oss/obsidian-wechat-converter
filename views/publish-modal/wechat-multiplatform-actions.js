@@ -423,7 +423,7 @@ showMultiPlatformSyncResultModal({ results = [], requestedPlatformIds = [], fata
    */
   const getPlatformName = (result = {}) => {
     const id = getWechatSyncResultPlatformId(result);
-    return result.platformName || result.name || platformById.get(id)?.name || id || '未知平台';
+    return String(result.platformName || result.name || platformById.get(id)?.name || id || '未知平台');
   };
 
   const summary = modal.contentEl.createDiv({
