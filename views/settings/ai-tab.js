@@ -9,7 +9,7 @@
 
 ## 输出
 
-输出 renderAiSettingsTab 与 aiSettingsMethods，用于渲染 AI 与第三方图库服务设置项、保存配置或打开辅助 modal。
+输出 renderAiSettingsTab 与 aiSettingsMethods，用于渲染模型、图库与本机 CLI 授权设置。
 
 ## 定位
 
@@ -17,7 +17,7 @@
 
 ## 依赖
 
-关键依赖：../apple-style-view-shared.js。
+关键依赖：../apple-style-view-shared.js、./agent-access.js。
 
 ## 维护规则
 
@@ -45,8 +45,10 @@ import {
   getObsidianRequest,
   toReadableError,
   getActiveWindowValue,
+  getActiveDocument,
 } from "../apple-style-view-shared.js";
 import { showEditAiProviderModal } from "./ai-provider-modal.js";
+import { renderAgentAccess } from "./agent-access.js";
 import { renderSectionHeader } from "./platform-wall.js";
 import { AI_CARD_COVER_STYLES } from "../../services/card-ai-image.js";
 
@@ -113,20 +115,23 @@ function setMutedGuideDescription(setting, activeDocument, text, linkText, href,
 /**
  * 渲染独立「AI 服务」Tab 页面
  * @param {AppleStyleSettingTabContract} tab
- * @param {HTMLDivElement} containerEl
+ * @param {HTMLElement} containerEl
  * @param {object} [options={}]
  */
 export function renderAiSettingsTab(tab, containerEl, options = {}) {
   const obsidian = options.obsidianApi || tab.plugin?.obsidianApi || getActiveWindowValue("obsidian") || {};
   const SettingCtor = obsidian.Setting || Setting;
   const NoticeCtor = obsidian.Notice || Notice;
+  const supportsCli = !obsidian.Platform?.isMobile && typeof tab.plugin.registerCliHandler === "function";
 
   containerEl.empty();
 
   if (typeof tab.renderSettingsTabIntro === "function") {
     tab.renderSettingsTabIntro(
       containerEl,
-      "集中管理 AI 大模型（文章排版与卡片生图）及第三方图库服务的 API 凭据与偏好设置。"
+      supportsCli
+        ? "管理 AI 排版、卡片生图、第三方图库和本机 CLI 授权。"
+        : "管理 AI 排版、卡片生图和第三方图库服务。"
     );
   }
 
@@ -405,11 +410,11 @@ export function renderAiSettingsTab(tab, containerEl, options = {}) {
 
   const layoutCacheEntries = Object.values(tab.plugin.settings.ai.articleLayoutsByPath || {});
   const cachedDocCount = layoutCacheEntries.length;
-  const cachedLayoutCount = layoutCacheEntries.reduce((count, entry) => {
+  let cachedLayoutCount = 0;
+  for (const entry of layoutCacheEntries) {
     const normalizedEntry = normalizeArticleLayoutCacheEntry(entry);
-    if (!normalizedEntry) return count;
-    return count + Object.keys(normalizedEntry.familyStates || {}).length;
-  }, 0);
+    if (normalizedEntry) cachedLayoutCount += Object.keys(normalizedEntry.familyStates || {}).length;
+  }
   const cacheSetting = new SettingCtor(advancedArea)
     .setName("AI 编排缓存")
     .setDesc(
@@ -505,7 +510,7 @@ export function renderAiSettingsTab(tab, containerEl, options = {}) {
 
   setMutedGuideDescription(
     unsplashSetting,
-    containerEl.ownerDocument || getActiveWindowValue("document") || null,
+    containerEl.ownerDocument || getActiveDocument(),
     "用于卡片封面搜索高清摄影大图（每小时 50 次免费额度）。",
     "申请图文指引 →",
     UNSPLASH_API_KEY_GUIDE_URL,
@@ -530,7 +535,7 @@ export function renderAiSettingsTab(tab, containerEl, options = {}) {
     button
       .setButtonText("测试连接")
       .onClick(async () => {
-        const key = (tab.plugin.settings.unsplashAccessKey || "").trim();
+        const key = String(tab.plugin.settings.unsplashAccessKey || "").trim();
         if (!key) {
           new NoticeCtor("请先输入 Unsplash Access Key");
           return;
@@ -560,6 +565,11 @@ export function renderAiSettingsTab(tab, containerEl, options = {}) {
         }
       });
   });
+
+  if (supportsCli) {
+    renderSectionHeader(containerEl, "terminal", "本机 CLI 授权");
+    renderAgentAccess(tab, containerEl);
+  }
 }
 
 export { showEditAiProviderModal };

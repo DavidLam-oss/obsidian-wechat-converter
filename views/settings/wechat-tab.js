@@ -1,7 +1,7 @@
 /*
 ## 核心功能
 
-实现微信设置页和绑定默认公众号的本机 CLI 草稿授权。
+管理微信设置和默认公众号，切换默认账号时撤销原公众号的本机授权。
 
 ## 输入
 
@@ -26,7 +26,6 @@
 */
 
 import {
-  obsidianApi,
   Setting,
   Notice,
   getActiveDocumentCompat,
@@ -48,7 +47,6 @@ const WECHAT_ACCOUNT_SETUP_GUIDE_URL =
   'https://xiaoweibox.top/obsidian-publisher/guide#wechat-api';
 const CUSTOM_CSS_GUIDE_URL =
   'https://xiaoweibox.top/obsidian-publisher/guide/custom-css';
-
 
 /**
  * Obsidian 1.13.4 may stringify a DocumentFragment passed to Setting.setDesc()
@@ -368,35 +366,6 @@ const wechatSettingsMethods = {
       });
     }
 
-    if (!obsidianApi.Platform?.isMobile && typeof this.plugin.registerCliHandler === 'function') {
-      const account = accounts.find(item => item.id && item.id === defaultId && item.appId?.trim());
-      const appId = account?.appId;
-      const { agentDraftAccountId, agentDraftAppId, agentDraftPending } = this.plugin.settings;
-      const enabled = !!agentDraftPending || (!!account && agentDraftAccountId === defaultId && agentDraftAppId === appId);
-      const description = account
-        ? `允许本机 CLI 指定库内笔记、上传素材并为默认公众号「${account.name}」新建微信草稿，不会公开发布。`
-        : '请先配置并选择默认公众号。';
-      new Setting(containerEl).setName('允许本机 CLI 新建微信草稿')
-        .setDesc(description + (agentDraftPending ? '上次草稿结果待核对，请先检查公众号草稿箱，关闭再开启可解除阻止。' : ''))
-        .addToggle(toggle => toggle.setValue(enabled).setDisabled(!account && !enabled).onChange(async value => {
-          toggle.setDisabled(true);
-          try {
-            const current = this.plugin.settings;
-            if (value && (!account || current.defaultAccountId !== defaultId || current.agentDraftPending ||
-              !current.wechatAccounts.some(item => item.id === defaultId && item.appId === appId))) return;
-            const saved = await this.plugin.saveSettings({ ...current,
-              agentDraftAccountId: value ? defaultId : '', agentDraftAppId: value ? appId : '',
-              agentDraftPending: value ? current.agentDraftPending : null });
-            if (!saved?.success) toggle.setValue(enabled);
-          } catch (error) {
-            toggle.setValue(enabled);
-            new Notice(`保存草稿授权失败：${toReadableError(error).message}`);
-          } finally {
-            this.renderSettingsContent();
-          }
-        }));
-    }
-
     // 4. 高级设置与同步清理
     renderSectionHeader(containerEl, 'settings-2', '高级设置与同步清理');
 
@@ -564,7 +533,7 @@ const wechatSettingsMethods = {
       .setDesc('互动微卡片上方的引导文字。留空则使用默认文案：“如果对你有启发，欢迎点赞、在看、转发三连”。')
       .addText(text => text
         .setPlaceholder('如果对你有启发，欢迎点赞、在看、转发三连')
-        .setValue(this.plugin.settings.engagementCtaText || '')
+        .setValue(String(this.plugin.settings.engagementCtaText || ''))
         .onChange(async (value) => {
           this.plugin.settings.engagementCtaText = value.trim();
           await this.plugin.saveSettings();
@@ -578,7 +547,7 @@ const wechatSettingsMethods = {
   renderHeadingStyleSection(containerEl) {
     renderSectionHeader(containerEl, 'heading', '文章标题分节样式');
 
-    const currentStyle = this.plugin.settings.headingStyle || 'default';
+    const currentStyle = String(this.plugin.settings.headingStyle || 'default');
     new Setting(containerEl)
       .setName('标题分节风格')
       .setDesc('为文章二级标题（h2）应用不同视觉装饰。微信复制与草稿同步均完整保留内联样式。')

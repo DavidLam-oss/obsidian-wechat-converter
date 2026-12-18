@@ -1,7 +1,7 @@
 /*
 ## 核心功能
 
-覆盖设置界面和本机 CLI 微信草稿授权的 Vitest 测试用例。
+覆盖设置界面、AI/第三方服务中的本机 CLI 授权、默认公众号切换和人工解除投递阻止。
 
 ## 输入
 
@@ -49,7 +49,7 @@ const accountSettings = {
 };
 const cliBinding = { agentDraftAccountId: 'first', agentDraftAppId: 'app-one' };
 
-function renderCliToggle(plugin) {
+function renderCliToggle(plugin, label = cliLabel) {
   plugin.registerCliHandler = vi.fn();
   const { Setting } = require('obsidian');
   const original = Setting.prototype.addToggle;
@@ -59,13 +59,13 @@ function renderCliToggle(plugin) {
     onChange: vi.fn().mockReturnThis(),
   };
   const spy = vi.spyOn(Setting.prototype, 'addToggle').mockImplementation(function(callback) {
-    if (this.name !== cliLabel) return original.call(this, callback);
+    if (this.name !== label) return original.call(this, callback);
     Reflect.apply(callback, undefined, [toggle]);
     return this;
   });
   try {
-    const tab = renderTab(plugin);
-    const setting = globalThis.__obsidianSettingInstancesRegistry.find(item => item.name === cliLabel);
+    const tab = renderTab(plugin, 'ai');
+    const setting = globalThis.__obsidianSettingInstancesRegistry.filter(item => item.name === label).at(-1);
     return { tab, toggle, change: toggle.onChange.mock.calls[0][0], description: setting.description };
   } finally {
     spy.mockRestore();
@@ -136,7 +136,7 @@ function makePlugin(settingsOverrides = {}) {
     openExternalUrl: vi.fn(() => true),
     startWechatSyncBridgeInBackground: vi.fn(),
     _wechatSyncBridgeService: null,
-    getWechatSyncBridgeService: vi.fn(() => ({
+    getWechatSyncBridgeService: vi.fn(/** @returns {TestBridge} */ () => ({
       start: vi.fn().mockResolvedValue({}),
       waitForConnection: vi.fn().mockResolvedValue(undefined),
       health: vi.fn().mockResolvedValue({ ok: true, tokenValid: true }),
@@ -173,9 +173,80 @@ describe('AppleStyleSettingTab settings rendering - smoke test', () => {
   });
 
   it('hides CLI authorization on unsupported hosts and disables it without a default account', () => {
-    renderTab(makePlugin(accountSettings));
+    const tab = renderTab(makePlugin(accountSettings), 'ai');
     expect(globalThis.__obsidianSettingNamesRegistry).not.toContain(cliLabel);
+    expect(tab.containerEl.textContent).not.toContain('本机 CLI 授权');
     expect(renderCliToggle(makePlugin()).toggle.setDisabled).toHaveBeenCalledWith(true);
+  });
+
+  it('shows all four CLI permissions and recovery only under AI/第三方服务', () => {
+    const plugin = Object.assign(makePlugin({ ...accountSettings, agentPublishPending: { path: '测试.md' } }), {
+      registerCliHandler: vi.fn(),
+    });
+    const tab = renderTab(plugin, 'wechat');
+    const cliSettings = () => globalThis.__obsidianSettingInstancesRegistry.filter(item =>
+      item.name.startsWith('允许本机 CLI') || item.name === '上次本机投递结果待核对');
+    expect(cliSettings()).toHaveLength(0);
+    const aiTab = [...tab.containerEl.querySelectorAll('.apple-settings-tab')].find(item => item.textContent === 'AI/第三方服务');
+    if (!(aiTab instanceof HTMLElement)) throw new Error('找不到 AI/第三方服务页签');
+    aiTab.click();
+    expect(cliSettings().map(item => item.name)).toEqual([
+      cliLabel, '允许本机 CLI 使用浏览器插件', '允许本机 CLI 新建微信图片草稿',
+      '允许本机 CLI 新建飞书文档', '上次本机投递结果待核对',
+    ]);
+    for (const setting of cliSettings()) expect(setting.containerEl.textContent).toContain('本机 CLI 授权');
+    expect(plugin.saveSettings).not.toHaveBeenCalled();
+  });
+
+  it('reads the selected account name and requires new consent after switching defaults', async () => {
+    const plugin = makePlugin({ ...accountSettings, ...cliBinding });
+    plugin.saveSettings.mockImplementation(async draft => {
+      plugin.settings = draft;
+      return { success: true };
+    });
+    const { tab, description } = renderCliToggle(plugin);
+    expect(description).toContain('默认公众号「测试号」');
+    const switchButton = [...tab.containerEl.querySelectorAll('.wechat-account-actions button')]
+      .find(button => button.textContent === '设为默认');
+    if (!(switchButton instanceof HTMLButtonElement)) throw new Error('找不到设为默认按钮');
+    await switchButton.onclick(new MouseEvent('click'));
+    const next = renderCliToggle(plugin);
+    expect(next.description).toContain('默认公众号「备选号」');
+    expect(next.toggle.setValue).toHaveBeenCalledWith(false);
+    await next.change(true);
+    expect(plugin.settings).toMatchObject({ agentDraftAccountId: 'second', agentDraftAppId: 'app-two' });
+  });
+
+  it.each([
+    ['agentBrowserEnabled', '允许本机 CLI 使用浏览器插件'],
+    ['agentImagesEnabled', '允许本机 CLI 新建微信图片草稿'],
+    ['agentFeishuEnabled', '允许本机 CLI 新建飞书文档'],
+  ])('keeps %s opt-in separate from WeChat article authorization', async (key, label) => {
+    const defaults = createDefaultSettings();
+    expect(defaults).toMatchObject({ [key]: false, agentPublishPending: null });
+    const plugin = makePlugin(defaults);
+    renderTab(plugin, 'ai');
+    expect(globalThis.__obsidianSettingNamesRegistry).not.toContain(label);
+    const { toggle, change } = renderCliToggle(plugin, label);
+    expect(toggle.setValue).toHaveBeenCalledWith(false);
+    plugin.saveSettings.mockResolvedValue({ success: false });
+    await change(true);
+    expect(toggle.setValue).toHaveBeenLastCalledWith(false);
+    expect(plugin.saveSettings).toHaveBeenCalledWith({ ...plugin.settings, [key]: true });
+    expect(plugin.settings).toMatchObject({ agentDraftAccountId: '', [key]: false });
+  });
+
+  it('keeps a browser task across restart until explicit review', async () => {
+    const pending = { kind: 'article', path: '笔记.md', platforms: ['zhihu'], operationId: 'one', syncId: 'sync_1' };
+    const { settings } = normalizeLoadedSettings({ agentBrowserEnabled: true, agentPublishPending: pending });
+    expect(settings).toMatchObject({ agentPublishPending: pending });
+    const plugin = makePlugin(settings);
+    renderCliToggle(plugin);
+    const button = globalThis.__obsidianButtonRegistry.find(item => item.text === '我已核对，解除阻止');
+    expect(button).toBeDefined();
+    plugin.saveSettings.mockResolvedValue({ success: true });
+    await button.clickHandler();
+    expect(plugin.saveSettings).toHaveBeenCalledWith(expect.objectContaining({ agentBrowserEnabled: true, agentPublishPending: null }));
   });
 
   it('only grants CLI access to the displayed account through a successful settings save', async () => {
@@ -270,6 +341,7 @@ describe('AppleStyleSettingTab settings rendering - smoke test', () => {
     ).toBe(false);
 
     const accountGuideLink = tab.containerEl.querySelector('a.apple-settings-guide-link');
+    if (!(accountGuideLink instanceof HTMLAnchorElement)) throw new Error('Missing account guide link');
     expect(accountGuideLink).not.toBeNull();
     expect(accountGuideLink?.textContent).toContain('查看图文指南 →');
     expect(accountGuideLink?.href).toBe(
@@ -348,6 +420,7 @@ describe('AppleStyleSettingTab settings rendering - smoke test', () => {
     expect(tab.containerEl.querySelector('.apple-settings-tab-intro')?.textContent).toContain('配置公众号账号、封面摘要和微信预览相关选项');
     expect(tab.containerEl.querySelector('.apple-settings-tab-intro')?.textContent).not.toContain('不会改变');
 
+    if (!(starButton instanceof HTMLElement)) throw new Error('Missing star button');
     starButton.click();
 
     expect(plugin.openExternalUrl).toHaveBeenCalledWith('https://github.com/DavidLam-oss/obsidian-wechat-converter');
@@ -375,6 +448,7 @@ describe('AppleStyleSettingTab settings rendering - smoke test', () => {
     tab.renderSettingsContent();
 
     const sticky = tab.containerEl.querySelector('.apple-settings-sticky-header');
+    if (!(sticky instanceof HTMLElement)) throw new Error('Missing sticky header');
     expect(sticky.style.top).toBe('-48px');
     expect(sticky.style.marginTop).toBe('-48px');
     // Keep the CSS-defined 32px visual inset instead of expanding it to the
@@ -394,6 +468,7 @@ describe('AppleStyleSettingTab settings rendering - smoke test', () => {
     tab.renderSettingsContent();
 
     const sticky = tab.containerEl.querySelector('.apple-settings-sticky-header');
+    if (!(sticky instanceof HTMLElement)) throw new Error('Missing sticky header');
     expect(sticky.style.backgroundColor).toBe('rgb(24, 25, 26)');
   });
 
@@ -443,7 +518,7 @@ describe('AppleStyleSettingTab settings rendering - smoke test', () => {
       .find((button) => button.textContent === '删除');
     expect(deleteButton).toBeDefined();
 
-    const pending = deleteButton.onclick();
+    const pending = deleteButton.onclick(new MouseEvent('click'));
     const modal = globalThis.__obsidianModalRegistry.at(-1);
     expect(modal.titleEl.textContent).toBe('删除 AI Provider');
     modal.contentEl.querySelector('button').click();
@@ -478,7 +553,7 @@ describe('AppleStyleSettingTab settings rendering - smoke test', () => {
     const deleteButton = Array.from(tab.containerEl.querySelectorAll('button'))
       .find((button) => button.textContent === '删除');
 
-    const pending = deleteButton.onclick();
+    const pending = deleteButton.onclick(new MouseEvent('click'));
     const modal = globalThis.__obsidianModalRegistry.at(-1);
     const confirmButton = Array.from(modal.contentEl.querySelectorAll('button'))
       .find((button) => button.textContent === '删除');
@@ -645,7 +720,10 @@ describe('AppleStyleSettingTab settings rendering - smoke test', () => {
       recentTasks: [],
     } }));
     const platformIds = Array.from(tab.containerEl.querySelectorAll('.wechat-platform-chip input'))
-      .map((input) => input.value);
+      .map((input) => {
+        if (!(input instanceof HTMLInputElement)) throw new Error('Expected a platform checkbox');
+        return input.value;
+      });
 
     expect(platformIds).not.toContain('wordpress');
     expect(platformIds).not.toContain('typecho');
@@ -740,7 +818,8 @@ describe('AppleStyleSettingTab settings rendering - smoke test', () => {
     const refreshButton = tab.containerEl.querySelector('.wechat-platform-wall-refresh-btn');
     expect(refreshButton).not.toBeNull();
 
-    await refreshButton.onclick();
+    if (!(refreshButton instanceof HTMLElement)) throw new Error('Missing refresh button');
+    await refreshButton.onclick(new MouseEvent('click'));
 
     expect(bridge.getAuthSnapshot).toHaveBeenCalledWith({
       platforms: ['zhihu'],
@@ -1086,7 +1165,8 @@ describe('AppleStyleSettingTab settings rendering - smoke test', () => {
     expect(actionBtns.map((b) => b.textContent)).toEqual(['测试连接', '移除']);
 
     // 点击测试连接能正常调用底层 bridge 逻辑
-    await actionBtns[0].onclick();
+    if (!(actionBtns[0] instanceof HTMLButtonElement)) throw new Error('Missing connection button');
+    await actionBtns[0].onclick(new MouseEvent('click'));
     expect(bridge.health).toHaveBeenCalled();
   });
 
