@@ -60,7 +60,7 @@ function toAiLayoutSelection(value) {
 /** @param {unknown} value @returns {Record<string, AiLayoutStateLike>} */
 function toAiLayoutFamilyStates(value) {
   if (!isRecord(value)) return {};
-  return value;
+  return /** @type {Record<string, AiLayoutStateLike>} */ (value);
 }
 
 /** @param {PluginSettingsLike} pluginSettings @param {string} sourcePath @param {unknown} selection @returns {AiLayoutStateLike | null} */

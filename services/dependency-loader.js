@@ -29,7 +29,7 @@ import { findCustomTheme, compileCustomThemeToAppleConfig } from './custom-theme
 import { attachMathJaxTagBridge } from './math-jax-tags.js';
 
 /**
- * @typedef {Record<string, unknown> & { window?: RuntimeGlobal }} RuntimeGlobal
+ * @typedef {typeof window & Record<string, unknown>} RuntimeGlobal
  * @typedef {{ read?: (path: string) => Promise<string> | string, exists?: (path: string) => Promise<boolean> | boolean }} FileAdapterLike
  * @typedef {{ error?: (...args: unknown[]) => void }} LoggerLike
  * @typedef {new (...args: unknown[]) => {}} ConstructorLike
@@ -56,12 +56,12 @@ function assignRuntimeGlobal(name, value) {
 }
 
 /**
- * @param {RuntimeGlobal | null} runtimeGlobal
+ * @param {typeof window | null} runtimeGlobal
  * @param {string} name
  * @returns {unknown}
  */
 function getRuntimeValue(runtimeGlobal, name) {
-  return runtimeGlobal ? runtimeGlobal[name] : undefined;
+  return runtimeGlobal ? /** @type {RuntimeGlobal} */ (runtimeGlobal)[name] : undefined;
 }
 
 /**

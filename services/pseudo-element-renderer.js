@@ -104,6 +104,7 @@ function splitSelectors(selectorStr) {
  * @returns {Record<string, string>}
  */
 function parseProperties(body) {
+    /** @type {Record<string, string>} */
     const props = {};
     for (const decl of body.split(';')) {
         const colonIndex = decl.indexOf(':');
@@ -138,6 +139,7 @@ function stripTrailingBrace(bodyPart) {
  * @returns {PseudoRule[]}
  */
 export function parsePseudoRules(css) {
+    /** @type {PseudoRule[]} */
     const rules = [];
     const cssWithoutComments = css.replace(/\/\*[\s\S]*?\*\//g, '');
     const blocks = splitCSSBlocks(cssWithoutComments);
@@ -158,7 +160,7 @@ export function parsePseudoRules(css) {
 
             const pseudoMatch = trimmed.match(/::(before|after)\s*$/);
             if (!pseudoMatch) continue;
-            const pseudoType = pseudoMatch[1];
+            const pseudoType = pseudoMatch[1] === 'before' ? 'before' : 'after';
 
             const baseSelector = trimmed
                 .replace(/::before/g, '')
@@ -486,7 +488,7 @@ function computeCounters(container, config) {
 
     let node = walker.nextNode();
     while (node) {
-        const el = node;
+        const el = /** @type {Element} */ (node);
 
         for (const reset of config.resets) {
             if (!matchesSelectorInContainer(el, reset.selector, container)) continue;

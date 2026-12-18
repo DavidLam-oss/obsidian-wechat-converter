@@ -1,7 +1,7 @@
 /*
 ## 核心功能
 
-定义微信公众号文章的 Apple 风格主题、内联样式和内置预设。
+定义微信公众号文章的 Apple 风格主题、内联样式、内置预设和旧版标题色兼容字段。
 
 ## 输入
 
@@ -52,6 +52,7 @@
  *   headingLetterSpacing?: number,
  *   textColor: string,
  *   headingColor?: string,
+ *   titleColor?: string,
  *   mutedTextColor?: string,
  *   borderColor?: string,
  *   sectionBg?: string,
@@ -723,7 +724,7 @@ class AppleTheme {
 // 导出到全局作用域
 APPLE_THEME_GLOBAL.AppleTheme = AppleTheme;
 if (typeof window !== 'undefined') {
-  window.AppleTheme = APPLE_THEME_GLOBAL.AppleTheme;
+  window.AppleTheme = AppleTheme;
 }
 
 export default AppleTheme;

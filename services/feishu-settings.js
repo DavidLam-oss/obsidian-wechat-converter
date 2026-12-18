@@ -316,16 +316,14 @@ function addFeishuUploadHistory(settings, item) {
   };
 
   // Prevent duplicates by docToken or sourcePath
-  targetSettings.uploadHistory = uploadHistory.filter(
+  const nextHistory = uploadHistory.filter(
     (x) => x.docToken !== normalizedItem.docToken && x.sourcePath !== normalizedItem.sourcePath
   );
 
-  /** @type {FeishuUploadHistoryItemLike[]} */ (targetSettings.uploadHistory).unshift(normalizedItem);
+  nextHistory.unshift(normalizedItem);
   
   // Cap at 100 entries to prevent settings file bloat
-  if (targetSettings.uploadHistory.length > 100) {
-    targetSettings.uploadHistory = /** @type {FeishuUploadHistoryItemLike[]} */ (targetSettings.uploadHistory).slice(0, 100);
-  }
+  targetSettings.uploadHistory = nextHistory.slice(0, 100);
 }
 
 /**

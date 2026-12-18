@@ -152,9 +152,9 @@ createAiLayoutPanel(parent) {
   const controlSection = area.createDiv({ cls: 'apple-ai-layout-section apple-ai-layout-controls-section' });
   const layoutControl = controlSection.createDiv({ cls: 'apple-ai-layout-control' });
   layoutControl.createEl('label', { cls: 'apple-setting-label', text: '布局' });
-  this.aiLayoutFamilySelect = /** @type {ObsidianInputLike} */ (layoutControl.createEl('select', { cls: 'apple-select' }));
+  this.aiLayoutFamilySelect = /** @type {HTMLSelectElement} */ (layoutControl.createEl('select', { cls: 'apple-select' }));
   getLayoutFamilyList({ includeAuto: true, includeReserved: false }).forEach((family) => {
-    const option = /** @type {ObsidianInputLike} */ (this.aiLayoutFamilySelect.createEl('option', {
+    const option = /** @type {HTMLOptionElement} */ (this.aiLayoutFamilySelect.createEl('option', {
       value: family.value,
       text: this.getAiLayoutFamilyLabel(family.value),
     }));
@@ -165,9 +165,9 @@ createAiLayoutPanel(parent) {
 
   const paletteControl = controlSection.createDiv({ cls: 'apple-ai-layout-control' });
   paletteControl.createEl('label', { cls: 'apple-setting-label', text: '颜色' });
-  this.aiColorPaletteSelect = /** @type {ObsidianInputLike} */ (paletteControl.createEl('select', { cls: 'apple-select apple-ai-layout-color-select' }));
+  this.aiColorPaletteSelect = /** @type {HTMLSelectElement} */ (paletteControl.createEl('select', { cls: 'apple-select apple-ai-layout-color-select' }));
   getColorPaletteList({ includeAuto: true }).forEach((palette) => {
-    const option = /** @type {ObsidianInputLike} */ (this.aiColorPaletteSelect.createEl('option', {
+    const option = /** @type {HTMLOptionElement} */ (this.aiColorPaletteSelect.createEl('option', {
       value: palette.value,
       text: palette.label,
     }));
@@ -205,7 +205,7 @@ createAiLayoutPanel(parent) {
       if (isCustom) this.aiCustomColorInput?.click();
     });
   });
-  this.aiCustomColorInput = /** @type {ObsidianInputLike} */ (paletteControl.createEl('input', {
+  this.aiCustomColorInput = /** @type {HTMLInputElement} */ (paletteControl.createEl('input', {
     type: 'color',
     cls: 'apple-color-picker-hidden apple-ai-custom-color-input',
   }));
@@ -403,10 +403,10 @@ applyAiLayoutPanelStylePack(colorPaletteId) {
   if (!this.aiLayoutOverlay) return;
   const pack = this.getAiRenderColorPalette(colorPaletteId || 'tech-green');
   const tokens = toRecord(pack.tokens);
-  this.aiLayoutOverlay.style.setProperty('--ai-layout-accent', tokens.accent || '#0a84ff');
-  this.aiLayoutOverlay.style.setProperty('--ai-layout-accent-deep', tokens.accentDeep || tokens.accent || '#0a84ff');
-  this.aiLayoutOverlay.style.setProperty('--ai-layout-accent-soft', tokens.accentSoft || 'rgba(0, 122, 255, 0.08)');
-  this.aiLayoutOverlay.style.setProperty('--ai-layout-accent-border', tokens.accent || '#0a84ff');
+  this.aiLayoutOverlay.style.setProperty('--ai-layout-accent', String(tokens.accent || '#0a84ff'));
+  this.aiLayoutOverlay.style.setProperty('--ai-layout-accent-deep', String(tokens.accentDeep || tokens.accent || '#0a84ff'));
+  this.aiLayoutOverlay.style.setProperty('--ai-layout-accent-soft', String(tokens.accentSoft || 'rgba(0, 122, 255, 0.08)'));
+  this.aiLayoutOverlay.style.setProperty('--ai-layout-accent-border', String(tokens.accent || '#0a84ff'));
 }
 ,
 
@@ -506,7 +506,7 @@ restoreAiLayoutPendingAnchor() {
   const targetItem = pendingAnchor.blockKey
     ? items.find((item) => item instanceof HTMLElement && item.dataset.blockKey === pendingAnchor.blockKey)
     : null;
-  if (targetItem) {
+  if (targetItem instanceof HTMLElement) {
     this.aiLayoutOverlay.scrollTop = Math.max(0, targetItem.offsetTop - (pendingAnchor.relativeTop || 0));
   } else {
     this.aiLayoutOverlay.scrollTop = Math.max(0, pendingAnchor.fallbackScrollTop || 0);

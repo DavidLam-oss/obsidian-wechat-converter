@@ -47,8 +47,11 @@ import { wechatPublishMethods } from './publish-modal/wechat.js';
 import { materialPickerMethods } from './publish-modal/material-picker.js';
 
 class AppleStyleView extends ItemView {
+  getViewType() { return coreMethods.getViewType(); }
+  getDisplayText() { return coreMethods.getDisplayText(); }
+
   /**
-   * @param {LeafLike} leaf
+   * @param {import('obsidian').WorkspaceLeaf} leaf
    * @param {AppleStylePluginLike} plugin
    */
   constructor(leaf, plugin) {
@@ -142,7 +145,7 @@ class AppleStyleView extends ItemView {
 
     // 公式/SVG 上传缓存：Map<Hash, WechatURL>
     // 避免重复上传相同的公式，节省微信 API 调用额度 (Quota) 并提升速度
-    /** @type {Map<string, SvgUploadCacheEntry>} */
+    /** @type {AppleStyleViewContract['svgUploadCache']} */
     this.svgUploadCache = new Map();
     // 公式 data URL 与微信上传结果缓存，按样式上下文和账号隔离
     /** @type {Map<string, unknown>} */
@@ -151,11 +154,11 @@ class AppleStyleView extends ItemView {
     this.mathUploadCache = new Map();
     // 普通图片上传缓存：Map<accountId::src, wechatUrl>
     // 用于同一视图生命周期内跨次同步复用，避免重复上传相同图片
-    /** @type {Map<string, string | ImageCacheEntry>} */
+    /** @type {AppleStyleViewContract['imageUploadCache']} */
     this.imageUploadCache = new Map();
     // 封面上传缓存：Map<accountId/appId::cover::src, { mediaId, fingerprint }>
     // 复用同一封面图的 thumb_media_id，封面内容变化时会自动重新上传。
-    /** @type {Map<string, string | CoverCacheEntry>} */
+    /** @type {AppleStyleViewContract['coverUploadCache']} */
     this.coverUploadCache = new Map();
     // 视频上传缓存：Map<accountId::video::src, { mediaId, fingerprint, uploadedAt }>
     // 复用同一视频的 media_id，避免重复上传高达 10MB 的视频文件
@@ -237,13 +240,13 @@ class AppleStyleView extends ItemView {
     this.aiLayoutOverlay = null;
     /** @type {ObsidianElementLike | null} */
     this.aiLayoutArea = null;
-    /** @type {ObsidianInputLike | null} */
+    /** @type {HTMLSelectElement | null} */
     this.aiLayoutFamilySelect = null;
-    /** @type {ObsidianInputLike | null} */
+    /** @type {HTMLSelectElement | null} */
     this.aiColorPaletteSelect = null;
-    /** @type {ObsidianInputLike | null} */
+    /** @type {HTMLSelectElement | null} */
     this.aiStylePackSelect = null;
-    /** @type {ObsidianInputLike | null} */
+    /** @type {HTMLInputElement | null} */
     this.aiCustomColorInput = null;
     /** @type {ObsidianElementLike | null} */
     this.aiColorPaletteControls = null;

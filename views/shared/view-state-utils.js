@@ -42,13 +42,23 @@ function revealLeafCompat(workspace, leaf) {
     workspace.setActiveLeaf(leaf, { focus: true });
     return Promise.resolve();
   }
-  const leafLike = /** @type {LeafLike} */ (leaf);
+  const leafLike = /** @type {{open?: () => void}} */ (leaf);
   if (typeof leafLike.open === 'function') {
     leafLike.open();
   }
   return Promise.resolve();
 }
 
+/**
+ * @overload
+ * @param {{settings: PluginSettingsLike}} plugin
+ * @returns {PluginSettingsLike}
+ */
+/**
+ * @overload
+ * @param {PluginWithSettingsLike | null | undefined} plugin
+ * @returns {Record<string, unknown>}
+ */
 /**
  * @param {PluginWithSettingsLike | null | undefined} plugin
  * @returns {Record<string, unknown>}
@@ -128,7 +138,8 @@ function syncArrayInPlace(tgtArr, srcArr) {
         newItems.push(JSON.parse(JSON.stringify(srcObj)));
       }
     } else if (Array.isArray(srcItem)) {
-      const matched = Array.isArray(tgtArr[i]) ? tgtArr[i] : [];
+      const previous = tgtArr[i];
+      const matched = Array.isArray(previous) ? previous : [];
       syncArrayInPlace(matched, srcItem);
       newItems.push(matched);
     } else {
@@ -173,7 +184,7 @@ function syncInPlace(target, source) {
       !Array.isArray(tgtVal)
     ) {
       // 嵌套纯对象就地同步
-      syncInPlace(tgtVal, srcVal);
+      syncInPlace(/** @type {Record<string, unknown>} */ (tgtVal), /** @type {Record<string, unknown>} */ (srcVal));
     } else if (Array.isArray(srcVal) && Array.isArray(tgtVal)) {
       // 数组及数组内元素就地同步
       syncArrayInPlace(tgtVal, srcVal);
@@ -219,7 +230,7 @@ function setDestructiveButtonCompat(button) {
 }
 
 /**
- * @param {SettingTabCompatLike | null | undefined} tab
+ * @param {{renderSettingsContent?: () => void, display?: () => void} | null | undefined} tab
  * @returns {boolean}
  */
 function refreshSettingTabCompat(tab) {
@@ -228,22 +239,22 @@ function refreshSettingTabCompat(tab) {
     tab.renderSettingsContent();
     return true;
   }
-  const legacyRender = tab[LEGACY_SETTING_RENDER_KEY];
+  const legacyRender = /** @type {unknown} */ (Reflect.get(tab, LEGACY_SETTING_RENDER_KEY));
   if (typeof legacyRender !== 'function') return false;
   legacyRender.call(tab);
   return true;
 }
 
 /**
- * @param {{ isMobile?: boolean } | null | undefined} app
- * @param {Record<string, unknown> | null | undefined} platformApi
+ * @param {import('obsidian').App | { isMobile?: boolean } | null | undefined} app
+ * @param {{ isMobile?: boolean } | null | undefined} platformApi
  * @returns {boolean}
  */
 function isMobileClient(app, platformApi = null) {
   if (typeof platformApi?.isMobile === 'boolean') {
     return platformApi.isMobile;
   }
-  return !!app?.isMobile;
+  return !!(app && 'isMobile' in app && app.isMobile);
 }
 
 function generateId() {

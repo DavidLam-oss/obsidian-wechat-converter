@@ -70,17 +70,10 @@ import { getActiveWindowValue } from '../../services/dom-utils.js';
 import { renderPlatformWall, renderSectionHeader } from './platform-wall.js';
 import { renderMultiPlatformOnboardingGuide } from './multi-platform-onboarding.js';
 
-const LEGACY_SETTING_RENDER_KEY = ['dis', 'play'].join('');
+import { refreshSettingTabCompat as refreshSettingTab } from '../shared/view-state-utils.js';
 
 /**
- * @typedef {HTMLElement & {
- *   createDiv: (options?: { cls?: string }) => WechatSettingsElement,
- *   createEl: (tagName: string, options?: { text?: string, cls?: string, attr?: Record<string, string> }) => WechatSettingsElement,
- *   createSvg: (tagName: string, options?: { cls?: string, attr?: Record<string, string> }) => WechatSettingsElement,
- *   addClass?: (className: string) => void,
- *   removeClass?: (className: string) => void,
- *   setText?: (text: string) => void,
- * }} WechatSettingsElement
+ * @typedef {HTMLElement} WechatSettingsElement
  * @typedef {{ setValue: (value: boolean) => WechatToggleLike, onChange: (handler: (value: boolean) => unknown) => WechatToggleLike }} WechatToggleLike
  * @typedef {{ setPlaceholder: (value: string) => WechatTextLike, setValue: (value: string) => WechatTextLike, onChange: (handler: (value: string) => unknown) => WechatTextLike }} WechatTextLike
  * @typedef {{ setButtonText: (value: string) => WechatButtonLike, setDisabled?: (value: boolean) => WechatButtonLike, onClick: (handler: () => unknown) => WechatButtonLike }} WechatButtonLike
@@ -90,7 +83,7 @@ const LEGACY_SETTING_RENDER_KEY = ['dis', 'play'].join('');
  * @typedef {{ listSupportedPlatforms: (options?: Record<string, unknown>) => Promise<unknown>, getAuthSnapshot: (options?: Record<string, unknown>) => Promise<unknown>, start: () => Promise<unknown>, waitForConnection: (timeoutMs: number) => Promise<unknown>, health: (options?: Record<string, unknown>) => Promise<unknown>, pairClient?: (id: string) => boolean, dismissPendingClient?: (id: string) => boolean, unpairClient?: (id: string) => boolean, getStatus?: () => Promise<unknown>, getDiagnostics?: () => unknown }} WechatBridgeLike
  * @typedef {{ multiPlatformSync?: unknown }} WechatPluginSettingsLike
  * @typedef {{ settings: WechatPluginSettingsLike, obsidianApi?: Partial<WechatObsidianApiLike>, activeView?: { openExternalUrl?: (url: string) => boolean }, openExternalUrl?: (url: string) => boolean, saveSettings: () => Promise<unknown>, clearCredential?: (entityType: string, targetId: string, fieldPath: string) => Promise<unknown>, startWechatSyncBridgeInBackground: (reason: string) => unknown, getWechatSyncBridgeService: () => WechatBridgeLike, _wechatSyncBridgeService?: { stop?: () => Promise<unknown> } }} WechatPluginLike
- * @typedef {{ plugin: WechatPluginLike, renderSettingsContent?: () => void, renderSettingsTabIntro?: (containerEl: WechatSettingsElement, description: string) => void, [key: string]: unknown }} WechatSettingsTabLike
+ * @typedef {{ plugin: WechatPluginLike, renderSettingsContent?: () => void, renderSettingsTabIntro?: (containerEl: WechatSettingsElement, description: string) => void, display?: () => void }} WechatSettingsTabLike
  * @typedef {{ Setting: WechatSettingConstructor, Notice: WechatNoticeConstructor }} WechatObsidianApiLike
  * @typedef {{ color: string, path: string }} BrowserIconDef
  * @typedef {{ id: string, name: string, authKnown?: boolean, authStatus?: string, authenticated?: boolean }} WechatPlatformLike
@@ -290,22 +283,6 @@ function getObsidianApi(tab, options = {}) {
 }
 
 /**
- * @param {WechatSettingsTabLike} tab
- * @returns {boolean}
- */
-function refreshSettingTab(tab) {
-  if (!tab || typeof tab !== 'object') return false;
-  if (typeof tab.renderSettingsContent === 'function') {
-    tab.renderSettingsContent();
-    return true;
-  }
-  const legacyRender = tab[LEGACY_SETTING_RENDER_KEY];
-  if (typeof legacyRender !== 'function') return false;
-  legacyRender.call(tab);
-  return true;
-}
-
-/**
  * Human-friendly relative label for a Pro license observedAt timestamp,
  * used by the cached (offline) Pro messaging. Floors to whole days; the
  * same-day case reads as "今天".
@@ -457,7 +434,7 @@ function renderMultiPlatformSettingsTab(tab, containerEl, options = {}) {
           enabled: value,
         });
         const saveRes = await plugin.saveSettings();
-        if (saveRes?.success) {
+        if (toRecord(saveRes).success) {
           if (value) plugin.startWechatSyncBridgeInBackground('settings-enabled');
           else if (plugin._wechatSyncBridgeService?.stop) await plugin._wechatSyncBridgeService.stop().catch((error) => console.warn('停止浏览器插件连接失败:', error));
         }
@@ -483,7 +460,7 @@ function renderMultiPlatformSettingsTab(tab, containerEl, options = {}) {
           ...toRecord(plugin.settings.multiPlatformSync), port: Number.isInteger(nextPort) ? nextPort : DEFAULT_WECHATSYNC_PORT, connection: { status: 'untested' },
         });
         const saveRes = await plugin.saveSettings();
-        if (saveRes?.success) plugin.startWechatSyncBridgeInBackground('settings-port-change');
+        if (toRecord(saveRes).success) plugin.startWechatSyncBridgeInBackground('settings-port-change');
       }));
 
   new Setting(containerEl)
@@ -501,7 +478,7 @@ function renderMultiPlatformSettingsTab(tab, containerEl, options = {}) {
           plugin.settings.multiPlatformSync = normalizeMultiPlatformSyncSettings({ ...toRecord(plugin.settings.multiPlatformSync), token: trimmed, connection: { status: 'untested' } });
           saveRes = await plugin.saveSettings();
         }
-        if (saveRes?.success) plugin.startWechatSyncBridgeInBackground('settings-token-change');
+        if (toRecord(saveRes).success) plugin.startWechatSyncBridgeInBackground('settings-token-change');
       }));
 
   // §4.1 + §16: 统一连接状态栏 — 对普通用户只呈现一个信号
@@ -510,7 +487,7 @@ function renderMultiPlatformSettingsTab(tab, containerEl, options = {}) {
     : [];
   {
     const clients = Array.isArray(multiPlatformSettings.connectedClients)
-      ? multiPlatformSettings.connectedClients.map((client) => isRecord(client) ? client : {})
+      ? multiPlatformSettings.connectedClients.map(toRecord)
       : [];
     const liveClient = clients.find((c) => c.status === 'connected');
     const lastClient = clients[clients.length - 1];
@@ -703,7 +680,7 @@ function renderMultiPlatformSettingsTab(tab, containerEl, options = {}) {
    */
   const getSupportedPlatformsFromExtension = async (bridge) => {
     const response = await bridge.listSupportedPlatforms({ timeoutMs: 10000 });
-    return toRecordList(normalizeWechatsyncPlatformList(response));
+    return normalizeWechatsyncPlatformList(response);
   };
 
   /**
@@ -767,13 +744,11 @@ function renderMultiPlatformSettingsTab(tab, containerEl, options = {}) {
           const healthResult = toHealthResult(await bridge.health({ timeoutMs: 5000 }));
           if (healthResult?.tokenValid === false) {
             const authError = new Error('连接令牌校验失败。请确认 Obsidian 与浏览器插件使用同一个连接令牌。');
-            authError.code = 'AUTH_FAILED';
-            throw authError;
+            throw Object.assign(authError, { code: 'AUTH_FAILED' });
           }
           if (healthResult?.ok === false) {
             const healthError = new Error(healthResult.error || '浏览器插件健康检查失败');
-            healthError.code = 'BRIDGE_REQUEST_TIMEOUT';
-            throw healthError;
+            throw Object.assign(healthError, { code: 'BRIDGE_REQUEST_TIMEOUT' });
           }
           return healthResult;
         }, {

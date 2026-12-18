@@ -88,6 +88,8 @@ export const LAYOUT_OVERFLOW_SLACK = 4;
  * @param {(ref: string) => string | null} [options.resolveImageSrc]
  * @param {import('./card-resources.js').CardResourceSnapshot} [options.resources]
  * @param {Document} [options.document]
+ * @param {unknown} [options.styleConsumer]
+ * @param {string} [options.styleId]
  * @param {import('./card-themes.js').CardTypography} [options.typography] B03 排版覆盖（字号/行高/边距）
  * @param {boolean} [options.pageNumberEnabled] 正文页码开关（C01③；默认开；封面永不编号）
  * @param {string} [options.watermarkText] 水印文案（C01③；空 = 不渲染；超宽产诊断）
@@ -215,6 +217,7 @@ export async function renderCardPages(cardDoc, options = {}) {
           }
         }
         // —— 水印超宽核验（C01③）：不截断、不阻断，产显式诊断提示缩短 ——
+        /** @type {import('./card-pagination.js').PlanDiagnostic[]} */
         const watermarkDiagnostics = [];
         const probe = pages[0] || coverPage;
         const watermarkEl = probe ? probe.querySelector(".icard-watermark") : null;

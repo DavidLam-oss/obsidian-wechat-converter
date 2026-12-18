@@ -75,7 +75,7 @@ export function computeCardPixelSize(size, scale) {
  * @returns {Promise<T>}
  */
 function withTimeout(promise, timeoutMs, label, signal) {
-  /** @type {ReturnType<typeof setTimeout> | null} */
+  /** @type {number | null} */
   let timer = null;
   /** @type {(() => void) | null} */
   let onAbort = null;

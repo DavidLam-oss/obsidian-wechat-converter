@@ -144,8 +144,7 @@ export function attachMathJaxTagBridge(mathPlugin) {
   if (typeof mathPlugin !== 'function') {
     throw new TypeError('ObsidianWechatMath must remain a function');
   }
-  mathPlugin.fixMathJaxTags = fixMathJaxTags;
-  return /** @type {T & { fixMathJaxTags: typeof fixMathJaxTags }} */ (mathPlugin);
+  return Object.assign(mathPlugin, { fixMathJaxTags });
 }
 
 /* eslint-enable @typescript-eslint/no-unsafe-argument -- reason: 结束正则回调参数边界豁免 */

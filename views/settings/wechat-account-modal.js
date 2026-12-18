@@ -89,7 +89,7 @@ const wechatAccountModalMethods = {
     // 账号名称
     const nameGroup = form.createDiv({ cls: 'wechat-form-group' });
     nameGroup.createEl('label', { text: '账号名称' });
-    const nameInput = /** @type {ObsidianInputLike} */ (nameGroup.createEl('input', {
+    const nameInput = /** @type {HTMLInputElement} */ (nameGroup.createEl('input', {
       type: 'text',
       placeholder: '例如：我的公众号',
       value: account?.name || ''
@@ -98,7 +98,7 @@ const wechatAccountModalMethods = {
     // AppID
     const appIdGroup = form.createDiv({ cls: 'wechat-form-group' });
     appIdGroup.createEl('label', { text: 'AppID' });
-    const appIdInput = /** @type {ObsidianInputLike} */ (appIdGroup.createEl('input', {
+    const appIdInput = /** @type {HTMLInputElement} */ (appIdGroup.createEl('input', {
       type: 'text',
       placeholder: 'wx...',
       value: account?.appId || ''
@@ -107,7 +107,7 @@ const wechatAccountModalMethods = {
     // AppSecret
     const secretGroup = form.createDiv({ cls: 'wechat-form-group' });
     secretGroup.createEl('label', { text: 'AppSecret' });
-    const secretInput = /** @type {ObsidianInputLike} */ (secretGroup.createEl('input', {
+    const secretInput = /** @type {HTMLInputElement} */ (secretGroup.createEl('input', {
       type: 'password',
       placeholder: '开发者密钥',
       value: account?.appSecret || ''
@@ -116,7 +116,7 @@ const wechatAccountModalMethods = {
     // 默认作者
     const authorGroup = form.createDiv({ cls: 'wechat-form-group' });
     authorGroup.createEl('label', { text: '默认作者（可选）' });
-    const authorInput = /** @type {ObsidianInputLike} */ (authorGroup.createEl('input', {
+    const authorInput = /** @type {HTMLInputElement} */ (authorGroup.createEl('input', {
       type: 'text',
       placeholder: '留空则不显示作者',
       value: account?.author || ''
@@ -135,7 +135,7 @@ const wechatAccountModalMethods = {
 
     const sourceUrlGroup = publishSection.createDiv({ cls: 'wechat-form-group' });
     sourceUrlGroup.createEl('label', { text: '默认原文链接（可选）' });
-    const sourceUrlInput = /** @type {ObsidianInputLike} */ (sourceUrlGroup.createEl('input', {
+    const sourceUrlInput = /** @type {HTMLInputElement} */ (sourceUrlGroup.createEl('input', {
       type: 'url',
       placeholder: '留空则不同步原文链接',
       value: publishDefaults.contentSourceUrl,
@@ -143,13 +143,13 @@ const wechatAccountModalMethods = {
 
     const commentGroup = publishSection.createDiv({ cls: 'wechat-form-checkbox-group' });
     const commentLabel = commentGroup.createEl('label', { cls: 'wechat-form-checkbox-label' });
-    const commentInput = /** @type {ObsidianInputLike} */ (commentLabel.createEl('input', { type: 'checkbox' }));
+    const commentInput = /** @type {HTMLInputElement} */ (commentLabel.createEl('input', { type: 'checkbox' }));
     commentInput.checked = publishDefaults.openComment;
     commentLabel.appendText('默认开启留言');
 
     const fansCommentGroup = publishSection.createDiv({ cls: 'wechat-form-checkbox-group' });
     const fansCommentLabel = fansCommentGroup.createEl('label', { cls: 'wechat-form-checkbox-label' });
-    const fansCommentInput = /** @type {ObsidianInputLike} */ (fansCommentLabel.createEl('input', { type: 'checkbox' }));
+    const fansCommentInput = /** @type {HTMLInputElement} */ (fansCommentLabel.createEl('input', { type: 'checkbox' }));
     fansCommentInput.checked = publishDefaults.openComment && publishDefaults.onlyFansCanComment;
     fansCommentLabel.appendText('默认仅粉丝可留言');
     fansCommentGroup.createEl('div', {

@@ -432,3 +432,6 @@ type WechatSettingsMethodsContract = Pick<
     | 'renderFrontmatterInterpolationSection'
     | 'renderCustomCssSection'
 >;
+type MathExportMethodsContract = Pick<AppleStyleViewContract,
+    'buildMathCacheContext' | 'clearMathCaches' | 'rasterizeMathContainer' |
+    'blobToBase64' | 'convertMathToDataUrls' | 'convertMathToBridgeAssets'>;

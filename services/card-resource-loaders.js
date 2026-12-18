@@ -104,7 +104,7 @@ export function createDefaultLoaders() {
           if (signal.aborted) throw abortError();
           try {
             const rawResponse = await requestUrl({ url: src, throw: false });
-            if (rawResponse && typeof rawResponse === 'object' && typeof (/** @type {Record<string, unknown>} */ (rawResponse)).status === 'number') {
+            if (rawResponse && typeof rawResponse === 'object' && typeof rawResponse.status === 'number') {
               response = /** @type {RequestUrlResultLike} */ (rawResponse);
               if (response.status >= 200 && response.status < 300) {
                 lastError = null;

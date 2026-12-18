@@ -51,7 +51,7 @@ class FeishuApiClient {
     this.nextBlockWrite = new Map();
     this.baseUrl = 'https://open.feishu.cn/open-apis';
 
-    const obsidianApi = getActiveWindowValue('obsidian');
+    const obsidianApi = /** @type {Pick<typeof import('obsidian'), 'requestUrl'> | undefined} */ (getActiveWindowValue('obsidian'));
     this.requestUrl = requestUrl || (obsidianApi && typeof obsidianApi.requestUrl === 'function' ? obsidianApi.requestUrl : null);
     this.onApiCall = typeof options.onApiCall === 'function' ? options.onApiCall : null;
   }
@@ -571,7 +571,7 @@ class FeishuApiClient {
   /**
    * Convert markdown text to docx block structures.
    * @param {string} markdownContent
-   * @returns {Promise<Array<Record<string, unknown>>>>}
+   * @returns {Promise<Array<Record<string, unknown>>>}
    */
   async convertMarkdownToBlocks(markdownContent) {
     const token = await this.getAccessToken();

@@ -299,7 +299,7 @@ function validateAiLayoutPayload(rawLayout) {
       }
     }
     if (blockType === 'section-block') {
-      const isNumber = Number.isInteger(block.sectionIndex) && block.sectionIndex >= 0;
+      const isNumber = typeof block.sectionIndex === 'number' && Number.isInteger(block.sectionIndex) && block.sectionIndex >= 0;
       const isNumericString = typeof block.sectionIndex === 'string' && /^\d+$/.test(block.sectionIndex.trim());
       if (!isNumber && !isNumericString) {
         issues.push(createSchemaIssue(`${path}.sectionIndex`, 'section-block.sectionIndex 必须是非负整数。', true));
@@ -307,7 +307,7 @@ function validateAiLayoutPayload(rawLayout) {
       if ('sectionLabel' in block && typeof block.sectionLabel !== 'string') {
         issues.push(createSchemaIssue(`${path}.sectionLabel`, 'section-block.sectionLabel 必须是字符串。', false));
       }
-      if ('headingLevel' in block && (!Number.isInteger(block.headingLevel) || block.headingLevel < 2 || block.headingLevel > 6)) {
+      if ('headingLevel' in block && (typeof block.headingLevel !== 'number' || !Number.isInteger(block.headingLevel) || block.headingLevel < 2 || block.headingLevel > 6)) {
         issues.push(createSchemaIssue(`${path}.headingLevel`, 'section-block.headingLevel 必须是 2 到 6 之间的整数。', false));
       }
       if ('title' in block && typeof block.title !== 'string') {
@@ -342,7 +342,7 @@ function validateAiLayoutPayload(rawLayout) {
             if (typeof subsection.title !== 'string') {
               issues.push(createSchemaIssue(`${path}.subsections[${subsectionIndex}].title`, 'subsection.title 必须是字符串。', false));
             }
-            if ('level' in subsection && (!Number.isInteger(subsection.level) || subsection.level < 3 || subsection.level > 6)) {
+            if ('level' in subsection && (typeof subsection.level !== 'number' || !Number.isInteger(subsection.level) || subsection.level < 3 || subsection.level > 6)) {
               issues.push(createSchemaIssue(`${path}.subsections[${subsectionIndex}].level`, 'subsection.level 必须是 3 到 6 之间的整数。', false));
             }
             if ('paragraphs' in subsection && !Array.isArray(subsection.paragraphs)) {

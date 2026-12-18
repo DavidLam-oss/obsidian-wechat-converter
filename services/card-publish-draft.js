@@ -123,7 +123,7 @@ function toDraftError(error) {
  * 创建一次卡片发布草稿会话。调用方逐页 `addImage`，最后 `createDraft`。
  * @param {{
  *   account: object,
- *   api: { uploadCover: (blob: unknown) => Promise<{ media_id?: unknown }> },
+ *   api: import('./wechat-sync.js').StickerApiLike & { uploadCover: (blob: unknown) => Promise<{ media_id?: unknown }> },
  *   title: string,
  *   content: string,
  *   cache?: Map<string, string>,
@@ -186,7 +186,7 @@ export function createCardPublishDraftSession(options) {
   return {
     /**
      * 接收一页渲染图；上传成功后才进入 mediaIds。
-     * @param {{ pageId: string, ordinal: number, blob: Blob, fingerprint: string }} item
+     * @param {{ pageId: string, ordinal: number, blob: Blob, fingerprint: string, width?: number, height?: number }} item
      * @returns {Promise<string>}
      */
     async addImage(item) {

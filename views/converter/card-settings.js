@@ -129,7 +129,7 @@ const CARD_MANUAL_BREAK_MARKER = '===';
  *     coverAddImageBtn?: HTMLButtonElement | null,
  *     coverImageToolsWrap?: ObsidianElementLike | null,
  *   } | null,
- *   cardDefaultsSaveTimer?: ReturnType<typeof setTimeout> | null,
+ *   cardDefaultsSaveTimer?: number | null,
  * }} CardSettingsViewStateLike
  */
 
@@ -153,13 +153,13 @@ const CARD_DEFAULTS_SAVE_DELAY = 400;
 
 /** @type {CardSettingsMethodsContract & ThisType<AppleStyleViewContract>} */
 export const cardSettingsMethods = {
-/** @returns {unknown} 当前笔记的卡片会话；尚未排版过时返回 null */
+/** @returns {CardViewSession | null} 当前笔记的卡片会话；尚未排版过时返回 null */
 getCardSettingsSession() {
   const sourcePathKey = String(
     (/** @type {any} */ (this)).cardPreviewPendingInput?.sourcePathKey || '',
   );
   if (!sourcePathKey) return null;
-  return /** @type {any} */ (this).getCardSessions()?.getSession(sourcePathKey) || null;
+  return this.getCardSessions()?.getSession(sourcePathKey) || null;
 }
 ,
 
@@ -644,7 +644,7 @@ renderCardSettingsValues() {
     });
 
     // 若当前激活的主题属于 11 款调色盘，或用户手动展开过，则自动保持展开
-    const isMoodPalette = /** @type {readonly string[]} */ (MOOD_PALETTE_THEME_IDS).includes(settings.themeId);
+    const isMoodPalette = MOOD_PALETTE_THEME_IDS.some((themeId) => themeId === settings.themeId);
     if (refs.themeMoreWrap && refs.themeMoreToggle) {
       const shouldExpand = isMoodPalette || Boolean(refs.themeMoreUserExpanded);
       refs.themeMoreWrap.classList.toggle('is-expanded', shouldExpand);

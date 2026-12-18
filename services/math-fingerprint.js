@@ -164,7 +164,7 @@ export function buildMathFingerprint(info, options = {}) {
 
   const win = getActiveWindow();
   const doc = getActiveDocument();
-  const winRecord = /** @type {Record<string, unknown> | null} */ (win);
+  const winRecord = /** @type {Window & {MathJax?: unknown} | null} */ (win);
   const mathJax = /** @type {Record<string, unknown> | null} */ (
     winRecord?.['MathJax'] || null
   );

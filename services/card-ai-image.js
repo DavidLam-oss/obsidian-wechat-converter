@@ -8,7 +8,7 @@
 /* eslint-disable @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-argument, @typescript-eslint/no-unsafe-return -- reason: JS file handles dynamic API responses without strict typescript type annotations */
 
 import { getObsidianRequestUrl } from './obsidian-compat.js';
-import { getActiveWindowValue } from './dom-utils.js';
+import { getActiveWindow } from './dom-utils.js';
 import { getCardTheme } from './card-themes.js';
 import { isTemperatureNotSupportedError, isKnownReasoningModelName } from './ai-layout/index.js';
 
@@ -67,7 +67,7 @@ export const AI_CARD_COVER_STYLES = [
 /** @param {ArrayBuffer} buffer @returns {string} */
 function bufferToBase64(buffer) {
   if (typeof Buffer !== 'undefined') return Buffer.from(buffer).toString('base64');
-  const win = getActiveWindowValue('window') || (typeof window !== 'undefined' ? window : null);
+  const win = getActiveWindow() || (typeof window !== 'undefined' ? window : null);
   const btoaFn = win && typeof win.btoa === 'function' ? win.btoa.bind(win) : null;
   if (!btoaFn) throw new Error('当前环境缺少 Buffer 或 btoa，无法转换图片 Base64');
   let binary = '';
@@ -164,7 +164,7 @@ export function resolveCardImageDimensions(aspectRatio = '3:4', modelName = '') 
 
 /** 获取环境安全的 window 定时器函数 */
 function getWindowTimers() {
-  const win = getActiveWindowValue('window') || (typeof window !== 'undefined' ? window : null);
+  const win = getActiveWindow() || (typeof window !== 'undefined' ? window : null);
   const setTimeoutFn = win && typeof win.setTimeout === 'function' ? win.setTimeout.bind(win) : setTimeout;
   const clearTimeoutFn = win && typeof win.clearTimeout === 'function' ? win.clearTimeout.bind(win) : clearTimeout;
   return { setTimeoutFn, clearTimeoutFn };
@@ -231,7 +231,7 @@ function setupSignalTimeout(externalSignal, timeoutMs, timeoutMsg, cancelMsg) {
  * @param {string} [options.method='POST']
  * @param {Record<string, string>} [options.headers]
  * @param {unknown} [options.body]
- * @param {((options: Record<string, unknown>) => Promise<unknown>) | null} [options.requestUrlFn]
+ * @param {((options: import('obsidian').RequestUrlParam) => Promise<unknown>) | null} [options.requestUrlFn]
  * @param {AbortSignal} [options.signal]
  * @returns {Promise<{ status: number, text: string, json: unknown, headers: Record<string, string> }>}
  */
@@ -269,7 +269,7 @@ async function performHttpRequest(options) {
 /**
  * 下载远程图片并转为 Base64 Data URL
  * @param {string} url
- * @param {((options: Record<string, unknown>) => Promise<unknown>) | null} [requestUrlFn]
+ * @param {((options: import('obsidian').RequestUrlParam) => Promise<unknown>) | null} [requestUrlFn]
  * @param {AbortSignal} [signal]
  * @returns {Promise<string>}
  */
@@ -435,7 +435,7 @@ export function resolveSafePollingUrl(rawPollingUrl, baseUrl, taskId = '') {
  * @param {object} options
  * @param {string} options.pollingUrl
  * @param {string} options.apiKey
- * @param {((options: Record<string, unknown>) => Promise<unknown>) | null} [options.requestUrlFn]
+ * @param {((options: import('obsidian').RequestUrlParam) => Promise<unknown>) | null} [options.requestUrlFn]
  * @param {number} [options.timeoutMs=90000]
  * @param {number} [options.intervalMs=2500]
  * @param {AbortSignal} [options.signal]
@@ -527,10 +527,10 @@ async function pollImageGenerationTask(options) {
 /**
  * 请求生图 API 并返回 Base64 格式的 Data URL
  * @param {object} options
- * @param {import('../project-types.js').AiProviderLike} options.provider
+ * @param {AiProviderLike} options.provider
  * @param {string} options.prompt
  * @param {string} [options.aspectRatio='3:4']
- * @param {((options: Record<string, unknown>) => Promise<unknown>) | null} [options.requestUrl]
+ * @param {((options: import('obsidian').RequestUrlParam) => Promise<unknown>) | null} [options.requestUrl]
  * @param {number} [options.timeoutMs=90000]
  * @param {number} [options.pollIntervalMs=2500]
  * @param {AbortSignal} [options.signal]
@@ -695,7 +695,7 @@ export async function generateCardCoverImage(options) {
  * @param {string} options.title 文章标题
  * @param {string} options.content 文章正文或摘要内容
  * @param {string} [options.coverMode='adaptive'] 封面版式（full-bleed 时提炼精炼海报主标题）
- * @param {((options: Record<string, unknown>) => Promise<unknown>) | null} [options.requestUrlFn]
+ * @param {((options: import('obsidian').RequestUrlParam) => Promise<unknown>) | null} [options.requestUrlFn]
  * @param {AbortSignal} [options.signal]
  * @param {number} [options.timeoutMs=30000]
  * @returns {Promise<string>}

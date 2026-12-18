@@ -75,9 +75,7 @@ let memoryCache = {
  * @returns {Promise<AnnouncementResponse | null>}
  */
 async function fetchJsonWithTimeout(url, timeoutMs = 3000) {
-  const requestUrl = /** @type {((options: Record<string, unknown>) => Promise<RequestUrlResponseLike>) | undefined} */ (
-    getObsidianRequestUrl()
-  );
+  const requestUrl = getObsidianRequestUrl();
   if (typeof requestUrl !== 'function') return null;
 
   let timeoutId = 0;

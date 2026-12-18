@@ -341,7 +341,7 @@ function createSocketWrapper(socket) {
       const result = parseWebSocketFrames(buffered);
       buffered = result.remaining;
       for (const message of result.messages) {
-        if (typeof message === 'object' && message !== null && message.__ws_control) {
+        if (typeof message !== 'string') {
           if (message.__ws_control === 'ping') {
             const pongFrame = Buffer.alloc(2 + message.payload.length);
             pongFrame[0] = 0x8A;

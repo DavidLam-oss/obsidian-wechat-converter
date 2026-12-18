@@ -196,7 +196,7 @@ async sendCardImageNote(values = {}, context, pageIds, controller, attempt) {
     }
     attempt.status = 'enqueuing';
     controller?.setProgress?.({ stage: 'enqueuing', current: assets.length, total: assets.length });
-    const result = await bridge.enqueueSyncArticle({
+    const receipt = await bridge.enqueueSyncArticle({
       platforms: ['xiaohongshu'],
       source: 'obsidian',
       publishFormat: 'image_note',
@@ -206,7 +206,8 @@ async sendCardImageNote(values = {}, context, pageIds, controller, attempt) {
       cover: `asset://${assets[0].id}`,
       timeoutMs: 120000,
     });
-    if (result?.accepted === false) throw new Error(String(result.message || '浏览器插件拒绝了图文任务。'));
+    const result = receipt && typeof receipt === 'object' ? /** @type {Record<string, unknown>} */ (receipt) : {};
+    if (result.accepted === false) throw new Error(String(result.message || '浏览器插件拒绝了图文任务。'));
     const acceptedSyncId = typeof result?.syncId === 'string' ? result.syncId.trim() : '';
     if (result?.accepted !== true || !acceptedSyncId) {
       throw Object.assign(new Error('浏览器插件未返回完整的任务回执。'), { state: 'uncertain' });
@@ -260,7 +261,7 @@ async sendCardImageNote(values = {}, context, pageIds, controller, attempt) {
 
 /**
  * 打开卡片专用发布弹窗。卡片模式只从这里进入，不经过文章 HTML 拦截。
- * @param {{ modal?: any }} [options]
+ * @param {{ modal?: ModalLike, target?: 'xiaohongshu' | 'wechat' }} [options]
  * @returns {unknown}
  */
 showCardPublishModal(options = {}) {
@@ -279,7 +280,7 @@ showCardPublishModal(options = {}) {
   }
 
   const created = this.createCardPublishContext();
-  if (!created.ok) {
+  if (created.ok === false) {
     new Notice(contextFailureMessage(created.reason));
     return null;
   }
@@ -365,7 +366,7 @@ createCardPublishApi(account) {
 
 /**
  * 提交一次卡片发布。调用方已通过弹窗校验，这里再做一次纯数据校验。
- * @param {{ accountId?: string, title?: string, content?: string, selectedPageIds?: string[] }} values
+ * @param {{ accountId?: string, title?: string, content?: string, selectedPageIds?: string[], target?: 'xiaohongshu' | 'wechat' }} values
  * @param {any} controller
  * @param {Record<string, any>} [frozenContext]
  * @returns {Promise<void>}
@@ -382,7 +383,7 @@ async startCardPublish(values = {}, controller = null, frozenContext = null) {
   if (!context) {
     const created = this.createCardPublishContext();
     context = created.ok ? created.context : null;
-    if (!created.ok) {
+    if (created.ok === false) {
       const message = contextFailureMessage(created.reason);
       new Notice(message);
       controller?.setFailed?.(message);
@@ -437,7 +438,7 @@ async startCardPublish(values = {}, controller = null, frozenContext = null) {
       };
       state.cardPublishAttempt = imageAttempt;
     }
-    return this.sendCardImageNote(values, context, imageInput.images, controller, imageAttempt);
+    return this.sendCardImageNote(values, context, imagePageIds, controller, imageAttempt);
   }
 
   const validation = validateCardPublishInput({

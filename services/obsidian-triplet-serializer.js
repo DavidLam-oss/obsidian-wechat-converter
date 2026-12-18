@@ -176,11 +176,12 @@ function formatTaskListItems(container, converter) {
   const liTaskStyle = getTagStyle(converter, 'li-task') || `list-style-type: none; margin-left: -${LIST_HANGING_INDENT.task}px;`;
 
   container.querySelectorAll('li').forEach((li) => {
+    /** @type {Element} */
     let target = li;
     let firstChild = li.firstChild;
 
-    if (firstChild && firstChild.nodeType === 1 && firstChild.tagName === 'P') {
-      target = firstChild;
+    if (firstChild && firstChild.nodeType === 1 && 'tagName' in firstChild && firstChild.tagName === 'P') {
+      target = /** @type {Element} */ (firstChild);
       firstChild = firstChild.firstChild;
     }
 
@@ -218,7 +219,7 @@ function formatTaskListItems(container, converter) {
           let sibling = checkboxSpan.nextSibling;
           while (sibling) {
             const next = sibling.nextSibling;
-            if (sibling.nodeType === 1 && (sibling.tagName === 'UL' || sibling.tagName === 'OL')) {
+            if (sibling.nodeType === 1 && 'tagName' in sibling && (sibling.tagName === 'UL' || sibling.tagName === 'OL')) {
               break;
             }
             contentSpan.appendChild(sibling);

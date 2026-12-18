@@ -32,7 +32,7 @@
 // Extracted to keep input.js clean and maintain separation of concerns.
 // Uses Obsidian APIs (Setting, Notice, etc.).
 
-import { getActiveWindowValue } from '../../services/dom-utils.js';
+import { getActiveDocument, getActiveWindow, getActiveWindowValue } from '../../services/dom-utils.js';
 import { FeishuApiClient } from '../../services/feishu-api.js';
 import { renderSectionHeader } from './platform-wall.js';
 import {
@@ -55,7 +55,7 @@ function openExternalUrl(tab, url) {
   if (typeof tab?.plugin?.activeView?.openExternalUrl === 'function') {
     return tab.plugin.activeView.openExternalUrl(url);
   }
-  const win = getActiveWindowValue('window') || (typeof window !== 'undefined' ? window : null);
+  const win = getActiveWindow();
   if (win && typeof win.open === 'function') {
     win.open(url, '_blank', 'noopener');
   }
@@ -231,7 +231,7 @@ function renderFeishuSettingsTab(tab, containerEl, options = {}) {
     .setName('启用飞书同步');
   setMutedGuideDescription(
     enableSetting,
-    containerEl.ownerDocument || getActiveWindowValue('document') || null,
+    containerEl.ownerDocument || getActiveDocument(),
     '开启后，同步弹窗中将提供「飞书」选项，支持发布至指定的飞书云盘文件夹。',
     '查看详细图文指引 →',
     FEISHU_SETUP_GUIDE_URL,

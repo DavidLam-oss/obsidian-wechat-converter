@@ -72,7 +72,7 @@ let appleThemeCtorPromise = null;
  */
 async function getAppleThemeCtor() {
   const loaded = typeof window !== 'undefined'
-    ? /** @type {Record<string, unknown>} */ (window).AppleTheme
+    ? window.AppleTheme
     : undefined;
   if (typeof loaded === 'function') {
     return /** @type {new (options: Record<string, unknown>) => { getStyle: (tagName: string) => string }} */ (loaded);

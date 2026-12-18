@@ -109,7 +109,7 @@ function resolveRequestExecutor(requestUrlFn) {
  * 拉取图片 URL 并内联为 Base64 Data URL
  * @param {string} imageUrl
  * @param {Function} [customReq]
- * @param {string} [mimeType='image/jpeg']
+ * @param {string} [defaultMime='image/jpeg']
  * @returns {Promise<string>}
  */
 export async function downloadAsBase64(imageUrl, customReq, defaultMime = 'image/jpeg') {
@@ -168,7 +168,7 @@ export async function fetchPicsumCoverImage(options = {}) {
 /**
  * 调用 Unsplash 接口检索摄影图片并转换为 Base64
  * @param {object} options
- * @param {string} options.apiKey Unsplash Access Key
+ * @param {string} [options.apiKey] Unsplash Access Key
  * @param {string} [options.query] 搜索关键词
  * @param {string} [options.ratioId='3:4'] 卡片比例
  * @param {'portrait' | 'squarish' | 'landscape'} [options.orientation]
@@ -226,7 +226,7 @@ export async function fetchUnsplashCoverImage(options = {}) {
 /**
  * 分页或批量检索 Unsplash 摄影图片候选列表
  * @param {object} options
- * @param {string} options.apiKey Unsplash Access Key
+ * @param {string} [options.apiKey] Unsplash Access Key
  * @param {string} [options.query] 搜索关键词（为空时拉取精选随机图）
  * @param {number} [options.page=1]
  * @param {number} [options.perPage=12]
@@ -281,7 +281,7 @@ export async function trackUnsplashDownload(downloadLocation, apiKey, requestUrl
 /**
  * 分页或批量检索 Unsplash 摄影图片候选列表
  * @param {object} options
- * @param {string} options.apiKey Unsplash Access Key
+ * @param {string} [options.apiKey] Unsplash Access Key
  * @param {string} [options.query] 搜索关键词（为空时拉取精选随机图）
  * @param {number} [options.page=1]
  * @param {number} [options.perPage=12]

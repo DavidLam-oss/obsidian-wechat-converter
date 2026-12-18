@@ -60,11 +60,11 @@ showSyncModal(options = {}) {
   const accounts = this.plugin.settings.wechatAccounts || [];
   if (accounts.length === 0) {
     if (!options.modal && this.previewMode !== 'sticker') {
-      if (this.plugin.settings.feishuSync?.enabled) {
+      if (isRecord(this.plugin.settings.feishuSync) && this.plugin.settings.feishuSync.enabled) {
         this.showFeishuSyncModal();
         return;
       }
-      if (this.plugin.settings.multiPlatformSync?.enabled) {
+      if (isRecord(this.plugin.settings.multiPlatformSync) && this.plugin.settings.multiPlatformSync.enabled) {
         this.showMultiPlatformSyncModal();
         return;
       }
@@ -133,7 +133,8 @@ showSyncModal(options = {}) {
   const hasDefault = accounts.some((account) => account.id === defaultId);
   let selectedAccountId = hasDefault ? defaultId : (accounts[0]?.id || '');
 
-  if (this.previewMode === 'sticker') {
+  const isStickerPreview = () => this.previewMode === 'sticker';
+  if (isStickerPreview()) {
     renderStickerPublishContent(this, {
       modal,
       accounts,
@@ -182,10 +183,10 @@ showSyncModal(options = {}) {
       text: `${onlyAccount.name} (默认)`
     });
   } else {
-    const accountSelect = /** @type {ObsidianInputLike} */ (accountSection.createEl('select', { cls: 'wechat-account-select' }));
+    const accountSelect = /** @type {HTMLSelectElement} */ (accountSection.createEl('select', { cls: 'wechat-account-select' }));
 
     for (const account of accounts) {
-      const option = /** @type {ObsidianInputLike} */ (accountSelect.createEl('option', {
+      const option = /** @type {HTMLOptionElement} */ (accountSelect.createEl('option', {
         value: account.id,
         text: account.id === defaultId ? `${account.name} (默认)` : account.name
       }));
@@ -243,7 +244,7 @@ showSyncModal(options = {}) {
     ? cachedState.title
     : (frontmatterMeta.title || (activeFile ? activeFile.basename : ''));
 
-  const titleInput = /** @type {ObsidianInputLike} */ (titleSection.createEl('input', {
+  const titleInput = /** @type {HTMLInputElement} */ (titleSection.createEl('input', {
     type: 'text',
     cls: 'wechat-modal-title-input',
     placeholder: '留空则默认使用 frontmatter 中的 title 或文件名'
@@ -405,7 +406,7 @@ showSyncModal(options = {}) {
     ? cachedState.digest
     : (frontmatterMeta.excerpt || autoDigest);
 
-  const digestInput = /** @type {ObsidianInputLike & { rows: number, maxLength: number }} */ (digestSection.createEl('textarea', {
+  const digestInput = /** @type {HTMLTextAreaElement} */ (digestSection.createEl('textarea', {
     cls: 'wechat-modal-digest-input',
     placeholder: '留空则自动提取文章前 45 字'
   }));
@@ -423,8 +424,8 @@ showSyncModal(options = {}) {
   const charCount = digestSection.createEl('div', {
     cls: 'wechat-digest-count',
     text: `${digestInput.value.length}/120`,
-    style: 'text-align: right; font-size: 11px; color: var(--text-muted); margin-top: 4px; opacity: 0.7;'
   });
+  charCount.setCssStyles({ textAlign: 'right', fontSize: '11px', color: 'var(--text-muted)', marginTop: '4px', opacity: '0.7' });
 
   // 实时更新缓存（摘要）
   digestInput.addEventListener('input', () => {

@@ -218,6 +218,7 @@ function renderArticleLayoutHtml(layout, { imageRefs = [], mode = 'preview', ren
    * @returns {string}
    */
   const renderImage = (imageId, extraStyle = '') => {
+    if (typeof imageId !== 'string') return '';
     const image = imageMap.get(imageId);
     if (!image) return '';
     const style = [

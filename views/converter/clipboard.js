@@ -78,6 +78,20 @@ function normalizeCopiedCodeSpaces(root) {
   }
 }
 
+/** @param {Pick<WechatApiContract, 'uploadImage'>} api */
+function mediaUploadApi(api) {
+  return {
+    async uploadImage(/** @type {Blob} */ blob) {
+      const result = await api.uploadImage(blob);
+      if (typeof result?.url !== 'string' || !result.url.trim()) throw new Error('微信图片上传未返回有效链接');
+      return { url: result.url };
+    },
+  };
+}
+
+/** @type {import('../../services/wechat-media.js').PMapLike} */
+const processBatch = async (items, mapper, concurrency) => { await pMap(items, mapper, concurrency); };
+
 /** @type {ClipboardMethodsContract & ThisType<AppleStyleViewContract>} */
 export const clipboardMethods = {
 resolveLocalImageFileForUpload(src) {
@@ -152,9 +166,9 @@ async processAllImages(html, api, progressCallback, cacheContext = {}) {
   const accountId = cacheContext?.accountId || '';
   return /** @type {Promise<string>} */ (processAllImagesService({
     html,
-    api,
+    api: mediaUploadApi(api),
     progressCallback,
-    pMap,
+    pMap: processBatch,
     srcToBlob: (src) => this.srcToBlob(String(src || '')),
     imageUploadCache: this.imageUploadCache,
     cacheNamespace: accountId,
@@ -165,7 +179,7 @@ async processAllImages(html, api, progressCallback, cacheContext = {}) {
 
 /**
  * @param {string} html
- * @param {{ uploadImage: (blob: Blob) => Promise<{ url?: string }> }} api
+ * @param {Pick<WechatApiContract, 'uploadImage'>} api
  * @param {(current: number, total: number) => void} [progressCallback]
  * @param {{ cacheNamespace?: string, themeContext?: string, width?: number }} [options]
  * @returns {Promise<string>}
@@ -180,10 +194,10 @@ async processMathFormulas(html, api, progressCallback, options = {}) {
     : undefined;
   return /** @type {Promise<string>} */ (processMathFormulasService({
     html,
-    api,
+    api: mediaUploadApi(api),
     progressCallback,
-    pMap,
-    simpleHash: (value) => this.simpleHash(String(value || '')),
+    pMap: processBatch,
+    simpleHash: (value) => String(this.simpleHash(String(value || ''))),
     svgUploadCache: this.svgUploadCache,
     mathUploadCache,
     cacheNamespace: String(options.cacheNamespace || ''),
@@ -192,16 +206,18 @@ async processMathFormulas(html, api, progressCallback, options = {}) {
     rasterizeMathContainer: typeof rasterizeMathContainer === 'function'
       ? (element, captureOptions) => rasterizeMathContainer(element, captureOptions)
       : undefined,
-    svgToPngBlob: (svgElement, scale) => this.svgToPngBlob(
-      svgElement instanceof SVGElement ? svgElement : createFallbackSvgElement(),
-      typeof scale === 'number' ? scale : 3
-    ),
+    svgToPngBlob: async (svgElement) => {
+      const image = await this.svgToPngBlob(svgElement instanceof SVGElement ? svgElement : createFallbackSvgElement(), 3);
+      return { ...image, width: String(image.width), height: String(image.height) };
+    },
   }));
 }
 ,
 
 async svgToPngBlob(svgElement, scale = 3) {
-  return rasterizeSvgToPngBlob(svgElement, { scale });
+  const image = await rasterizeSvgToPngBlob(svgElement, { scale });
+  if (!image.blob) throw new Error('SVG 转 PNG 未返回图片数据');
+  return { ...image, blob: image.blob };
 }
 ,
 
@@ -279,7 +295,7 @@ async enhanceHtmlForWechatPublishing(root, _options = {}) {
       mount.appendChild(root);
     }
     await convertRenderedMermaidDiagramsToImages(root, {
-      simpleHash: (value) => this.simpleHash(String(value || '')),
+      simpleHash: (value) => String(this.simpleHash(String(value || ''))),
       mermaidImageCache: this.mermaidImageCache,
     });
     await rasterizeEmbeddedSvgImagesForWechat(root);

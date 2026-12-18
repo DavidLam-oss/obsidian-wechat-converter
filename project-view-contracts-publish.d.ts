@@ -42,6 +42,7 @@ interface StickerImageItemLike {
 }
 
 interface StickerUiStateLike {
+    imageListExpanded?: boolean;
     order: string[];
     removedKeys: string[];
     manualItems: StickerImageItemLike[];
@@ -78,7 +79,7 @@ interface AppleStyleViewContract {
     resolveStickerImageSrc(src: string, sourcePath: string): string;
     /** 提取当前笔记的贴图数据（标题、文案、图片顺序） */
     buildStickerData(options?: { sourcePath?: string }): Promise<StickerPreviewDataLike>;
-    renderStickerPreview(): Promise<ObsidianElementLike | undefined>;
+    renderStickerPreview(): Promise<HTMLElement | undefined>;
     /**
      * 创建账号选择器
      */

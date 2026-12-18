@@ -385,7 +385,7 @@ async function blobToDataUrl(blob, options) {
     return String(await options.blobToDataUrl(blob) || '');
   }
   const win = getActiveWindow();
-  const Reader = win?.FileReader;
+  const Reader = /** @type {Window & {FileReader?: typeof FileReader}} */ (win)?.FileReader;
   if (typeof Reader !== 'function') {
     throw new MathExportError('math_encode_failed', '公式图片编码失败：FileReader 不可用。');
   }

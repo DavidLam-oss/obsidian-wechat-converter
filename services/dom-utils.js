@@ -52,7 +52,7 @@ export function getActiveWindow() {
 export function getActiveWindowValue(name) {
   const activeWindow = getActiveWindow();
   if (!activeWindow) return undefined;
-  return /** @type {Record<string, unknown>} */ (activeWindow)[name];
+  return /** @type {Window & Record<string, unknown>} */ (activeWindow)[name];
 }
 
 /**
@@ -80,6 +80,7 @@ export function findAllElements(root, selector) {
     : getActiveDocument();
   if (!ownerDocument || !nodeFilter || typeof ownerDocument.createTreeWalker !== 'function') return [];
 
+  /** @param {Node} node @returns {node is Element} */
   const matches = (node) => ElementCtor
     && node instanceof ElementCtor
     && matchesSelectorSubset(/** @type {Element} */ (node), selector);
@@ -130,7 +131,7 @@ function callFindAll(findAll, root, selector) {
  */
 function getWindowConstructorValue(activeWindow, name) {
   if (!activeWindow) return undefined;
-  return /** @type {Record<string, unknown>} */ (activeWindow)[name];
+  return /** @type {Window & Record<string, unknown>} */ (activeWindow)[name];
 }
 
 /** @returns {unknown} */
@@ -159,7 +160,7 @@ function isNodeFilterLike(value) {
  * @returns {Element[]}
  */
 function filterElements(values, ElementCtor) {
-  return values.filter((item) => item instanceof ElementCtor);
+  return values.filter(/** @returns {item is Element} */ (item) => item instanceof ElementCtor);
 }
 
 /**

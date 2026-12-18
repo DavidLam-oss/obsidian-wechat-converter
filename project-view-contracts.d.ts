@@ -57,6 +57,11 @@ interface CompiledCustomCssLike {
     usable: boolean;
 }
 
+interface Window {
+    __OWC_LAST_CLIPBOARD_HTML?: string;
+    __OWC_LAST_CLIPBOARD_TEXT?: string;
+}
+
 interface AppleStyleViewContract extends ItemViewBaseLike {
     /** @type {AppleStylePluginLike} */
     plugin: AppleStylePluginLike;
@@ -84,24 +89,23 @@ interface AppleStyleViewContract extends ItemViewBaseLike {
     sessionDigest: string;
     /** @type {Map<string, WechatMaterialCacheEntryLike>} */
     wechatMaterialCache: Map<string, WechatMaterialCacheEntryLike>;
-    wechatMaterialCoverAssetCache: Map<string, unknown>;
+    wechatMaterialCoverAssetCache: Map<string, import('./views/publish-modal/multi-platform.js').MaterialCoverCacheEntryLike>;
     /** @type {number | null} */
     scrollSyncFrame: number | null;
     /** @type {(() => void) | null} */
     cancelScrollSyncFrame: (() => void) | null;
-    pendingScrollSyncSource: string;
+    pendingScrollSyncSource: 'preview' | 'editor' | '';
     /** @type {number | null} */
     expectedEditorScrollTop: number | null;
     /** @type {number | null} */
     expectedPreviewScrollTop: number | null;
     /** @type {Map<string, ArticleSessionStateLike>} */
     articleStates: Map<string, ArticleSessionStateLike>;
-    /** @type {Map<string, SvgUploadCacheEntry>} */
-    svgUploadCache: Map<string, SvgUploadCacheEntry>;
-    /** @type {Map<string, string | ImageCacheEntry>} */
-    imageUploadCache: Map<string, string | ImageCacheEntry>;
-    /** @type {Map<string, string | CoverCacheEntry>} */
-    coverUploadCache: Map<string, string | CoverCacheEntry>;
+    svgUploadCache: Map<string, import('./services/wechat-media.js').SvgUploadCacheEntry>;
+    mathDataUrlCache: Map<string, unknown>;
+    mathUploadCache: Map<string, unknown>;
+    imageUploadCache: Map<string, string | import('./services/wechat-media.js').ImageCacheEntry>;
+    coverUploadCache: Map<string, string | import('./services/wechat-sync.js').CoverCacheEntry>;
     /** @type {Map<string, unknown>} */
     videoUploadCache: Map<string, unknown>;
     /** @type {Map<string, unknown>} */
@@ -177,6 +181,15 @@ interface AppleStyleViewContract extends ItemViewBaseLike {
     aiPreviewApplied: boolean;
     aiLayoutBtn: ObsidianElementLike;
     settingsBtn: ObsidianElementLike;
+    btnArticleMode: HTMLButtonElement | null;
+    btnStickerMode: HTMLButtonElement | null;
+    articleSettingsWrapper: ObsidianElementLike | null;
+    stickerSettingsWrapper: ObsidianElementLike | null;
+    cardSettingsWrapper: ObsidianElementLike | null;
+    headerBottomRow: HTMLElement | null;
+    promoSlot: HTMLElement | null;
+    stickerIndexToggleState: { checkbox: HTMLInputElement; toggle: HTMLElement } | null;
+    _cardAiImageHistory: Record<string, unknown[]> | null;
     aiLayoutDebugMode: string;
     /** @type {Record<string, unknown> | null} */
     aiLayoutActiveGenerationSelection: Record<string, unknown> | null;
@@ -189,8 +202,8 @@ interface AppleStyleViewContract extends ItemViewBaseLike {
     /** @type {ObsidianElementLike | null} */
     settingsAdvancedArea: ObsidianElementLike | null;
     /** @type {ObsidianElementLike | null} */
-    settingsAdvancedOptions: ObsidianElementLike | null;
-    settingsSpacingGroup: ObsidianElementLike | null;
+    settingsAdvancedOptions: HTMLDetailsElement | null;
+    settingsSpacingGroup: HTMLDetailsElement | null;
     settingsSpacingValues: ObsidianElementLike | null;
     spacingSliderRefs: SpacingSliderRefLike[];
     /** @type {ObsidianElementLike | null} */
@@ -203,14 +216,14 @@ interface AppleStyleViewContract extends ItemViewBaseLike {
     aiLayoutOverlay: ObsidianElementLike | null;
     /** @type {ObsidianElementLike | null} */
     aiLayoutArea: ObsidianElementLike | null;
-    /** @type {ObsidianInputLike | null} */
-    aiLayoutFamilySelect: ObsidianInputLike | null;
-    /** @type {ObsidianInputLike | null} */
-    aiColorPaletteSelect: ObsidianInputLike | null;
-    /** @type {ObsidianInputLike | null} */
-    aiStylePackSelect: ObsidianInputLike | null;
-    /** @type {ObsidianInputLike | null} */
-    aiCustomColorInput: ObsidianInputLike | null;
+    /** @type {HTMLSelectElement | null} */
+    aiLayoutFamilySelect: HTMLSelectElement | null;
+    /** @type {HTMLSelectElement | null} */
+    aiColorPaletteSelect: HTMLSelectElement | null;
+    /** @type {HTMLSelectElement | null} */
+    aiStylePackSelect: HTMLSelectElement | null;
+    /** @type {HTMLInputElement | null} */
+    aiCustomColorInput: HTMLInputElement | null;
     /** @type {ObsidianElementLike | null} */
     aiColorPaletteControls: ObsidianElementLike | null;
     /** @type {ObsidianElementLike | null} */
@@ -228,13 +241,13 @@ interface AppleStyleViewContract extends ItemViewBaseLike {
     /** @type {ObsidianElementLike | null} */
     aiLayoutSummary: ObsidianElementLike | null;
     /** @type {ObsidianElementLike | null} */
-    aiGenerateBtn: ObsidianElementLike | null;
+    aiGenerateBtn: HTMLButtonElement | null;
     /** @type {ObsidianElementLike | null} */
-    aiRegenerateBtn: ObsidianElementLike | null;
+    aiRegenerateBtn: HTMLButtonElement | null;
     /** @type {ObsidianElementLike | null} */
-    aiResetBtn: ObsidianElementLike | null;
+    aiResetBtn: HTMLButtonElement | null;
     /** @type {ObsidianElementLike | null} */
-    aiRestoreBlocksBtn: ObsidianElementLike | null;
+    aiRestoreBlocksBtn: HTMLButtonElement | null;
     /** @type {ObsidianElementLike | null} */
     aiResultSection: ObsidianElementLike | null;
     /** @type {ObsidianElementLike | null} */
@@ -242,7 +255,7 @@ interface AppleStyleViewContract extends ItemViewBaseLike {
     /** @type {ObsidianElementLike | null} */
     aiBlockList: ObsidianElementLike | null;
     /** @type {ObsidianElementLike | null} */
-    aiAdvancedToggleBtn: ObsidianElementLike | null;
+    aiAdvancedToggleBtn: HTMLButtonElement | null;
     /** @type {ObsidianElementLike | null} */
     aiAdvancedBody: ObsidianElementLike | null;
     /** @type {ObsidianElementLike | null} */
@@ -250,17 +263,17 @@ interface AppleStyleViewContract extends ItemViewBaseLike {
     /** @type {ObsidianElementLike | null} */
     aiSchemaIssuePanel: ObsidianElementLike | null;
     /** @type {ObsidianElementLike | null} */
-    aiViewJsonBtn: ObsidianElementLike | null;
+    aiViewJsonBtn: HTMLButtonElement | null;
     /** @type {ObsidianElementLike | null} */
-    aiViewErrorBtn: ObsidianElementLike | null;
+    aiViewErrorBtn: HTMLButtonElement | null;
     /** @type {ObsidianElementLike | null} */
     aiDebugPanel: ObsidianElementLike | null;
     /** @type {ObsidianElementLike | null} */
     aiDebugPanelTitle: ObsidianElementLike | null;
     /** @type {ObsidianElementLike | null} */
-    aiCopyPromptBtn: ObsidianElementLike | null;
+    aiCopyPromptBtn: HTMLButtonElement | null;
     /** @type {ObsidianElementLike | null} */
-    aiCopyDebugBtn: ObsidianElementLike | null;
+    aiCopyDebugBtn: HTMLButtonElement | null;
     /** @type {ObsidianElementLike | null} */
     aiDebugPanelBody: ObsidianElementLike | null;
     /** @type {ObsidianElementLike | null} */
@@ -352,7 +365,7 @@ interface AppleStyleViewContract extends ItemViewBaseLike {
      * @param {unknown} renderPromise 模式渲染 promise
      * @param {number} timeoutMs 看门狗超时毫秒数
      */
-    runModeRenderWithDiagnostics(label: string, renderPromise: unknown, timeoutMs: number): void;
+    runModeRenderWithDiagnostics(label: string, renderPromise: unknown, timeoutMs: number, expectedMode?: 'sticker' | 'card'): void;
     /**
      * 在预览区渲染可见的错误面板（诊断用，不影响导出链路）。
      * @param {string} label 模式名
@@ -403,7 +416,7 @@ interface AppleStyleViewContract extends ItemViewBaseLike {
      * @param {ObsidianElementLike | null} overlay
      * @param {string[]} [nestedSelectors]
      */
-    attachOverlayScrollGuard(overlay: ObsidianElementLike | null, nestedSelectors?: string[]): void;
+    attachOverlayScrollGuard(overlay: (HTMLElement & { __appleScrollGuardAttached?: boolean }) | null, nestedSelectors?: string[]): void;
     closeTransientPanels(): void;
     syncPreviewModeUi(): void;
 }

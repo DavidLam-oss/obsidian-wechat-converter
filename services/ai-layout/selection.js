@@ -110,7 +110,7 @@ function getArticleLayoutSelectionState(entry, selection = {}, defaults = {}) {
 /** @param {unknown} state @param {unknown} selection @param {unknown} defaults @returns {AiLayoutStateLike | null} */
 function deriveArticleLayoutStateForSelection(state, selection = {}, defaults = {}) {
   const normalizedState = normalizeArticleLayoutState(state);
-  if (!normalizedState?.layoutJson?.blocks?.length) return null;
+  if (!Array.isArray(normalizedState?.layoutJson?.blocks) || !normalizedState.layoutJson.blocks.length) return null;
   if (normalizedState.status !== 'ready') return null;
 
   const requestedSelection = normalizeLayoutSelection(selection, {

@@ -55,20 +55,20 @@ function buildFallbackLayout(context = {}) {
   const selectionResolution = resolveLayoutSelection({
     requestedSelection: source.selection || { colorPalette: source.stylePack },
     rawLayout: source.rawLayout,
-    signals: /** @type {MarkdownSignals | null} */ (source.signals || extractMarkdownSignals(source.markdown || '')),
+    signals: /** @type {MarkdownSignals | null} */ (source.signals || extractMarkdownSignals(String(source.markdown || ''))),
     imageRefs: Array.isArray(source.imageRefs)
       ? /** @type {AiImageRefLike[]} */ (source.imageRefs)
       : [],
   });
   const resolved = selectionResolution.resolved;
   const skill = getLayoutSkillById(resolved.layoutFamily);
-  const fallbackConfig = toRecord(skill?.fallback);
+  const fallbackConfig = /** @type {Record<string, unknown> & {heroEyebrow?: string, heroVariant?: string, galleryCaseLabel?: string, galleryTitle?: string}} */ (toRecord(skill?.fallback));
   /** @type {AiImageRefLike[]} */
   const imageRefs = Array.isArray(source.imageRefs) ? source.imageRefs.map((item) => /** @type {AiImageRefLike} */ (toRecord(item))) : [];
-  const signals = /** @type {MarkdownSignals} */ (source.signals || extractMarkdownSignals(source.markdown || ''));
+  const signals = /** @type {MarkdownSignals} */ (source.signals || extractMarkdownSignals(String(source.markdown || '')));
   const sourceSections = Array.isArray(source.sourceSections)
     ? /** @type {AiLayoutSourceSectionLike[]} */ (source.sourceSections.map((item) => toRecord(item)))
-    : extractMarkdownSections(source.markdown || '').sections;
+    : extractMarkdownSections(String(source.markdown || '')).sections;
   const firstImageId = coerceString(imageRefs[0]?.id);
   const leadText = summarizeText(signals.leadParagraphs[0] || signals.paragraphs[0] || '');
   const leadNote = summarizeText(signals.leadParagraphs[1] || '');
@@ -115,7 +115,7 @@ function buildFallbackLayout(context = {}) {
     });
     if (block) bodyBlocks.push(block);
   });
-  const maxSectionBlocks = Number.isInteger(fallbackConfig.maxSectionBlocks) ? fallbackConfig.maxSectionBlocks : 0;
+  const maxSectionBlocks = typeof fallbackConfig.maxSectionBlocks === 'number' && Number.isInteger(fallbackConfig.maxSectionBlocks) ? fallbackConfig.maxSectionBlocks : 0;
   const budgetedBodyBlocks = mergeSectionBlocksByBudget(bodyBlocks, maxSectionBlocks);
 
   const screenshotImage = imageRefs.find((image, index) => index > 0 && looksLikeScreenshotRef(image)) || null;
@@ -265,7 +265,7 @@ function mergeBlocksWithFallbackDetailed(aiBlocks = [], fallbackBlocks = []) {
       }
       return;
     }
-    if (blockType === 'section-block' && Number.isInteger(blockRecord.sectionIndex) && blockRecord.sectionIndex >= 0) {
+    if (blockType === 'section-block' && typeof blockRecord.sectionIndex === 'number' && Number.isInteger(blockRecord.sectionIndex) && blockRecord.sectionIndex >= 0) {
       const sectionIndex = Number(blockRecord.sectionIndex);
       if (!fallbackSectionsByIndex.has(sectionIndex)) {
         fallbackSectionsByIndex.set(sectionIndex, block);
@@ -318,7 +318,7 @@ function mergeBlocksWithFallbackDetailed(aiBlocks = [], fallbackBlocks = []) {
   deferredAi.forEach((entry) => {
     const block = entry.block;
     const blockRecord = toRecord(block);
-    if (blockRecord.type === 'section-block' && Number.isInteger(blockRecord.sectionIndex) && blockRecord.sectionIndex >= 0) {
+    if (blockRecord.type === 'section-block' && typeof blockRecord.sectionIndex === 'number' && Number.isInteger(blockRecord.sectionIndex) && blockRecord.sectionIndex >= 0) {
       const sectionIndex = Number(blockRecord.sectionIndex);
       flushFallbackSectionsBefore(sectionIndex);
       addBlock(block, 'ai');
@@ -345,12 +345,12 @@ function normalizeArticleLayout(rawLayout = {}, context = {}) {
   const selectionResolution = resolveLayoutSelection({
     requestedSelection: contextRecord.selection || { colorPalette: contextRecord.stylePack },
     rawLayout: rawLayoutRecord,
-    signals: /** @type {MarkdownSignals | null} */ (contextRecord.signals || extractMarkdownSignals(contextRecord.markdown || '')),
+    signals: /** @type {MarkdownSignals | null} */ (contextRecord.signals || extractMarkdownSignals(String(contextRecord.markdown || ''))),
     imageRefs,
   });
   const sourceSections = Array.isArray(contextRecord.sourceSections)
     ? /** @type {AiLayoutSourceSectionLike[]} */ (contextRecord.sourceSections.map((section) => toRecord(section)))
-    : extractMarkdownSections(contextRecord.markdown || '').sections;
+    : extractMarkdownSections(String(contextRecord.markdown || '')).sections;
   const rawBlocks = toAiLayoutBlocks(rawLayoutRecord.blocks);
   const normalizedAiBlocks = rawBlocks.length
     ? rawBlocks
@@ -457,7 +457,7 @@ function buildLayoutResult(rawLayout = {}, context = {}) {
   const rawLayoutRecord = toRecord(rawLayout);
   const contextRecord = toRecord(context);
   const validation = validateAiLayoutPayload(rawLayout);
-  const signals = /** @type {MarkdownSignals} */ (contextRecord.signals || extractMarkdownSignals(contextRecord.markdown || ''));
+  const signals = /** @type {MarkdownSignals} */ (contextRecord.signals || extractMarkdownSignals(String(contextRecord.markdown || '')));
   const imageRefs = toAiImageRefs(contextRecord.imageRefs);
   const selectionResolution = resolveLayoutSelection({
     requestedSelection: contextRecord.selection || { colorPalette: contextRecord.stylePack },
@@ -484,7 +484,7 @@ function buildLayoutResult(rawLayout = {}, context = {}) {
   const imageIds = new Set(imageRefs.map((image) => coerceString(image.id)).filter(Boolean));
   const sourceSections = Array.isArray(contextRecord.sourceSections)
     ? /** @type {AiLayoutSourceSectionLike[]} */ (contextRecord.sourceSections.map((section) => toRecord(section)))
-    : extractMarkdownSections(contextRecord.markdown || '').sections;
+    : extractMarkdownSections(String(contextRecord.markdown || '')).sections;
   const rawBlocks = toAiLayoutBlocks(rawLayoutRecord.blocks);
   const normalizedAiBlocks = rawBlocks.length
     ? rawBlocks

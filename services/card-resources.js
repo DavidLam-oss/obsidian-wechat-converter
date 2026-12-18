@@ -484,7 +484,7 @@ export function createCardResourcePool(options = {}) {
    * - 校验 MIME / 编码体积 / 解码像素；会话预算超限 → budget-exceeded（显式阻断，不静默少导）。
    * - 中止（外部 signal）→ 抛 AbortError，任何结果不写入快照。
    * @param {Array<{ ref: string, kind: "local"|"wiki"|"remote", gif?: boolean, excluded?: boolean }>} imageRefs
-   * @param {{ timeoutMs?: number, signal?: AbortSignal }} [opts]
+   * @param {{ timeoutMs?: number, signal?: AbortSignal, mode?: string }} [opts]
    * @returns {Promise<CardResourceSnapshot>}
    */
   async function prepare(imageRefs, opts = {}) {

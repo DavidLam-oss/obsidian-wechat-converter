@@ -361,7 +361,7 @@ export async function renderNativeMarkdown({
   markdown,
   sourcePath = '',
 }) {
-  if (!converter || typeof converter.convert !== 'function') {
+  if (!converter || typeof /** @type {NativeConverterLike} */ (converter).convert !== 'function') {
     throw new Error('Native converter is not ready');
   }
   const nativeConverter = /** @type {NativeConverterLike} */ (converter);

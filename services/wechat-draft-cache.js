@@ -75,8 +75,8 @@ export function normalizeDraftEntry(entry, fallbackPath = '') {
   );
   if (!sourcePath) return null;
 
-  const index = Number.isInteger(entry.index) && entry.index >= 0 ? entry.index : 0;
-  const updatedAt = Number.isFinite(entry.updatedAt) && entry.updatedAt > 0
+  const index = typeof entry.index === 'number' && Number.isInteger(entry.index) && entry.index >= 0 ? entry.index : 0;
+  const updatedAt = typeof entry.updatedAt === 'number' && Number.isFinite(entry.updatedAt) && entry.updatedAt > 0
     ? entry.updatedAt
     : 0;
 

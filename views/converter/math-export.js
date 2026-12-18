@@ -41,7 +41,6 @@ import {
   pMap,
 } from '../apple-style-view-shared.js';
 
-/* eslint-disable @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-return -- reason: 视图 mixin 的 this 由 AppleStyleView 契约约束，运行期方法在独立方法模块中组装，无法由 TypeScript 推断 */
 
 /**
  * 旧 SVG 公式不依赖宿主 MathJax；只有 CHTML 才需要先加载宿主运行时。
@@ -57,9 +56,10 @@ function hasChtmlContainers(root) {
   );
 }
 
-/** @type {Record<string, unknown> & ThisType<unknown>} */
+/** @type {MathExportMethodsContract & ThisType<AppleStyleViewContract>} */
 export const mathExportMethods = {
   buildMathCacheContext(options = {}) {
+    /** @type {Partial<PluginSettingsLike>} */
     const settings = this.plugin?.settings || {};
     return JSON.stringify({
       theme: settings.theme || '',
@@ -124,7 +124,7 @@ export const mathExportMethods = {
       dataUrlCache,
       cacheContext: options.cacheContext || this.buildMathCacheContext(options),
       pMap,
-      blobToDataUrl: (blob) => this.blobToDataUrl(blob),
+      blobToDataUrl: (/** @type {Blob} */ blob) => this.blobToDataUrl(blob),
     });
   },
 
@@ -152,7 +152,7 @@ export const mathExportMethods = {
       assets: originalAssets,
       cacheContext: options.cacheContext || this.buildMathCacheContext(options),
       pMap,
-      blobToBase64: (blob) => this.blobToBase64(blob),
+      blobToBase64: (/** @type {Blob} */ blob) => this.blobToBase64(blob),
     });
     return {
       html: root.innerHTML,
@@ -162,5 +162,3 @@ export const mathExportMethods = {
     };
   },
 };
-
-/* eslint-enable @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-return -- reason: 结束视图 mixin this 边界豁免 */

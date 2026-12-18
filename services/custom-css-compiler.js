@@ -241,6 +241,7 @@ function sanitizeDeclaration(declaration, diagnostics, resourceState) {
  */
 function expandSelectorNode(selector) {
   let pseudoIndex = -1;
+  /** @type {import('postcss-selector-parser').Selector[] | null} */
   let optionSelectors = null;
   let seen = 0;
   selector.walkPseudos((pseudo) => {
@@ -259,14 +260,13 @@ function expandSelectorNode(selector) {
   for (const option of optionSelectors) {
     const clone = selector.clone();
     let cloneIndex = 0;
+    /** @type {import('postcss-selector-parser').Pseudo | null} */
     let targetPseudo = null;
     clone.walkPseudos((pseudo) => {
       if (cloneIndex === pseudoIndex) targetPseudo = pseudo;
       cloneIndex += 1;
     });
     if (!targetPseudo) continue;
-    // selector-parser 的节点泛型未完整暴露给当前 JS 类型检查器；运行时结构由 parser 保证。
-    // eslint-disable-next-line @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-return -- selector-parser 在 JS 类型检查下未暴露节点泛型，运行时节点来自已成功解析的 AST。
     targetPseudo.replaceWith(...option.nodes.map((node) => node.clone()));
     expanded.push(...expandSelectorNode(clone));
   }

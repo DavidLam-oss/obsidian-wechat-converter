@@ -135,8 +135,10 @@ async function waitForImagesReady(root, timeoutMs = 4000) {
  * @param {(ref: string) => string | null} [options.resolveImageSrc]
  * @param {import('./card-resources.js').CardResourceSnapshot} [options.resources] 资源快照句柄；未显式传 resolveImageSrc 时由快照构造
  * @param {Document} [options.document]
+ * @param {unknown} [options.styleConsumer]
+ * @param {string} [options.styleId]
  * @param {import('./card-themes.js').CardTypography} [options.typography] B03 排版覆盖（字号/行高/边距）
- * @returns {Promise<{ heights: Record<string, number>, childHeights: Record<string, number[]>, paragraphUnits: Record<string, Array<{height: number}>>, paragraphSpans: Record<string, Array<[number, number]>>, imageParagraphs: Record<string, { textHeight: number, imageCount: number }> >}
+ * @returns {Promise<{ heights: Record<string, number>, childHeights: Record<string, number[]>, paragraphUnits: Record<string, Array<{height: number}>>, paragraphSpans: Record<string, Array<[number, number]>>, imageParagraphs: Record<string, { textHeight: number, imageCount: number }> }>}
  */
 export async function measureCardDocument(cardDoc, options = {}) {
   const ownerDoc = options.document || window.document;

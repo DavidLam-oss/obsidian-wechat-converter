@@ -164,7 +164,7 @@ export function normalizeCardLayoutSettings(partial = {}, base = DEFAULT_CARD_LA
     verifiedThemeIds.includes(mappedThemeId) && hasCardTheme(mappedThemeId)
     ? mappedThemeId
     : base.themeId;
-  const ratioId = typeof src.ratioId === "string" && VERIFIED_CARD_RATIOS.includes(src.ratioId)
+  const ratioId = typeof src.ratioId === "string" && VERIFIED_CARD_RATIOS.some(ratio => ratio === src.ratioId)
     ? src.ratioId
     : base.ratioId;
   return {
@@ -203,7 +203,7 @@ function settingsDiffer(a, b) {
  * apply 只在值实际变化时触发 onChanged（返回值透传为 layoutKey），不空转 bump。
  * 不提供 reset：默认值来自主题（见 getCardThemeDefaultTypography），
  * 调用方「换主题」时把整套默认排版一并 apply 进来即可。
- * @param {{ onChanged?: () => string | void, defaults?: CardLayoutSettings }} [options]
+ * @param {{ onChanged?: () => string | void, defaults?: CardLayoutSettings | Record<string, unknown> }} [options]
  * @returns {{
  *   get(): CardLayoutSettings,
  *   apply(partial: Partial<CardLayoutSettings> | Record<string, unknown>): { changed: boolean, settings: CardLayoutSettings, layoutKey?: string },

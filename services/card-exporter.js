@@ -487,9 +487,9 @@ export function createCardExporter(deps) {
      * @param {{
      *   rootPath: string, configDir?: string, snapshotId: string, sourcePath: string,
      *   scale: number, pageSize: { width: number, height: number },
-     *   pages: Array<{ pageId: string, ordinal: number }>,
+     *   pages: Array<{ pageId: string, ordinal: number, fileName?: string }>,
      * }} input
-     * @returns {Promise<CardExportOutcome | { ok: false, reason: string }>}
+     * @returns {Promise<CardExportOutcome | { ok: false, reason: string, detail?: string }>}
      */
     async function exportCards(input) {
       if (runActive) {
@@ -542,7 +542,7 @@ export function createCardExporter(deps) {
       }
       // 路径配置校验（§6.1）——以上校验全部同步，此后进入异步段前先同步占位防并发
       const rootCheck = validateExportRoot(input.rootPath, { configDir: input.configDir });
-      if (!rootCheck.ok) return { ok: false, reason: String(rootCheck.reason) };
+      if (rootCheck.ok === false) return { ok: false, reason: String(rootCheck.reason) };
       const root = rootCheck.root;
       runActive = true;
 

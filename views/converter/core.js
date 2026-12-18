@@ -374,7 +374,7 @@ registerScrollSync(activeView) {
   this.expectedEditorScrollTop = null;
   this.expectedPreviewScrollTop = null;
 
-  if (!activeView) return;
+  if (!activeView?.contentEl) return;
 
   // 2. 获取 Editor Scroller
   const editorScroller = /** @type {ObsidianElementLike | null} */ (activeView.contentEl.querySelector('.cm-scroller'));
@@ -522,7 +522,7 @@ async loadDependencies() {
           settings: contextSettings,
           component: this,
           markdownRenderer: obsidianApi.MarkdownRenderer,
-          mermaidCodeRenderer: renderMermaidCodeBlocks,
+          mermaidCodeRenderer: async (root) => { await renderMermaidCodeBlocks(root); },
           rasterizeMermaid: false,
           preserveSvgStyleTags: true,
         }));
@@ -780,7 +780,7 @@ updateCurrentDoc() {
     lastActiveFile: this.lastActiveFile,
     MarkdownViewType: MarkdownView,
   });
-  const file = context.file;
+  const file = /** @type {TFileLike | null} */ (context.file);
 
   if (file && this.docTitleText) {
     const basename = toOptionalText(file.basename)

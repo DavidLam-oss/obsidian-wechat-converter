@@ -82,7 +82,7 @@ export function buildImageBorderSection(view, parent) {
   const section = view.createSection(parent, '图片边框', (sectionBody) => {
     const row = sectionBody.createEl('div', { cls: 'apple-settings-inline-row' });
     const toggle = row.createEl('label', { cls: 'apple-toggle' });
-    const checkbox = /** @type {ObsidianInputLike} */ (
+    const checkbox = /** @type {HTMLInputElement} */ (
       toggle.createEl('input', { type: 'checkbox', cls: 'apple-toggle-input' })
     );
     checkbox.checked = normalizeImageBorderEnabled(

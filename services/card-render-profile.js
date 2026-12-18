@@ -66,7 +66,7 @@ export function renderInlineMarkdown(text, options = {}) {
   const inline = tokens.find((t) => t.type === "inline");
   const children = (inline && inline.children) || [];
 
-  /** @type {Element[]} */
+  /** @type {(Element | DocumentFragment)[]} */
   const stack = [fragment];
 
   const append = (node) => {
@@ -288,7 +288,6 @@ export function filterParagraphSpans(paragraphEl, start, end) {
     }
   }
   // 剪掉没有孩子的行内包装（strong/em/del/code/a/span 等），避免空标签影响行高
-  /** @type {Element[]} */
   const inlineTags = ["strong", "em", "del", "code", "a", "b", "i", "s", "span"];
   let changed = true;
   while (changed) {

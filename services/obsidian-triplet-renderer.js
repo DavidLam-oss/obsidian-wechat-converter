@@ -47,9 +47,9 @@ import {
  * @typedef {{ marker: '`' | '~', length: number }} FenceState
  * @typedef {{ placeholder: string, rendered: string, isBlock: boolean }} PreRenderedMathFormula
  * @typedef {{ markdown: string, formulas: PreRenderedMathFormula[] }} PreRenderedMathResult
- * @typedef {{ markdown: string, mathFormulas: PreRenderedMathFormula[] }} TripletPreprocessResult
+ * @typedef {{ markdown: string, mathFormulas: PreRenderedMathFormula[], videos: ReturnType<typeof preProcessVideoEmbeds>['videos'] }} TripletPreprocessResult
  * @typedef {{
- *   renderMarkdown?: (markdown: string, sourcePath: string, el: HTMLElement, component: unknown) => Promise<void> | void,
+ *   renderMarkdown?: (markdown: string, el: HTMLElement, sourcePath: string, component: unknown) => Promise<void> | void,
  *   render?: (app: unknown, markdown: string, el: HTMLElement, sourcePath: string, component: unknown) => Promise<void> | void,
  * }} MarkdownRendererLike
  * @typedef {{
@@ -64,7 +64,6 @@ import {
  * @typedef {{
  *   app?: unknown,
  *   markdown: string,
- *   targetEl: HTMLElement,
  *   sourcePath?: string,
  *   component?: unknown,
  *   converter?: ConverterLike | null,

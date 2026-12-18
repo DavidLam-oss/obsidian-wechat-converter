@@ -353,6 +353,7 @@ export function assembleCardPageFromPlan(cardDoc, planPage, items, args) {
  * @param {string} [args.watermarkText] 非空时并入封面底部 meta 行
  * @param {Document} [args.document]
  * @returns {HTMLElement} `.icard-page.icard-cover` 根元素
+ */
 /**
  * 构建封面配图占位元素（100% 对标 WeChat Tool：极简纯净的实底居中图片图标，无冗余文字与虚线）。
  * 遵循无 innerHTML 规范，纯 DOM 构建。

@@ -65,7 +65,7 @@ function normalizeTitleKey(value) {
 
 /** @param {unknown} value @param {number} fallback @returns {number} */
 function toSectionIndex(value, fallback = -1) {
-  if (Number.isInteger(value) && value >= 0) return value;
+  if (typeof value === 'number' && Number.isInteger(value) && value >= 0) return value;
   if (typeof value === 'string' && /^\d+$/.test(value.trim())) {
     const parsed = parseInt(value.trim(), 10);
     return parsed >= 0 ? parsed : fallback;
@@ -559,7 +559,7 @@ function extractRenderedSectionFragments(html = '') {
   const childNodes = Array.from(root?.childNodes || []).filter((node) => (
     node.nodeType !== 3 || /\S/.test(node.textContent || '')
   ));
-  /** @type {RenderedSectionFragmentLike[]} */
+  /** @type {(RenderedSectionFragmentLike & {index: number, titleKey: string})[]} */
   const sections = [];
   /** @type {{ title: string, titleKey: string, leadNodes: Node[], subsections: Array<{ title: string, titleKey: string, nodes: Node[] }> } | null} */
   let currentSection = null;
@@ -586,7 +586,7 @@ function extractRenderedSectionFragments(html = '') {
 
   childNodes.forEach((node) => {
     if (node.nodeType === 1) {
-      const tagName = String(node.tagName || '').toUpperCase();
+      const tagName = String(/** @type {Element} */ (node).tagName || '').toUpperCase();
       const headingMatch = tagName.match(/^H([2-6])$/);
       if (headingMatch) {
         const level = parseInt(headingMatch[1], 10);

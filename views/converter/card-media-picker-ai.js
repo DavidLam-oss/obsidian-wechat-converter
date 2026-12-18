@@ -81,7 +81,7 @@ function extractArticleSummary(view, currentFields) {
  * @param {any} options.view AppleStyleView 实例
  * @param {string} [options.sourcePathKey] 发起时的笔记标识
  * @param {string} options.ratioId 当前卡片比例 ID
- * @param {(result: { dataUrl: string, source: string }) => void} options.onSelect 选中图片回调
+ * @param {(result: { dataUrl: string, source: string, coverMode?: string }) => void} options.onSelect 选中图片回调
  * @param {() => void} [options.onClose] 关闭弹窗回调
  * @param {() => void} [options.onOpenSettings] 打开设置回调
  * @returns {{ cleanup: () => void }}

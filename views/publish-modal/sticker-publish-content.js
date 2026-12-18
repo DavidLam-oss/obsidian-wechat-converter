@@ -27,7 +27,7 @@
 - 手动添加达到平台上限后必须明确阻止，不得静默丢弃用户选择。
 */
 
-/* eslint-disable @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-argument, @typescript-eslint/no-unsafe-return -- reason: UI adapter consumes dynamic Obsidian modal elements, files, and account records */
+/* eslint-disable @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-argument, @typescript-eslint/no-unsafe-return -- reason: UI adapter consumes dynamic Obsidian modal elements, files, and account records */
 
 import {
   Notice,
@@ -73,7 +73,7 @@ function getStickerModalItems(data) {
 /**
  * @param {AppleStyleViewContract} view
  * @param {object} params
- * @param {PublishModalLike} params.modal
+ * @param {ModalLike} params.modal
  * @param {WechatAccountLike[]} params.accounts
  * @param {TFileLike|null} params.activeFile
  * @param {string} params.sourcePath
@@ -495,4 +495,4 @@ export {
   renderStickerPublishContent,
 };
 
-/* eslint-enable @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-argument, @typescript-eslint/no-unsafe-return -- reason: resume typed linting after the dynamic sticker publish UI boundary */
+/* eslint-enable @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-argument, @typescript-eslint/no-unsafe-return -- reason: resume typed linting after the dynamic sticker publish UI boundary */

@@ -25,7 +25,6 @@
 - 版本号动态读取 manifest.json，严禁硬编码。
 */
 
-/* eslint-disable @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-call -- reason: JS file handles dynamic Obsidian app and plugin manifest structures without strict typescript annotations */
 
 import {
   GITHUB_REPOSITORY_URL,
@@ -66,7 +65,7 @@ function openUrl(plugin, url) {
 export function renderAboutSettingsTab(tabInstance, containerEl) {
   containerEl.empty();
 
-  const manifest = /** @type {PluginManifestLike | undefined} */ (tabInstance.plugin?.manifest);
+  const manifest = tabInstance.plugin?.manifest;
   const version = manifest?.version || '2.10.6';
 
   // 1. 插件名片区 (About Header - 极简原生排版，层级分明，不抢视觉焦点)
@@ -275,5 +274,3 @@ export function renderAboutSettingsTab(tabInstance, containerEl) {
     item.createSpan({ text: sponsor.date, cls: 'apple-settings-fame-item-date' });
   });
 }
-
-/* eslint-enable @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-call -- reason: resume typed linting after the dynamic Obsidian settings UI boundary */

@@ -40,8 +40,8 @@ const CARD_LOADING_MIN_DURATION_MS = 260;
 /**
  * 安全创建子元素（兼容测试中只实现局部 DOM 接口的轻量替身）。
  * @param {unknown} parent
- * @param {string} tag
- * @param {Record<string, unknown>} options
+ * @param {keyof HTMLElementTagNameMap} tag
+ * @param {DomElementInfo} options
  * @returns {ObsidianElementLike | null}
  */
 function createChildEl(parent, tag, options) {
@@ -118,7 +118,7 @@ function renderCardLoadingPlaceholder(previewContainer) {
 export const panelShellMethods = {
 resetSettingsPanelViewState() {
   const advancedOptions = this.settingsAdvancedOptions || this.settingsOverlay?.querySelector('.apple-settings-details');
-  if (advancedOptions) advancedOptions.open = false;
+  if (advancedOptions && 'open' in advancedOptions) advancedOptions.open = false;
   if (this.settingsSpacingGroup) this.settingsSpacingGroup.open = false;
 
   // 卡片模式：卡片面板的视图状态同口径复位（子 Tab / 两个折叠组，见 card-settings.js）。

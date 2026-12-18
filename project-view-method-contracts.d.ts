@@ -131,7 +131,7 @@ interface AppleStyleViewContract {
      * @param {string} message
      * @param {SyncModalOptionsLike} [options]
      */
-    showSyncFailureActions(message: string, options?: SyncModalOptionsLike): void;
+    showSyncFailureActions(message: string, options?: SyncModalOptionsLike & { draftAssociation?: DraftAssociationLike & { accountId?: string } }): void;
     /**
      * 提示用户先配置公众号账号（空状态 + 引导操作）
      */
@@ -233,7 +233,7 @@ interface AppleStyleViewContract {
     showMultiPlatformSyncResultModal({ results, requestedPlatformIds, fatalError }?: {
         results?: WechatsyncPlatformResultLike[];
         requestedPlatformIds?: unknown[];
-        fatalError?: ReadableErrorLike | null;
+        fatalError?: (ReadableErrorLike & { code?: string }) | null;
     }): void;
     /**
      * @param {Record<string, unknown>} [options]
@@ -281,12 +281,12 @@ interface AppleStyleViewContract {
      * @param {string} html
      * @param {WechatAPI} api
      * @param {((current: number, total: number) => unknown) | undefined} progressCallback
-     * @param {{ accountId?: string, onImageFailure?: (failure: ImageUploadFailureLike) => unknown }} [cacheContext]
+     * @param {{ accountId?: string, onImageFailure?: (failures: ImageUploadFailureLike[]) => unknown }} [cacheContext]
      * @returns {Promise<string>}
      */
-    processAllImages(html: string, api: WechatApiContract, progressCallback: ((current: number, total: number) => unknown) | undefined, cacheContext?: {
+    processAllImages(html: string, api: Pick<WechatApiContract, 'uploadImage'>, progressCallback: ((current: number, total: number) => unknown) | undefined, cacheContext?: {
         accountId?: string;
-        onImageFailure?: (failure: ImageUploadFailureLike) => unknown;
+        onImageFailure?: (failures: import('./services/wechat-media.js').FailedImageInfo[]) => void;
     }): Promise<string>;
     /**
      * 处理 HTML 中的数学公式 (MathJax SVG -> Wechat Image)
@@ -298,7 +298,7 @@ interface AppleStyleViewContract {
      * @param {((current: number, total: number) => unknown) | undefined} progressCallback
      * @returns {Promise<string>}
      */
-    processMathFormulas(html: string, api: WechatApiContract, progressCallback: ((current: number, total: number) => unknown) | undefined): Promise<string>;
+    processMathFormulas(html: string, api: Pick<WechatApiContract, 'uploadImage'>, progressCallback: ((current: number, total: number) => unknown) | undefined, options?: { cacheNamespace?: string; themeContext?: string; width?: number }): Promise<string>;
     /**
      * 将 SVG 元素转换为高分辨率 PNG Blob
      * 返回: { blob, width, height, style }
@@ -390,7 +390,7 @@ interface AppleStyleViewContract {
      * @param {ObsidianElementLike} iconDiv
      * @returns {Promise<void>}
      */
-    renderPlaceholderIcon(iconDiv: ObsidianElementLike): Promise<void>;
+    renderPlaceholderIcon(iconDiv: HTMLElement): void;
     showRenderFailurePlaceholder(message?: string): void;
     getMissingRenderNotice(): "❌ 当前文档渲染失败，请修复后重试" | "⚠️ 请先打开一个文章进行转换";
     /**
@@ -476,7 +476,7 @@ interface AppleStyleViewContract {
      * @param {{ stripEngagementCard?: boolean; stripImageCaption?: boolean }} [options]
      * @returns {Promise<string>}
      */
-    prepareHtmlForWechatsyncArticleViaBridge(html: string, assets?: unknown[], options?: { stripEngagementCard?: boolean; stripImageCaption?: boolean }): Promise<string>;
+    prepareHtmlForWechatsyncArticleViaBridge(html: string, assets?: import('./services/article-image-assets.js').ImageAsset[], options?: { stripEngagementCard?: boolean; stripImageCaption?: boolean }): Promise<string>;
     /**
      * @param {WechatsyncAssetLike | null | undefined} asset
      * @returns {Promise<string>}
@@ -557,8 +557,7 @@ interface AppleStyleSettingTabContract extends SettingTabBaseLike {
         confirmText?: string;
         cancelText?: string;
     }): Promise<boolean>;
-    /** @returns {SettingDefinitionRenderLike[]} */
-    getSettingDefinitions(): SettingDefinitionRenderLike[];
+    getSettingDefinitions(): import('obsidian').SettingDefinitionItem[];
     /**
      * @param {ObsidianElementLike} containerEl
      */

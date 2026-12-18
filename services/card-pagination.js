@@ -74,7 +74,7 @@ export const MIN_SHRUNK_IMAGE_HEIGHT = 60;
 /**
  * @typedef {object} PlanDiagnostic
  * @property {string} blockId
- * @property {"oversized-atomic"} reason
+ * @property {"oversized-atomic"|"cover-overflow"|"watermark-overflow"} reason
  * @property {string} message
  */
 

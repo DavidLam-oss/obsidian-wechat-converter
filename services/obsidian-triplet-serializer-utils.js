@@ -52,15 +52,14 @@ function setInlineStyleIfMissing(el, styleText) {
 }
 
 /**
- * @param {ConverterLike | null | undefined} converter
+ * @param {{getInlineStyle?: (tagName: string) => string} | null | undefined} converter
  * @param {string} tagName
  * @returns {string}
  */
 function getTagStyle(converter, tagName) {
-  const compatibleConverter = /** @type {{ getInlineStyle?: (tagName: string) => string } | null | undefined} */ (converter);
-  if (!compatibleConverter || typeof compatibleConverter.getInlineStyle !== 'function') return '';
+  if (!converter || typeof converter.getInlineStyle !== 'function') return '';
   try {
-    return compatibleConverter.getInlineStyle(tagName) || '';
+    return converter.getInlineStyle(tagName) || '';
   } catch {
     return '';
   }

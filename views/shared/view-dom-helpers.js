@@ -75,7 +75,7 @@ function getActiveWindowValueFromRootWindow(name) {
   if (!rootWindow) return undefined;
   const activeWindow = getActiveWindow();
   if (activeWindow === rootWindow) return undefined;
-  return /** @type {Record<string, unknown>} */ (rootWindow)[name];
+  return Reflect.get(rootWindow, name);
 }
 
 /**
@@ -121,7 +121,7 @@ function toImageElements(value) {
   if (!value || typeof value !== 'object' || typeof value[Symbol.iterator] !== 'function') return [];
   /** @type {HTMLImageElement[]} */
   const images = [];
-  for (const item of value) {
+  for (const item of /** @type {Iterable<unknown>} */ (value)) {
     if (item instanceof HTMLImageElement) images.push(item);
   }
   return images;

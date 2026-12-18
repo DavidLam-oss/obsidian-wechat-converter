@@ -59,7 +59,7 @@ export function applyStyles(element, styles) {
     return;
   }
   for (const [property, value] of Object.entries(styles)) {
-    element.style.setProperty(property.replace(/[A-Z]/g, (char) => `-${char.toLowerCase()}`), value);
+    /** @type {HTMLElement | SVGElement} */ (element).style.setProperty(property.replace(/[A-Z]/g, (char) => `-${char.toLowerCase()}`), value);
   }
 }
 
@@ -70,7 +70,7 @@ export function applyStyles(element, styles) {
 function setStyleText(element, styleText) {
   const value = String(styleText || '').trim();
   if (value) {
-    element.style.cssText = value;
+    /** @type {HTMLElement | SVGElement} */ (element).style.cssText = value;
   } else {
     element.removeAttribute('style');
   }

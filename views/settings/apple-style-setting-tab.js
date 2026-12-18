@@ -39,8 +39,8 @@ import { confirmModalMethods } from './confirm-modal.js';
 
 class AppleStyleSettingTab extends PluginSettingTab {
   /**
-   * @param {AppLike} app
-   * @param {AppleStylePluginLike} plugin
+   * @param {import('obsidian').App} app
+   * @param {AppleStylePluginLike & import('obsidian').Plugin} plugin
    */
   constructor(app, plugin) {
     super(app, plugin);
@@ -90,7 +90,7 @@ class AppleStyleSettingTab extends PluginSettingTab {
    * a single declarative setting row, so returning an empty array is the
    * supported fallback that lets the host call display().
    *
-   * @returns {SettingDefinitionRenderLike[]}
+   * @returns {import('obsidian').SettingDefinitionItem[]}
    */
   getSettingDefinitions() {
     return [];

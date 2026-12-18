@@ -151,6 +151,7 @@ export function detectFrontmatterRange(lines) {
  * @returns {Record<string, string>}
  */
 export function parseFrontmatterFields(raw) {
+  /** @type {Record<string, string>} */
   const fields = {};
   const lines = raw.split(/\r?\n/);
   for (const line of lines) {

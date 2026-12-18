@@ -54,11 +54,11 @@ createAccountSelector(parent) {
 
   const section = parent.createEl('div', { cls: 'apple-setting-section wechat-account-selector' });
   section.createEl('label', { cls: 'apple-setting-label', text: '同步账号' });
-  const select = /** @type {ObsidianInputLike} */ (section.createEl('select', { cls: 'wechat-account-select' }));
+  const select = /** @type {HTMLSelectElement} */ (section.createEl('select', { cls: 'wechat-account-select' }));
   const defaultId = this.plugin.settings.defaultAccountId;
 
   for (const account of accounts) {
-    const option = /** @type {ObsidianInputLike} */ (select.createEl('option', {
+    const option = /** @type {HTMLOptionElement} */ (select.createEl('option', {
       value: account.id,
       text: account.id === defaultId ? `${account.name} (默认)` : account.name
     }));
@@ -150,7 +150,7 @@ resolveVaultPathToResourceSrc(vaultPath) {
 
   try {
     const file = this.app.vault.getAbstractFileByPath(normalized);
-    if (!file || typeof file.extension !== 'string') return null;
+    if (!file || typeof file !== 'object' || !('extension' in file) || typeof file.extension !== 'string') return null;
     return this.app.vault.getResourcePath(file);
   } catch {
     return null;

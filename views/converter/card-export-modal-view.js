@@ -252,7 +252,7 @@ renderCardExportForm(body) {
     const notice = body.createEl('div', { cls: 'icard-export-notice is-error' });
     notice.createEl('div', {
       cls: 'icard-export-notice-title',
-      text: collected?.reason === 'no-pages' ? '当前没有可导出的卡片页' : '尚未就绪，无法导出',
+      text: collected && 'reason' in collected && collected.reason === 'no-pages' ? '当前没有可导出的卡片页' : '尚未就绪，无法导出',
     });
     notice.createEl('div', {
       cls: 'icard-export-notice-desc',

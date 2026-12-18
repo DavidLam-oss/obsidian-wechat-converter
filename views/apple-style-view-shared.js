@@ -334,7 +334,7 @@ function normalizeWechatAccountPublishOptions(values = {}) {
 }
 
 /**
- * @param {{ isMobile?: boolean } | null | undefined} app
+ * @param {import('obsidian').App | { isMobile?: boolean } | null | undefined} app
  * @returns {boolean}
  */
 function isMobileClient(app) {

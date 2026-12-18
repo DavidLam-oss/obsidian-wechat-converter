@@ -43,9 +43,9 @@ export const FEATURED_WECHATSYNC_PLATFORM_ORDER = [
  * @typedef {{
  *   id: string,
  *   name: string,
- *   homepage: string,
- *   icon: string,
- *   capabilities: string[],
+ *   homepage?: string,
+ *   icon?: string,
+ *   capabilities?: string[],
  *   authStatus?: string,
  *   authKnown?: boolean,
  *   authenticated?: boolean,

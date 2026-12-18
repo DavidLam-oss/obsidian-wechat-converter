@@ -42,7 +42,7 @@
  */
 
 /**
- * @param {string} value
+ * @param {unknown} value
  * @returns {string}
  */
 export function normalizeCustomCssNotePath(value) {

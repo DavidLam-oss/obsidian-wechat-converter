@@ -17,7 +17,7 @@
 
 ## 依赖
 
-依赖 `project-types.js` 与 `project-view-contracts.d.ts` 中的全局类型。
+依赖 `project-types.js` 与 `project-view-contracts.d.ts` 中的全局类型，锚点使用宿主的 HTMLElement。
 
 ## 维护规则
 
@@ -92,15 +92,15 @@ interface AppleStyleViewContract {
     getVisibleAiLayoutSnapshot(state: AiLayoutStateLike | null): VisibleAiLayoutSnapshotLike;
     /**
      * @param {number} originalIndex
-     * @param {HTMLElement | ObsidianElementLike | null} [itemEl]
+     * @param {HTMLElement | null} [itemEl]
      */
-    queueAiLayoutRemovalAnchor(originalIndex: number, itemEl?: HTMLElement | ObsidianElementLike | null): void;
+    queueAiLayoutRemovalAnchor(originalIndex: number, itemEl?: HTMLElement | null): void;
     restoreAiLayoutPendingAnchor(): void;
     /**
      * @param {number} originalIndex
-     * @param {HTMLElement | ObsidianElementLike | null} [itemEl]
+     * @param {HTMLElement | null} [itemEl]
      */
-    removeAiLayoutBlock(originalIndex: number, itemEl?: HTMLElement | ObsidianElementLike | null): Promise<void>;
+    removeAiLayoutBlock(originalIndex: number, itemEl?: HTMLElement | null): Promise<void>;
     restoreRemovedAiLayoutBlocks(): Promise<void>;
     handleAiPrimaryAction(): Promise<void>;
     /**

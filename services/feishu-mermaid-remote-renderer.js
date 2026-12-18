@@ -31,7 +31,7 @@ import { getActiveWindowValue } from './dom-utils.js';
  * @typedef {(options: Record<string, unknown>) => Promise<unknown> | unknown} RequestUrlLike
  * @typedef {{ from: (bytes: Uint8Array) => { toString: (encoding: string) => string } }} BufferLike
  * @typedef {{ arrayBuffer?: () => Promise<unknown> | unknown, raw?: unknown, buffer?: unknown, status?: unknown, headers?: unknown }} ResponseLike
- * @typedef {{ requestUrl?: RequestUrlLike | null, endpoint?: string, timeoutMs?: number, maxImageBytes?: number }} KrokiRenderOptions
+ * @typedef {{ requestUrl?: RequestUrlLike | null, provider?: 'kroki', endpoint?: string, timeoutMs?: number, maxImageBytes?: number }} KrokiRenderOptions
  */
 
 const DEFAULT_KROKI_MERMAID_PNG_ENDPOINT = 'https://kroki.io/mermaid/png';

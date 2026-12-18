@@ -25,7 +25,7 @@
 - 保持现有 AppleStyleView 方法签名与 this 语义，业务规则优先委托 services/。
 */
 
-/* eslint-disable @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-argument -- reason: Obsidian view state and DOM helpers are dynamically composed across method groups */
+/* eslint-disable @typescript-eslint/no-unsafe-argument -- reason: Obsidian view state and DOM helpers are dynamically composed across method groups */
 
 import {
   toRecord,
@@ -56,18 +56,8 @@ import {
 /** @type {StickerPreviewMethodsContract & ThisType<AppleStyleViewContract>} */
 export const stickerPreviewMethods = {
 getStickerUiState(filePath) {
-  const selfRecord = toRecord(this);
-  if (!selfRecord.stickerUiStates) {
-    selfRecord.stickerUiStates = new Map();
-  }
-  const states = /** @type {Map<string, {
-   * order: string[],
-   * removedKeys: string[],
-   * manualItems: object[],
-   * undoItems: Array<{item:object,index:number,wasManual:boolean}>,
-   * imageListExpanded?: boolean,
-   * objectUrls: Set<string>
-   * }>} */ (selfRecord.stickerUiStates);
+  if (!this.stickerUiStates) this.stickerUiStates = new Map();
+  const states = this.stickerUiStates;
   const key = filePath || '';
   let state = states.get(key);
   if (!state) {
@@ -132,9 +122,9 @@ resolveStickerImageSrc(src, sourcePath) {
 
 async buildStickerData(options = {}) {
   const requestedSourcePath = typeof options.sourcePath === 'string' ? options.sourcePath : '';
-  const activeFile = requestedSourcePath
-    ? (this.app?.vault?.getAbstractFileByPath?.(requestedSourcePath) || this.getPublishContextFile())
-    : this.getPublishContextFile();
+  const requestedFile = requestedSourcePath && this.app?.vault?.getAbstractFileByPath?.(requestedSourcePath);
+  const activeFile = requestedFile && typeof requestedFile === 'object' && 'path' in requestedFile
+    ? /** @type {TFileLike} */ (requestedFile) : this.getPublishContextFile();
   const sourcePath = activeFile && typeof activeFile.path === 'string' ? activeFile.path : '';
 
   // 贴图模式不复用 convertCurrent 的文章渲染结果：直接读当前笔记，
@@ -241,7 +231,7 @@ async renderStickerPreview() {
   }
 
   const setIcon = getObsidianSetIcon();
-  /** @param {ObsidianElementLike} parent */
+  /** @param {HTMLElement} parent */
   const renderRestoreActions = (parent) => {
     if (uiState.undoItems.length === 0 && uiState.removedKeys.length === 0) return;
     const restoreRow = parent.createDiv({ cls: 'apple-sticker-restore-row' });
@@ -368,4 +358,4 @@ async renderStickerPreview() {
 ,
 };
 
-/* eslint-enable @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-argument -- reason: resume typed linting after the dynamic Obsidian sticker preview boundary */
+/* eslint-enable @typescript-eslint/no-unsafe-argument -- reason: resume typed linting after the dynamic Obsidian sticker preview boundary */

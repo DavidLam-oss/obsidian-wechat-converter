@@ -350,6 +350,7 @@ export async function uploadVideoMultipartCore({
  * @param {object} [options]
  * @param {string} [options.accountId='']
  * @param {Map<string, VideoCacheEntry>} [options.videoUploadCache]
+ * @param {(count: number) => void} [options.onVideoCount]
  * @param {(src: string) => Promise<Blob>} [options.srcToBlob]
  * @param {(failures: FailedVideoInfo[]) => void} [options.onVideoFailure]
  * @param {Function} [options.requestUrl] 可选请求执行器

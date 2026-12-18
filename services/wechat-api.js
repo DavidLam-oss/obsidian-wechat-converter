@@ -65,7 +65,7 @@ function toRecord(value) {
 
 /**
  * @param {unknown} value
- * @returns {AiLayoutStateLike | null}
+ * @returns {string}
  */
 
 function toOptionalText(value) {
@@ -74,7 +74,7 @@ function toOptionalText(value) {
 
 /**
  * @param {unknown} value
- * @returns {HTMLImageElement[]}
+ * @returns {number | undefined}
  */
 
 function toOptionalNumber(value) {
@@ -264,13 +264,11 @@ export class WechatAPI {
    * @returns {Promise<T>}
    */
   async requestWithRetry(operation, maxRetries = 3) {
-    /** @type {() => Promise<unknown>} */
-    const operationFn = operation;
     /** @type {unknown} */
     let lastError;
     for (let i = 0; i < maxRetries; i++) {
       try {
-        return await operationFn();
+        return await operation();
       } catch (error) {
         const readableError = toReadableError(error);
         lastError = error;
@@ -294,15 +292,13 @@ export class WechatAPI {
         // 45009: 接口调用频次达到上限 (日限额)
         if (readableError.message && (readableError.message.includes('45009') || readableError.message.includes('reach max api daily quota limit'))) {
             const fatalError = new Error('微信接口今日额度已用完 (45009)，请明天再试或切换账号。');
-            fatalError.isFatal = true;
-            throw fatalError;
+            throw Object.assign(fatalError, { isFatal: true });
         }
 
         // 45001: 素材数量达到上限或图片大小超限
         if (readableError.message && (readableError.message.includes('45001') || readableError.message.includes('media size out of limit'))) {
             const fatalError = new Error('微信上传失败 (45001)。可能原因：\n1. 素材库已满 - 请登录微信公众平台 -> 素材管理，删除旧图片释放空间\n2. 图片太大 - 请检查封面或正文图片是否过大');
-            fatalError.isFatal = true;
-            throw fatalError;
+            throw Object.assign(fatalError, { isFatal: true });
         }
 
         // 识别 Token 过期错误，直接失败，交由上层 actionWithTokenRetry 处理刷新
@@ -343,15 +339,13 @@ export class WechatAPI {
    * @returns {Promise<T>}
    */
   async actionWithTokenRetry(action) {
-    /** @type {(token: string) => Promise<unknown>} */
-    const actionFn = action;
     let retryCount = 0;
     const maxRetries = 1; // Token 过期只重试一次
 
     while (true) {
       try {
         const token = await this.getAccessToken();
-        return await actionFn(token);
+        return await action(token);
       } catch (error) {
         const readableError = toReadableError(error);
         // 检查是否是 Token 过期 (40001, 42001, 40014)
@@ -380,8 +374,7 @@ export class WechatAPI {
     const normalizedProxyUrl = String(proxyUrl || '');
     if (normalizedProxyUrl && !normalizedProxyUrl.toLowerCase().startsWith('https://')) {
       const error = new Error('Security Error: Insecure HTTP proxy blocked. Proxy URL must use HTTPS.');
-      error.isFatal = true; // 禁止重试
-      throw error;
+      throw Object.assign(error, { isFatal: true });
     }
   }
 

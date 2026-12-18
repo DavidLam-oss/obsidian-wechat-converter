@@ -51,6 +51,7 @@ const STICKER_TRANSFORM_LABELS = {
  */
 function getStickerCounterState(value, max, warningAt = Number.POSITIVE_INFINITY, min = 0) {
   const normalizedValue = Number.isFinite(value) ? Math.max(0, Number(value)) : 0;
+  /** @type {'normal'|'warning'|'error'} */
   let status = 'normal';
   if (normalizedValue < min || normalizedValue > max) status = 'error';
   else if (normalizedValue >= warningAt) status = 'warning';

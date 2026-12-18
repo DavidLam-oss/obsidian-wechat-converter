@@ -452,7 +452,7 @@ function normalizeRenderedDomPunctuation(root, options = {}) {
         if (!node || !node.nodeValue || !node.nodeValue.trim()) {
           return nodeFilter.FILTER_REJECT;
         }
-        return shouldSkipTextNode(node)
+        return shouldSkipTextNode(/** @type {Text} */ (node))
           ? nodeFilter.FILTER_REJECT
           : nodeFilter.FILTER_ACCEPT;
       },

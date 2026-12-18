@@ -113,12 +113,13 @@ export function normalizeConnectedClient(value) {
   const source = asRecord(value);
   const id = String(source.extensionInstanceId || '').trim();
   if (!id) return null;
+  /** @type {'connected' | 'disconnected'} */
   const status = source.status === 'connected' ? 'connected' : 'disconnected';
   const now = Date.now();
   const licenseSource = asRecord(source.license);
-  const licenseState = ['pro', 'free', 'unknown'].includes(licenseSource.state)
+  const licenseState = typeof licenseSource.state === 'string' && ['pro', 'free', 'unknown'].includes(licenseSource.state)
     ? licenseSource.state
-    : (source.capabilities?.proLicensed === true ? 'pro' : 'unknown');
+    : (asRecord(source.capabilities).proLicensed === true ? 'pro' : 'unknown');
   return {
     extensionInstanceId: id,
     browserName: typeof source.browserName === 'string' ? source.browserName : '',
@@ -193,6 +194,7 @@ export function normalizeWechatsyncPlatformId(value = '') {
   return id && id !== 'weixin' ? id : '';
 }
 
+/** @param {unknown} value */
 export function parseWechatsyncPlatformIds(value = []) {
   const rawIds = Array.isArray(value)
     ? value
@@ -295,9 +297,9 @@ function isProLicenseWithinStaleness(license, now = Date.now()) {
 export function resolveWechatSyncProLicense(settings = {}, now = Date.now()) {
   const normalized = normalizeMultiPlatformSyncSettings(settings);
   const clients = normalized.connectedClients || [];
-  /** @type {UnknownRecord | null} */
+  /** @type {ReturnType<typeof normalizeConnectedClient>} */
   let liveClient = null;
-  /** @type {UnknownRecord | null} */
+  /** @type {ReturnType<typeof normalizeConnectedClient>} */
   let cachedClient = null;
   for (const client of clients) {
     if (!isProLicenseWithinStaleness(client?.license, now)) continue;
@@ -548,6 +550,7 @@ export function applyWechatSyncPairingRegistryUpdate(settings = {}, registry = {
   };
 }
 
+/** @param {unknown} value */
 export function normalizeWechatSyncRecentTasks(value = []) {
   const tasks = Array.isArray(value) ? value : [];
   const seen = new Set();
@@ -570,7 +573,7 @@ export function normalizeWechatSyncRecentTasks(value = []) {
 
 export function normalizeMultiPlatformConnection(value = {}) {
   const source = asRecord(value);
-  const status = ['connected', 'failed', 'untested'].includes(source.status)
+  const status = typeof source.status === 'string' && ['connected', 'failed', 'untested'].includes(source.status)
     ? source.status
     : 'untested';
   return {

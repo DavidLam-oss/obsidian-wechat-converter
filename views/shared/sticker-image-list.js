@@ -26,13 +26,14 @@
 - 按钮必须保留文本化 aria-label，图标只承担视觉表达。
 */
 
-/* eslint-disable @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-return -- reason: shared renderer accepts dynamic Obsidian elements and source-specific image records */
+/* eslint-disable @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-member-access -- reason: shared renderer accepts dynamic Obsidian elements and source-specific image records */
 
 /**
- * @param {unknown[]} items
+ * @template Item
+ * @param {Item[]} items
  * @param {number} fromIndex
  * @param {number} toIndex
- * @returns {unknown[]}
+ * @returns {Item[]}
  */
 function moveStickerImageItem(items, fromIndex, toIndex) {
   const list = Array.isArray(items) ? [...items] : [];
@@ -53,12 +54,13 @@ function moveStickerImageItem(items, fromIndex, toIndex) {
 }
 
 /**
- * @param {ObsidianElementLike} container
+ * @template {{key:string,source:string,name?:string,displaySrc?:string}} Item
+ * @param {HTMLElement} container
  * @param {object} options
- * @param {Array<{key:string,source:string,name?:string,displaySrc?:string}>} options.items
- * @param {(item:object,index:number)=>string} [options.getDisplaySrc]
- * @param {(fromIndex:number,toIndex:number,item:object)=>void} [options.onMove]
- * @param {(item:object,index:number)=>void} [options.onRemove]
+ * @param {Item[]} [options.items]
+ * @param {(item:Item,index:number)=>string} [options.getDisplaySrc]
+ * @param {(fromIndex:number,toIndex:number,item:Item)=>void} [options.onMove]
+ * @param {(item:Item,index:number)=>void} [options.onRemove]
  * @param {(element:HTMLElement,icon:string)=>void} [options.setIcon]
  * @param {string} [options.emptyText]
  * @param {string} [options.focusKey]
@@ -66,7 +68,7 @@ function moveStickerImageItem(items, fromIndex, toIndex) {
  * @param {number} [options.columnCount]
  * @param {boolean} [options.expanded]
  * @param {(expanded:boolean)=>void} [options.onExpandedChange]
- * @returns {ObsidianElementLike}
+ * @returns {HTMLElement}
  */
 function renderStickerImageList(container, {
   items = [],
@@ -265,4 +267,4 @@ export {
   renderStickerImageList,
 };
 
-/* eslint-enable @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-return -- reason: resume typed linting after the shared sticker image renderer boundary */
+/* eslint-enable @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-member-access -- reason: resume typed linting after the shared sticker image renderer boundary */

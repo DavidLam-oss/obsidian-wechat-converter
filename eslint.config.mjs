@@ -1,7 +1,7 @@
 /*
 ## 核心功能
 
-定义仓库 ESLint 规则、扫描边界、Obsidian review 风险约束并接入上游 `eslint-plugin-obsidianmd` recommended 配置。
+定义仓库 ESLint 规则、扫描边界、Obsidian review 风险约束，校验并接入上游推荐配置。
 
 ## 输入
 
@@ -58,7 +58,7 @@ const typedParserOptions = {
 };
 
 const upstream = normalizePluginModule(/** @type {unknown} */ (obsidianmd));
-const upstreamRecommended = Array.isArray(upstream.configs?.recommended)
+const upstreamRecommended = isRecord(upstream.configs) && Array.isArray(upstream.configs.recommended)
   ? upstream.configs.recommended
   : [];
 

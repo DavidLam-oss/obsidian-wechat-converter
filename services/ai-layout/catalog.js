@@ -85,6 +85,7 @@ function normalizeAutoRecommendedColorPalette(value, fallback = AI_LAYOUT_DEFAUL
 
 /** @param {unknown} raw @param {unknown} fallback @returns {AiLayoutSelectionLike} */
 function normalizeLayoutSelection(raw = {}, fallback = {}) {
+  /** @type {AiLayoutSelectionLike & {layout?: unknown, family?: unknown, palette?: unknown, stylePack?: unknown}} */
   const candidate = (typeof raw === 'string')
     ? (AI_COLOR_PALETTES[raw]
       ? { colorPalette: raw }
@@ -105,6 +106,7 @@ function normalizeLayoutSelection(raw = {}, fallback = {}) {
 
 /** @param {unknown} raw @param {unknown} fallback @returns {AiLayoutSelectionLike} */
 function normalizeResolvedSelection(raw = {}, fallback = {}) {
+  /** @type {AiLayoutSelectionLike & {layout?: unknown, family?: unknown, palette?: unknown, stylePack?: unknown}} */
   const candidate = (typeof raw === 'string')
     ? (AI_COLOR_PALETTES[raw]
       ? { colorPalette: raw }

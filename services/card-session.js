@@ -72,7 +72,7 @@ import { createExportJobState } from './card-export-job.js';
  * 风格选完当场弹回、AI 生成的配图当场丢失（探针实测 changed=false 且值回默认）。
  * 从 EMPTY_COVER_FIELDS 派生可以保证「模型加字段 = 判定自动覆盖」。
  */
-const COVER_FIELD_KEYS = Object.keys(EMPTY_COVER_FIELDS);
+const COVER_FIELD_KEYS = /** @type {(keyof import('./card-cover-model.js').CardCoverFields)[]} */ (Object.keys(EMPTY_COVER_FIELDS));
 
 /** 快照缓存上限（§5.3：缓存只覆盖当前会话及有限近期版本） */
 export const MAX_RECENT_SNAPSHOTS = 5;
@@ -140,7 +140,7 @@ function toLayoutKey(versions) {
  * 冻结快照（plan/meta 深冻结；resources 引用挂快照生命周期）。
  * @typedef {{
  *   snapshotId: string, noteId: string, sourcePath: string, versions: CardVersionSet,
- *   layoutKey: string, plan: unknown, resources: import('./card-export-job.js').CardReleasableLike | null,
+ *   layoutKey: string, plan: unknown, resources: CardReleasableLike | null,
  *   meta: Record<string, unknown>, createdAt: number
  * }} CardSnapshotLike
  */
@@ -174,7 +174,7 @@ function toLayoutKey(versions) {
  *   getValidSelection(): { pageIds: string[], layoutKey: string } | null,
  *   beginExportJob(input: { snapshotId: string, pageIds: string[], scale: number }): { ok: boolean, reason?: string, job?: import('./card-export-job.js').CardExportJobView },
  *   shouldStartNextPage(jobId: string): boolean,
- *   recordPageResult(jobId: string, pageId: string, result: Omit<import('./card-export-job.js').CardExportPageResult, "snapshotId">): { applied: boolean },
+ *   recordPageResult(jobId: string, pageId: string, result: Omit<import('./card-export-job.js').CardExportPageResult, "snapshotId"|"pageId">): { applied: boolean },
  *   requestCancel(jobId: string): { applied: boolean },
  *   lifecycleCancel(): void,
  *   completeExport(jobId: string, result: { status: "completed"|"partial"|"failed"|"canceled", summary?: string }): { applied: boolean },
@@ -345,7 +345,7 @@ export function createNoteCardSession(options = {}) {
       const current = this.getCoverFields();
       const merged = normalizeCoverFields(partial, current);
       const changed = COVER_FIELD_KEYS.some((key) =>
-        /** @type {Record<string, string>} */ (merged)[key] !== /** @type {Record<string, string>} */ (current)[key]);
+        merged[key] !== current[key]);
       if (changed) {
         coverOverride = merged;
         bump("config");
@@ -363,7 +363,7 @@ export function createNoteCardSession(options = {}) {
       coverOverride = null;
       const next = this.getCoverFields();
       const changed = COVER_FIELD_KEYS.some((key) =>
-        /** @type {Record<string, string>} */ (next)[key] !== /** @type {Record<string, string>} */ (current)[key]);
+        next[key] !== current[key]);
       if (changed) bump("config");
       return { changed, fields: next };
     },
@@ -552,7 +552,7 @@ export function createNoteCardSession(options = {}) {
      * 记录单页结果：running/canceling 均接受（§6.2「写入已启动后取消仍计入已保存」）。
      * @param {string} jobId
      * @param {string} pageId
-     * @param {Omit<import('./card-export-job.js').CardExportPageResult, "snapshotId">} result
+     * @param {Omit<import('./card-export-job.js').CardExportPageResult, "snapshotId"|"pageId">} result
      * @returns {{ applied: boolean }}
      */
     recordPageResult(jobId, pageId, result) {

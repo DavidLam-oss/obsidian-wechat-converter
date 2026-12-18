@@ -26,7 +26,6 @@
 - 超过平台上限时优先从尾部裁掉正文自动项，保留手动项相对顺序。
 */
 
-/* eslint-disable @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-argument, @typescript-eslint/no-unsafe-return -- reason: runtime guards normalize legacy and cross-source image records before use */
 
 import { normalizeImageKey } from './markdown-cleaner.js';
 
@@ -48,11 +47,12 @@ const STICKER_IMAGE_SOURCES = new Set(['body', 'upload', 'material', 'render']);
 /**
  * 读取兼容字符串路径。Blob 与纯素材 media_id 不会伪造路径。
  *
- * @param {StickerImageItem|unknown} item
+ * @param {unknown} value
  * @returns {string}
  */
-function getStickerImageItemSrc(item) {
-  if (!item || typeof item !== 'object') return '';
+function getStickerImageItemSrc(value) {
+  if (!value || typeof value !== 'object') return '';
+  const item = /** @type {Partial<StickerImageItem>} */ (value);
   if (typeof item.displaySrc === 'string' && item.displaySrc.trim()) {
     return item.displaySrc.trim();
   }
@@ -68,14 +68,14 @@ function getStickerImageItemSrc(item) {
  */
 function isStickerImageItem(item) {
   if (!item || typeof item !== 'object') return false;
-  if (!STICKER_IMAGE_SOURCES.has(item.source)) return false;
-  if (typeof item.key !== 'string' || !item.key.trim()) return false;
-  const ref = item.uploadRef;
-  if (!ref || typeof ref !== 'object') return false;
-  if (ref.kind === 'src') return typeof ref.src === 'string' && Boolean(ref.src.trim());
-  if (ref.kind === 'blob') return Boolean(ref.blob);
+  if (!('source' in item) || typeof item.source !== 'string' || !STICKER_IMAGE_SOURCES.has(item.source)) return false;
+  if (!('key' in item) || typeof item.key !== 'string' || !item.key.trim()) return false;
+  const ref = 'uploadRef' in item ? item.uploadRef : null;
+  if (!ref || typeof ref !== 'object' || !('kind' in ref)) return false;
+  if (ref.kind === 'src') return 'src' in ref && typeof ref.src === 'string' && Boolean(ref.src.trim());
+  if (ref.kind === 'blob') return 'blob' in ref && Boolean(ref.blob);
   if (ref.kind === 'media') {
-    return typeof ref.mediaId === 'string'
+    return 'mediaId' in ref && 'accountId' in ref && typeof ref.mediaId === 'string'
       && Boolean(ref.mediaId.trim())
       && typeof ref.accountId === 'string'
       && Boolean(ref.accountId.trim());
@@ -186,7 +186,7 @@ function createMaterialStickerImageItem({ mediaId, accountId, displaySrc = '', n
  * @returns {string}
  */
 function resolveStickerOrderKey(value, available) {
-  if (value && typeof value === 'object' && typeof value.key === 'string') {
+  if (value && typeof value === 'object' && 'key' in value && typeof value.key === 'string') {
     return value.key.trim();
   }
   if (typeof value !== 'string' || !value.trim()) return '';
@@ -282,5 +282,3 @@ export {
   reconcileStickerImageItems,
   resolveStickerOrderKey,
 };
-
-/* eslint-enable @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-argument, @typescript-eslint/no-unsafe-return -- reason: resume typed linting after sticker image record normalization */

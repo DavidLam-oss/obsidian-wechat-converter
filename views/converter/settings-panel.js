@@ -198,12 +198,12 @@ createSettingsPanel(container) {
       themes.forEach(t => {
         const btn = grid.createEl('button', {
           cls: `apple-btn-theme ${this.plugin.settings.theme === t.value ? 'active' : ''}`,
-          text: t.label,
+          text: String(t.label),
         });
-        btn.dataset.value = t.value;
+        btn.dataset.value = String(t.value);
         btn.addEventListener('click', () => {
           this.theme?.update({ customThemeConfig: null });
-          this.onThemeChange(t.value, grid);
+          this.onThemeChange(String(t.value), grid);
         });
       });
       /** @type {Array<import('../../services/theme-token-validator.js').CustomThemeToken>} */
@@ -230,13 +230,13 @@ createSettingsPanel(container) {
 
   // === 字体选择 ===
   this.createSection(targetArea, '字体', (section) => {
-    const select = /** @type {ObsidianInputLike} */ (section.createEl('select', { cls: 'apple-select' }));
+    const select = /** @type {HTMLSelectElement} */ (section.createEl('select', { cls: 'apple-select' }));
     [
       { value: 'sans-serif', label: '无衬线' },
       { value: 'serif', label: '衬线' },
       { value: 'monospace', label: '等宽' },
     ].forEach(opt => {
-      const option = /** @type {ObsidianInputLike} */ (select.createEl('option', { value: opt.value, text: opt.label }));
+      const option = /** @type {HTMLOptionElement} */ (select.createEl('option', { value: opt.value, text: opt.label }));
       if (this.plugin.settings.fontFamily === opt.value) option.selected = true;
     });
     select.addEventListener('change', (e) => this.onFontFamilyChange(getEventTargetValue(e, this.plugin.settings.fontFamily)));
@@ -258,7 +258,7 @@ createSettingsPanel(container) {
         cls: `apple-btn-size ${this.plugin.settings.fontSize === s.value ? 'active' : ''}`,
         text: s.label,
       });
-      btn.dataset.value = s.value;
+      btn.dataset.value = String(s.value);
       btn.addEventListener('click', () => this.onFontSizeChange(s.value, grid));
     });
   });
@@ -277,21 +277,21 @@ createSettingsPanel(container) {
     const mobile = isMobileClient(this.app);
     const container = section.createEl('div', {
       cls: 'apple-slider-container',
-      style: 'width: 100%; display: flex; align-items: center; gap: 10px;'
     });
+    container.setCssStyles({ width: '100%', display: 'flex', alignItems: 'center', gap: '10px' });
 
-    const slider = /** @type {ObsidianInputLike} */ (container.createEl('input', {
+    const slider = /** @type {HTMLInputElement} */ (container.createEl('input', {
       type: 'range',
       cls: 'apple-slider',
       attr: { min: 0, max: mobile ? 36 : 40, step: 1 }
     }));
-    slider.value = this.plugin.settings.sidePadding;
+    slider.value = String(this.plugin.settings.sidePadding);
     slider.setCssStyles({ flex: '1' });
 
     const valueLabel = container.createEl('span', {
       text: `${this.plugin.settings.sidePadding}px`,
-      style: 'font-size: 12px; color: var(--apple-secondary); min-width: 32px; text-align: right;'
     });
+    valueLabel.setCssStyles({ fontSize: '12px', color: 'var(--apple-secondary)', minWidth: '32px', textAlign: 'right' });
 
     slider.addEventListener('input', (e) => {
       const val = parseInt(getEventTargetValue(e, String(this.plugin.settings.sidePadding)), 10);
@@ -346,10 +346,10 @@ createSettingsPanel(container) {
     this.createSection(spacingArea, label, (section) => {
       const container = section.createEl('div', {
         cls: 'apple-slider-container',
-        style: 'width: 100%; display: flex; align-items: center; gap: 10px;'
       });
+      container.setCssStyles({ width: '100%', display: 'flex', alignItems: 'center', gap: '10px' });
 
-      const slider = /** @type {ObsidianInputLike} */ (container.createEl('input', {
+      const slider = /** @type {HTMLInputElement} */ (container.createEl('input', {
         type: 'range',
         cls: 'apple-slider',
         attr: { min: String(min), max: String(max), step: String(step) }
@@ -360,8 +360,8 @@ createSettingsPanel(container) {
 
       const valueLabel = container.createEl('span', {
         text: this.formatSpacingValue(initial),
-        style: 'font-size: 12px; color: var(--apple-secondary); min-width: 32px; text-align: right;'
       });
+      valueLabel.setCssStyles({ fontSize: '12px', color: 'var(--apple-secondary)', minWidth: '32px', textAlign: 'right' });
 
       // 记录引用，供 refreshSpacingSliders() 切主题后刷新显示。
       this.spacingSliderRefs.push({ slider, valueLabel, getEffective });
@@ -414,12 +414,12 @@ createSettingsPanel(container) {
 
   // === 引用样式 ===
   const quoteStyleSection = this.createSection(advancedArea, '引用样式', (section) => {
-    const select = /** @type {ObsidianInputLike} */ (section.createEl('select', { cls: 'apple-select' }));
+    const select = /** @type {HTMLSelectElement} */ (section.createEl('select', { cls: 'apple-select' }));
     [
       { value: 'theme', label: '经典主题色' },
       { value: 'neutral', label: '中性灰（推荐）' },
     ].forEach((opt) => {
-      const option = /** @type {ObsidianInputLike} */ (select.createEl('option', { value: opt.value, text: opt.label }));
+      const option = /** @type {HTMLOptionElement} */ (select.createEl('option', { value: opt.value, text: opt.label }));
       if (this.plugin.settings.quoteCalloutStyleMode === opt.value) option.selected = true;
     });
     select.addEventListener('change', (e) => this.onQuoteCalloutStyleModeChange(getEventTargetValue(e, this.plugin.settings.quoteCalloutStyleMode)));
@@ -436,7 +436,7 @@ createSettingsPanel(container) {
     const row = section.createEl('div', { cls: 'apple-settings-inline-row' });
 
     const toggle = row.createEl('label', { cls: 'apple-toggle' });
-    const checkbox = /** @type {ObsidianInputLike} */ (toggle.createEl('input', { type: 'checkbox', cls: 'apple-toggle-input' }));
+    const checkbox = /** @type {HTMLInputElement} */ (toggle.createEl('input', { type: 'checkbox', cls: 'apple-toggle-input' }));
     checkbox.checked = this.plugin.settings.coloredHeader;
     toggle.createEl('span', { cls: 'apple-toggle-slider' });
 
@@ -463,7 +463,7 @@ createSettingsPanel(container) {
   const justifySection = this.createSection(advancedArea, '两端对齐', (section) => {
     const row = section.createEl('div', { cls: 'apple-settings-inline-row' });
     const toggle = row.createEl('label', { cls: 'apple-toggle' });
-    const checkbox = /** @type {ObsidianInputLike} */ (toggle.createEl('input', { type: 'checkbox', cls: 'apple-toggle-input' }));
+    const checkbox = /** @type {HTMLInputElement} */ (toggle.createEl('input', { type: 'checkbox', cls: 'apple-toggle-input' }));
     // 缺键（旧数据）→ 视为开启，与默认值 / 归一化口径一致，避免开关显示与
     // 实际渲染不一致（主题侧同样是「只有显式 false 才关闭」）
     checkbox.checked = this.plugin.settings.justifyText !== false;
@@ -487,7 +487,7 @@ createSettingsPanel(container) {
   const punctuationSection = this.createSection(advancedArea, '正文标点标准化', (section) => {
     const row = section.createEl('div', { cls: 'apple-settings-inline-row' });
     const toggle = row.createEl('label', { cls: 'apple-toggle' });
-    const checkbox = /** @type {ObsidianInputLike} */ (toggle.createEl('input', { type: 'checkbox', cls: 'apple-toggle-input' }));
+    const checkbox = /** @type {HTMLInputElement} */ (toggle.createEl('input', { type: 'checkbox', cls: 'apple-toggle-input' }));
     checkbox.checked = this.plugin.settings.normalizeChinesePunctuation === true;
     toggle.createEl('span', { cls: 'apple-toggle-slider' });
 
@@ -508,7 +508,7 @@ createSettingsPanel(container) {
   const macCodeSection = this.createSection(advancedArea, 'Mac 风格代码块', (section) => {
     const row = section.createEl('div', { cls: 'apple-settings-inline-row' });
     const toggle = row.createEl('label', { cls: 'apple-toggle' });
-    const checkbox = /** @type {ObsidianInputLike} */ (toggle.createEl('input', { type: 'checkbox', cls: 'apple-toggle-input' }));
+    const checkbox = /** @type {HTMLInputElement} */ (toggle.createEl('input', { type: 'checkbox', cls: 'apple-toggle-input' }));
     checkbox.checked = this.plugin.settings.macCodeBlock;
     toggle.createEl('span', { cls: 'apple-toggle-slider' });
     checkbox.addEventListener('change', () => this.onMacCodeBlockChange(checkbox.checked));
@@ -519,7 +519,7 @@ createSettingsPanel(container) {
   const codeLineNumberSection = this.createSection(advancedArea, '显示代码行号', (section) => {
     const row = section.createEl('div', { cls: 'apple-settings-inline-row' });
     const toggle = row.createEl('label', { cls: 'apple-toggle' });
-    const checkbox = /** @type {ObsidianInputLike} */ (toggle.createEl('input', { type: 'checkbox', cls: 'apple-toggle-input' }));
+    const checkbox = /** @type {HTMLInputElement} */ (toggle.createEl('input', { type: 'checkbox', cls: 'apple-toggle-input' }));
     checkbox.checked = this.plugin.settings.codeLineNumber;
     toggle.createEl('span', { cls: 'apple-toggle-slider' });
     checkbox.addEventListener('change', () => this.onCodeLineNumberChange(checkbox.checked));
@@ -530,7 +530,7 @@ createSettingsPanel(container) {
   const captionSection = this.createSection(advancedArea, '显示图片说明文字', (section) => {
     const row = section.createEl('div', { cls: 'apple-settings-inline-row' });
     const toggle = row.createEl('label', { cls: 'apple-toggle' });
-    const checkbox = /** @type {ObsidianInputLike} */ (toggle.createEl('input', { type: 'checkbox', cls: 'apple-toggle-input' }));
+    const checkbox = /** @type {HTMLInputElement} */ (toggle.createEl('input', { type: 'checkbox', cls: 'apple-toggle-input' }));
     checkbox.checked = this.plugin.settings.showImageCaption;
     toggle.createEl('span', { cls: 'apple-toggle-slider' });
 
@@ -557,7 +557,7 @@ createSettingsPanel(container) {
   const engagementCardSection = this.createSection(advancedArea, '文章末尾互动三连卡', (section) => {
     const row = section.createEl('div', { cls: 'apple-settings-inline-row' });
     const toggle = row.createEl('label', { cls: 'apple-toggle' });
-    const checkbox = /** @type {ObsidianInputLike} */ (toggle.createEl('input', { type: 'checkbox', cls: 'apple-toggle-input' }));
+    const checkbox = /** @type {HTMLInputElement} */ (toggle.createEl('input', { type: 'checkbox', cls: 'apple-toggle-input' }));
     checkbox.checked = !!this.plugin.settings.enableEngagementCard;
     toggle.createEl('span', { cls: 'apple-toggle-slider' });
 
@@ -670,7 +670,7 @@ createSection(parent, label, builder) {
 
 getEffectiveLineHeight() {
   const configured = this.plugin.settings.lineHeight;
-  if (configured !== null && configured !== undefined) return configured;
+  if (typeof configured === 'number') return configured;
   const cfg = this.getThemeConfigSafe();
   return cfg ? cfg.lineHeight : 1.8;
 }
@@ -678,7 +678,7 @@ getEffectiveLineHeight() {
 
 getEffectiveParagraphGap() {
   const configured = this.plugin.settings.paragraphGap;
-  if (configured !== null && configured !== undefined) return configured;
+  if (typeof configured === 'number') return configured;
   const cfg = this.getThemeConfigSafe();
   return cfg ? cfg.paragraphGap : 18;
 }
@@ -686,7 +686,7 @@ getEffectiveParagraphGap() {
 
 getEffectiveLetterSpacing() {
   const configured = this.plugin.settings.letterSpacing;
-  if (configured !== null && configured !== undefined) return configured;
+  if (typeof configured === 'number') return configured;
   const cfg = /** @type {{ letterSpacing?: unknown } | null} */ (this.getThemeConfigSafe());
   return typeof cfg?.letterSpacing === 'number' ? cfg.letterSpacing : 0;
 }

@@ -5,7 +5,7 @@
 
 ## 输入
 
-接收本地资源路径、DOM 节点、图片字节、渲染选项和上传上下文。
+接收横滑类型、选区和可选的语言配置读取接口。
 
 ## 输出
 
@@ -48,13 +48,14 @@ const IMAGE_SWIPE_COMMAND_COPY = {
 };
 
 /**
- * @param {AppLike | null} [app=null]
+ * @param {{ vault: Pick<VaultLike, 'getConfig'> | import('obsidian').Vault } | null} [app=null]
  * @returns {string}
  */
 function getObsidianLocale(app = null) {
+  const vault = app?.vault && 'getConfig' in app.vault ? app.vault : null;
   const candidates = [
-    app?.vault?.getConfig?.('language'),
-    app?.vault?.getConfig?.('locale'),
+    vault?.getConfig?.('language'),
+    vault?.getConfig?.('locale'),
     typeof navigator !== 'undefined' ? navigator.language : '',
   ];
 
@@ -62,7 +63,7 @@ function getObsidianLocale(app = null) {
 }
 
 /**
- * @param {AppLike | null} [app=null]
+ * @param {{ vault: Pick<VaultLike, 'getConfig'> | import('obsidian').Vault } | null} [app=null]
  * @returns {boolean}
  */
 function isChineseObsidianLocale(app = null) {
@@ -71,7 +72,7 @@ function isChineseObsidianLocale(app = null) {
 }
 
 /**
- * @param {AppLike | null} [app=null]
+ * @param {{ vault: Pick<VaultLike, 'getConfig'> | import('obsidian').Vault } | null} [app=null]
  * @param {string} [type='image-swipe']
  * @returns {{ name: string, title: string, placeholder: string[], notice: string }}
  */
@@ -98,7 +99,7 @@ function quoteLinesForImageSwipeCallout(text) {
 /**
  * @param {string} [type]
  * @param {string} [selectedText]
- * @param {AppLike | null} [app]
+ * @param {{ vault: Pick<VaultLike, 'getConfig'> | import('obsidian').Vault } | null} [app]
  * @returns {string}
  */
 function createImageSwipeCalloutMarkdown(type = 'image-swipe', selectedText = '', app = null) {

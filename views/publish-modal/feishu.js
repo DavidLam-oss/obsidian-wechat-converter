@@ -46,7 +46,7 @@ import {
 } from '../../services/feishu-settings.js';
 
 /**
- * @param {unknown} Notice
+ * @param {typeof import('obsidian').Notice | undefined} Notice
  * @param {string} message
  * @param {number} [duration]
  * @returns {any}
@@ -162,7 +162,7 @@ function scrollFeishuResultIntoView(scrollEl, requestFrame) {
  * Renders the Feishu publish tab content.
  * @param {any} view AppleStyleView instance
  * @param {any} modal Obsidian Modal instance
- * @param {HTMLDivElement} containerEl The container to render the tab content inside
+ * @param {HTMLElement} containerEl The container to render the tab content inside
  * @param {object} [options={}] Injected options
  */
 function renderFeishuPublishTab(view, modal, containerEl, options = {}) {

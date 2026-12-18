@@ -57,8 +57,8 @@ const JPEG_QUALITY = 0.9;
  *   naturalHeight?: number,
  *   width?: number,
  *   height?: number,
- *   onload: (() => void) | null,
- *   onerror: (() => void) | null,
+ *   onload: HTMLImageElement['onload'],
+ *   onerror: HTMLImageElement['onerror'],
  *   src: string,
  * }} WebpImageLike
  * @typedef {new () => WebpImageLike} WebpImageConstructor

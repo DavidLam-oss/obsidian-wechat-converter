@@ -341,6 +341,8 @@ prepareCardExportResources(input) {
  *   pageId: string, ordinal: number, settings: Record<string, unknown>,
  *   markdown: string, sourcePath: string, scale: number,
  *   resources: { ensure(): Promise<import('../../services/card-resources.js').CardResourceSnapshot> },
+ *   signal?: AbortSignal,
+ *   coverFields?: import('../../services/card-cover-model.js').CardCoverFields | null,
  *   isCanceled?: () => boolean,
  * }} input
  */
@@ -456,7 +458,7 @@ collectCardExportInput(options = {}) {
     })
     .filter((p) => p.pageId === 'cover' || (Number.isFinite(p.ordinal) && p.ordinal >= 1));
 
-  const scale = CARD_EXPORT_SCALES.includes(Number(options.scale))
+  const scale = CARD_EXPORT_SCALES.some((value) => value === Number(options.scale))
     ? Number(options.scale)
     : DEFAULT_CARD_EXPORT_SCALE;
 

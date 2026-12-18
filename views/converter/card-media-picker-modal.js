@@ -26,7 +26,7 @@ let lastActiveTabId = 'note';
  * @param {any} options.view AppleStyleView 实例
  * @param {string} [options.sourcePathKey] 发起时的笔记标识
  * @param {string} [options.initialTab] 初始 Tab ID ('note' | 'ai' | 'unsplash')
- * @param {(result: { dataUrl: string, source: string }) => void} options.onSelect 选定图片后的回调
+ * @param {(result: { dataUrl: string, source: string, coverMode?: string }) => void} options.onSelect 选定图片后的回调
  */
 export function showCardMediaPickerModal({ view, sourcePathKey, initialTab, onSelect }) {
   const modal = createObsidianModal(view.app);

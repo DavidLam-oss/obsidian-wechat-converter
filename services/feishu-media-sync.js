@@ -25,7 +25,7 @@
 - 保持职责边界清晰，跨层行为优先通过既有服务、视图或测试 helper 协作。
 */
 
-/* eslint-disable @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-argument -- reason: JS module integrates dynamic Feishu block responses and Obsidian file objects */
+/* eslint-disable @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-call -- reason: JS module integrates dynamic Feishu block responses and Obsidian file objects */
 // services/feishu-media-sync.js
 //
 // Feishu docx image replacement adapter. It consumes prepared local image
@@ -37,6 +37,7 @@ import { getActiveWindow, getActiveWindowValue } from './dom-utils.js';
  * @typedef {{ originalSrc: string, path: string, fileName: string, isRemote: boolean, sizeHint?: { width: number, height: number | null } | null }} FeishuMarkdownImageLike
  * @typedef {{ id: string, filename: string, mimeType: string, base64?: string, source?: { vaultRelativePath?: string, originalSrc?: string, placeholderSrc?: string } }} FeishuLocalImageAssetLike
  * @typedef {{ uploaded: number, skipped: number, failed: number, details: Array<{ filename: string, status: string, reason: string }> }} FeishuImageSummary
+ * @typedef {(options: import('obsidian').RequestUrlParam) => Promise<{status?: number, arrayBuffer?: ArrayBuffer, raw?: unknown, buffer?: unknown, headers?: Record<string,string>}>} FeishuImageRequest
  */
 
 /**
@@ -232,10 +233,10 @@ function decodeBase64ImageBytes(base64) {
 }
 
 /**
- * @returns {(((options: Record<string, unknown>) => Promise<unknown>) | null)}
+ * @returns {FeishuImageRequest | null}
  */
 function getRequestUrlImplementation() {
-  const obsidianApi = getActiveWindowValue('obsidian');
+  const obsidianApi = /** @type {Pick<typeof import('obsidian'), 'requestUrl'> | undefined} */ (getActiveWindowValue('obsidian'));
   const requestUrl = obsidianApi && typeof obsidianApi.requestUrl === 'function'
     ? obsidianApi.requestUrl
     : null;
@@ -271,7 +272,7 @@ function readDataUrlImageBytes(dataUrl) {
 
 /**
  * @param {FeishuMarkdownImageLike} image
- * @param {((options: Record<string, unknown>) => Promise<unknown>) | null | undefined} requestUrl
+ * @param {FeishuImageRequest | null | undefined} requestUrl
  * @returns {Promise<{ bytes: Uint8Array, mimeType: string }>}
  */
 async function readRemoteImageBytes(image, requestUrl) {
@@ -348,7 +349,7 @@ function getErrorMessage(error) {
 }
 
 /**
- * @param {unknown} app
+ * @param {import('obsidian').App} app
  * @param {FeishuLocalImageAssetLike} asset
  * @returns {Promise<Uint8Array>}
  */
@@ -358,7 +359,7 @@ async function readAssetBytes(app, asset) {
     ? app.vault.getAbstractFileByPath(vaultRelativePath)
     : null;
   if (file) {
-    return toUint8Array(await app.vault.readBinary(file));
+    return toUint8Array(await app.vault.readBinary(/** @type {import('obsidian').TFile} */ (file)));
   }
 
   if (asset?.base64) {
@@ -387,12 +388,12 @@ function findLocalAssetForImage(image, assets) {
 
 /**
  * @param {{
- *   app: unknown,
+ *   app: import('obsidian').App,
  *   client: { getDocumentBlocks: Function, uploadImageMaterialBytes: Function, updateBlock: Function },
  *   docToken: string,
  *   images: FeishuMarkdownImageLike[],
  *   assets: FeishuLocalImageAssetLike[],
- *   requestUrl?: ((options: Record<string, unknown>) => Promise<unknown>) | null,
+ *   requestUrl?: FeishuImageRequest | null,
  *   includeRemoteImages?: boolean,
  *   onProgress?: Function,
  * }} params
@@ -464,4 +465,4 @@ export {
   replaceFeishuImageBlocks,
 };
 
-/* eslint-enable @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-argument -- reason: resume typed linting after Feishu media adapter boundary */
+/* eslint-enable @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-call -- reason: resume typed linting after Feishu media adapter boundary */

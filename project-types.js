@@ -27,27 +27,16 @@
 
 /**
  * @typedef {{ cls?: string, text?: string, value?: string | number, type?: string, href?: string, title?: string, placeholder?: string, checked?: boolean, style?: string, attr?: Record<string, unknown> }} ElementCreateOptionsLike
- * @typedef {HTMLElement & {
- *   createEl: (tag: string, options?: ElementCreateOptionsLike) => ObsidianElementLike,
- *   createDiv: (options?: ElementCreateOptionsLike) => ObsidianElementLike,
- *   createSpan: (options?: ElementCreateOptionsLike) => ObsidianElementLike,
- *   empty: () => void,
- *   addClass: (className: string) => void,
- *   removeClass: (className: string) => void,
- *   toggleClass: (className: string, enabled: boolean) => void,
- *   setCssStyles?: (styles: Record<string, string | number>) => void,
- *   setText?: (text: string) => void,
- *   appendText?: (text: string) => void
- * }} ObsidianElementLike
- * @typedef {ObsidianElementLike & { value: string, checked: boolean, disabled: boolean, selected: boolean }} ObsidianInputLike
+ * @typedef {HTMLElement} ObsidianElementLike
+ * @typedef {HTMLInputElement} ObsidianInputLike
  * @typedef {{ base64?: string, mimeType?: string }} WechatsyncAssetLike
  * @typedef {{ getValue?: () => string, getSelection?: () => string, replaceSelection?: (value: string) => void }} EditorLike
  * @typedef {{ path?: string, name?: string, basename?: string }} TFileLike
- * @typedef {{ file?: TFileLike | null, editor?: EditorLike, contentEl: ObsidianElementLike, getViewType?: () => string }} MarkdownViewLike
+ * @typedef {import('./services/markdown-source.js').MarkdownViewLike & { file?: TFileLike | null, editor?: EditorLike, contentEl?: HTMLElement }} MarkdownViewLike
  * @typedef {{ type?: string, state?: Record<string, unknown>, icon?: string, title?: string, active?: boolean }} ViewStateLike
- * @typedef {{ open?: () => void, view?: unknown, getViewState?: () => ViewStateLike, setViewState?: (state: ViewStateLike) => Promise<void> }} LeafLike
- * @typedef {{ on: (name: string, callback: (...args: unknown[]) => unknown) => unknown, getActiveViewOfType: (viewType: unknown) => MarkdownViewLike | null, getActiveFile?: () => TFileLike | null, getLeavesOfType: (viewType: string) => LeafLike[], getRightLeaf: (split?: boolean) => LeafLike | null, getLeaf?: (type?: string | boolean) => LeafLike | null, onLayoutReady: (callback: () => void) => void, revealLeaf?: (leaf: unknown) => Promise<void>, setActiveLeaf?: (leaf: unknown, options?: Record<string, unknown>) => void }} WorkspaceLike
- * @typedef {{ adapter?: unknown, configDir?: string, on?: (name: string, callback: (...args: unknown[]) => unknown) => unknown, getConfig?: (key: string) => unknown, getAbstractFileByPath?: (path: string) => unknown, getResourcePath?: (file: unknown) => string, trash?: (file: unknown, useSystemTrash?: boolean) => Promise<void>, delete?: (file: unknown, force?: boolean) => Promise<void>, read?: (file: unknown) => Promise<string>, readBinary?: (file: unknown) => Promise<unknown>, modify?: (file: unknown, data: string) => Promise<void> }} VaultLike
+ * @typedef {{ view?: unknown, getViewState?: () => ViewStateLike, setViewState?: (state: ViewStateLike) => Promise<void> }} LeafLike
+ * @typedef {{ on: (name: string, callback: (...args: unknown[]) => unknown) => unknown, getActiveViewOfType: (viewType: typeof import('obsidian').MarkdownView) => MarkdownViewLike | null, getActiveFile?: () => TFileLike | null, getLeavesOfType: (viewType: string) => LeafLike[], getRightLeaf: (split?: boolean) => LeafLike | null, getLeaf?: (type?: string | boolean) => LeafLike | null, onLayoutReady: (callback: () => void) => void, revealLeaf?: (leaf: unknown) => Promise<void>, setActiveLeaf?: (leaf: unknown, options?: Record<string, unknown>) => void }} WorkspaceLike
+ * @typedef {{ adapter?: unknown, configDir?: string, on?: (name: string, callback: (...args: unknown[]) => unknown) => unknown, getConfig?: (key: string) => unknown, getAbstractFileByPath?: (path: string) => unknown, getResourcePath?: (file: unknown) => string, trash?: (file: unknown, useSystemTrash?: boolean) => Promise<void>, delete?: (file: unknown, force?: boolean) => Promise<void>, read: (file: unknown) => Promise<string>, readBinary?: (file: unknown) => Promise<ArrayBuffer>, modify?: (file: unknown, data: string) => Promise<void> }} VaultLike
  * @typedef {{ processFrontMatter?: (file: unknown, callback: (frontmatter: Record<string, unknown>) => void) => Promise<void> }} FileManagerLike
  * @typedef {{ getFileCache?: (file: unknown) => { frontmatter?: Record<string, unknown> } | null, getFirstLinkpathDest?: (linkpath: string, sourcePath: string) => unknown }} MetadataCacheLike
  * @typedef {{ activeTab?: Record<string, unknown>, open?: () => void, openTabById?: (id: string) => void }} AppSettingLike
@@ -79,7 +68,7 @@
  * @typedef {{ id?: string, platform?: string, name?: string, status?: string, success?: boolean, url?: string, error?: string, message?: string, [key: string]: unknown }} WechatsyncPlatformResultLike
  * @typedef {{ found?: boolean, title?: string, platforms?: WechatsyncPlatformResultLike[], [key: string]: unknown }} WechatsyncTaskSnapshotLike
  * @typedef {{ skippedPlatforms?: unknown[], publishedPlatforms?: unknown[], platforms?: unknown[], quotaBlocked?: boolean, reason?: string, message?: string, [key: string]: unknown }} WechatsyncQuotaResultLike
- * @typedef {{ start: () => Promise<unknown>, stop?: () => Promise<void>, waitForConnection?: (timeoutMs?: number) => Promise<unknown>, openSyncTask?: (taskId: string, options?: Record<string, unknown>) => Promise<Record<string, unknown>>, getSyncTaskLink?: (taskId: string, options?: Record<string, unknown>) => Promise<Record<string, unknown>>, getSyncTask?: (taskId: string, options?: Record<string, unknown>) => Promise<WechatsyncTaskSnapshotLike | Record<string, unknown>> }} WechatSyncBridgeServiceLike
+ * @typedef {ReturnType<typeof import('./services/wechatsync-bridge.js').createWechatSyncBridgeService>} WechatSyncBridgeServiceLike
  * @typedef {{ warning?: string, attempted?: boolean, success?: boolean, cleanedPath?: string }} CleanupResultLike
  * @typedef {{ src?: string, [key: string]: unknown }} ImageUploadFailureLike
  * @typedef {{ src?: string, message?: string, [key: string]: unknown }} VideoUploadFailureLike
@@ -94,15 +83,15 @@
  * @typedef {{ showLoading?: boolean, loadingText?: string, loadingDelay?: number, sourceOverride?: { markdown?: string, sourcePath?: string } | null, activeViewOverride?: MarkdownViewLike | null }} ConvertCurrentOptionsLike
  * @typedef {{ sourcePath?: string, settings?: PluginSettingsLike | Record<string, unknown> }} RenderCandidateContextLike
  * @typedef {{ id: string, name: string, kind: string, baseUrl: string, apiKey: string, model: string, enabled?: boolean, supportsText?: boolean, textModel?: string, supportsImage?: boolean, imageModel?: string, notes?: string }} AiProviderLike
- * @typedef {{ enabled: boolean, defaultLayoutFamily: string, defaultColorPalette: string, defaultProviderId: string, defaultImageProviderId?: string, cardCoverImageStyle?: string, cardCoverMode?: string, customColor?: string, includeImagesInLayout?: boolean, requestTimeoutMs?: number, providers: AiProviderLike[], articleLayoutsByPath: Record<string, unknown> }} AiSettingsLike
+ * @typedef {{ enabled: boolean, defaultStylePack?: string, defaultLayoutFamily: string, defaultColorPalette: string, defaultProviderId: string, defaultImageProviderId?: string, cardCoverImageStyle?: string, cardCoverMode?: string, customColor?: string, includeImagesInLayout?: boolean, requestTimeoutMs?: number, providers: AiProviderLike[], articleLayoutsByPath: Record<string, unknown> }} AiSettingsLike
  * @typedef {{ theme: string, themeColor: string, customColor: string, quoteCalloutStyleMode: string, fontFamily: string, fontSize: number, macCodeBlock: boolean, codeLineNumber: boolean, avatarUrl: string, avatarBase64: string, enableWatermark: boolean, enableCustomCss?: boolean, customCss?: string, customCssNote?: string, showImageCaption: boolean, imageBorderEnabled?: boolean, normalizeChinesePunctuation: boolean, wechatAccounts: WechatAccountLike[], defaultAccountId: string, proxyUrl: string, clientId: string, draftCache: unknown, usePhoneFrame: boolean, sidePadding: number, coloredHeader: boolean, cleanupAfterSync: boolean, cleanupUseSystemTrash: boolean, cleanupDirTemplate: string, multiPlatformSync: unknown, wechatAppId: string, wechatAppSecret: string, ai: AiSettingsLike, [key: string]: unknown }} PluginSettingsLike
  * @typedef {{ lineHeight: number, paragraphGap: number }} ThemeConfigLike
  * @typedef {{ update: (values: Record<string, unknown>) => void, getThemeConfig?: () => ThemeConfigLike }} ThemeRuntimeLike
  * @typedef {{ slider: ObsidianInputLike, valueLabel: ObsidianElementLike, getEffective: () => number }} SpacingSliderRefLike
- * @typedef {{ updateConfig?: (values: Record<string, unknown>) => void, reinit?: () => void, initMarkdownIt?: () => Promise<void> }} ConverterRuntimeLike
+ * @typedef {import('./services/obsidian-triplet-renderer.js').ConverterLike & { updateConfig?: (values: Record<string, unknown>) => void, reinit?: () => void, initMarkdownIt?: () => Promise<void> }} ConverterRuntimeLike
  * @typedef {{ renderForPreview: (markdown: string, context: { sourcePath: string, settings: PluginSettingsLike }) => Promise<string> }} RenderPipelineLike
  * @typedef {{ updateAiToolbarState?: () => void, refreshAiLayoutPanel?: () => void }} ConverterViewRefreshLike
- * @typedef {PluginBaseLike & { settings: PluginSettingsLike, obsidianApi?: ObsidianApiLike, _wechatSyncBridgeService?: WechatSyncBridgeServiceLike, _wechatSyncBridgeCacheKey?: string, _lastSaveSettingsErrorAt?: number, _customCssPreviewNoticeTimer?: number, openConverter: () => Promise<void>, openExternalUrl?: (url: string) => boolean, getConverterView?: () => unknown, scheduleCustomCssPreviewNotice?: () => boolean, getWechatSyncBridgeService?: () => WechatSyncBridgeServiceLike, registerCliHandler?: import('obsidian').Plugin['registerCliHandler'], saveSettings: (draft?: PluginSettingsLike, options?: { intent?: object, isMigration?: boolean, isSafeModeOverride?: boolean }) => Promise<{success: boolean, reason?: string}>, getArticleLayoutState?: (sourcePath: string, selection?: AiLayoutSelectionLike | Record<string, unknown>) => AiLayoutStateLike | null, saveArticleLayoutState?: (sourcePath: string, nextState: AiLayoutStateLike | Record<string, unknown>, selection?: AiLayoutSelectionLike | Record<string, unknown>) => Promise<AiLayoutStateLike | null> }} AppleStylePluginLike
+ * @typedef {PluginBaseLike & { settings: PluginSettingsLike, _settingsSafeMode?: boolean, activeView?: { openExternalUrl?: (url: string) => boolean }, restoreFromBackup?: () => Promise<{success: boolean, reason?: string}>, deleteAiProvider?: (id: string) => Promise<{success: boolean, reason?: string}>, startWechatSyncBridgeInBackground: (reason?: string) => void, obsidianApi?: typeof import('obsidian'), _wechatSyncBridgeService?: WechatSyncBridgeServiceLike, _wechatSyncBridgeCacheKey?: string, _lastSaveSettingsErrorAt?: number, _customCssPreviewNoticeTimer?: number, openConverter: () => Promise<void>, openExternalUrl?: (url: string) => boolean, getConverterView?: () => unknown, scheduleCustomCssPreviewNotice?: () => boolean, getWechatSyncBridgeService: () => WechatSyncBridgeServiceLike, registerCliHandler?: import('obsidian').Plugin['registerCliHandler'], saveSettings: (draft?: PluginSettingsLike, options?: { intent?: object, isMigration?: boolean, isSafeModeOverride?: boolean }) => Promise<{success: boolean, reason?: string}>, getArticleLayoutState?: (sourcePath: string, selection?: AiLayoutSelectionLike | Record<string, unknown>) => AiLayoutStateLike | null, saveArticleLayoutState?: (sourcePath: string, nextState: AiLayoutStateLike | Record<string, unknown>, selection?: AiLayoutSelectionLike | Record<string, unknown>) => Promise<boolean> }} AppleStylePluginLike
  * @typedef {{ settings?: PluginSettingsLike | Record<string, unknown> }} PluginWithSettingsLike
  * @typedef {{ setDestructive?: () => unknown, setWarning?: () => unknown }} ButtonCompatLike
  * @typedef {{ renderSettingsContent?: () => void, [key: string]: unknown }} SettingTabCompatLike
@@ -128,7 +117,7 @@
  * @typedef {{ type?: string, title?: string, body?: string }} AiLayoutCalloutLike
  * @typedef {{ title?: string, heading?: string, level?: number, paragraphs?: string[], bulletGroups?: string[][], callouts?: AiLayoutCalloutLike[] }} AiLayoutSubsectionLike
  * @typedef {{ title?: string, heading?: string, index?: number|string, level?: number, paragraphs?: string[], bulletGroups?: string[][], callouts?: AiLayoutCalloutLike[], subsections?: AiLayoutSubsectionLike[] }} AiLayoutSourceSectionLike
- * @typedef {{ headings: string[], sectionTitles: string[], paragraphs: string[], leadParagraphs: string[], bulletGroups: string[][], lastParagraph: string }} MarkdownSignals
+ * @typedef {{ headings: {level: number, text: string}[], sectionTitles: string[], paragraphs: string[], leadParagraphs: string[], bulletGroups: string[][], lastParagraph: string }} MarkdownSignals
  * @typedef {{ role: string, content: string }} AiLayoutMessageLike
  * @typedef {{ level: number, text: string }} MarkdownHeading
  * @typedef {{ type: string, title: string, body: string }} MarkdownCallout

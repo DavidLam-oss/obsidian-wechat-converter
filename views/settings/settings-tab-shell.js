@@ -214,24 +214,25 @@ const settingsTabShellMethods = {
       { tab: aiTab, content: aiContent, key: 'ai' },
       { tab: aboutTab, content: aboutContent, key: 'about' },
     ];
+    const activateTab = (/** @type {SettingsTabDef} */ def) => {
+      for (const item of tabDefs) {
+        item.tab.toggleClass('active', item.tab === def.tab);
+        item.content.setCssStyles({ display: item.tab === def.tab ? '' : 'none' });
+      }
+      this._activeSettingsTab = def.key;
+      if (def.key === 'feishu') renderFeishuSettingsTab(this, feishuContent, { obsidianApi });
+      if (def.key === 'ai') renderAiSettingsTab(this, aiContent, { obsidianApi });
+      if (def.key === 'about') renderAboutSettingsTab(this, aboutContent);
+    };
     for (const def of tabDefs) {
-      def.tab.onclick = () => {
-        for (const d of tabDefs) {
-          d.tab.toggleClass('active', d.tab === def.tab);
-          d.content.setCssStyles({ display: d.tab === def.tab ? '' : 'none' });
-        }
-        this._activeSettingsTab = def.key;
-        if (def.key === 'feishu') renderFeishuSettingsTab(this, feishuContent, { obsidianApi });
-        if (def.key === 'ai') renderAiSettingsTab(this, aiContent, { obsidianApi });
-        if (def.key === 'about') renderAboutSettingsTab(this, aboutContent);
-      };
+      def.tab.onclick = () => activateTab(def);
     }
 
     // 已摘除的页签 key（如卡片页签移除前遗留的 'card'）回落微信，避免停在空白内容区
     const initialDef = tabDefs.find((def) => def.key === this._activeSettingsTab);
     if (!initialDef) this._activeSettingsTab = 'wechat';
     if (initialDef && initialDef.key !== 'wechat') {
-      initialDef.tab.onclick();
+      activateTab(initialDef);
     }
 
     this.renderWechatSettingsTab(wechatContent);

@@ -155,7 +155,7 @@ export function createExportJobState(deps) {
      * 结果强制携带任务冻结的 snapshotId（导出各页引用同一快照）。
      * @param {string} jobId
      * @param {string} pageId
-     * @param {Omit<CardExportPageResult, "snapshotId">} result
+     * @param {Omit<CardExportPageResult, "snapshotId"|"pageId">} result
      * @returns {{ applied: boolean }}
      */
     recordPageResult(jobId, pageId, result) {

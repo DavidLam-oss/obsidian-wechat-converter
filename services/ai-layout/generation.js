@@ -218,8 +218,8 @@ function repairRawLayoutPayload(rawLayout = {}) {
       const blockRecord = block;
       const inferredType = inferBlockType(blockRecord);
       if (!inferredType) return blockRecord;
-      const repaired = {
-        ...blockRecord,
+      /** @type {AiLayoutBlockLike} */
+      const repaired = { ...blockRecord,
         type: inferredType,
       };
       delete repaired.blockType;

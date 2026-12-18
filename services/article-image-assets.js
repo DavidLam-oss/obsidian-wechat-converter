@@ -525,7 +525,7 @@ function bufferFromBinary(binary) {
   if (ArrayBuffer.isView(binary)) {
     return Buffer.from(binary.buffer, binary.byteOffset, binary.byteLength);
   }
-  return Buffer.from(binary || []);
+  return typeof binary === 'string' ? Buffer.from(binary) : Buffer.from(/** @type {ArrayLike<number>} */ (binary || []));
 }
 
 /**
@@ -874,12 +874,12 @@ function findAssetForRenderedSrc(renderedSrc, assets = []) {
 
 // Bridge publish flow helper: given a cover string ('asset://<id>',
 // 'https://...', 'data:...', or empty), return the matching asset entry
-// when the cover refers to a local asset, else null. Used to pull the
-// asset bytes for inline thumbnail generation.
+// when the cover refers to a local asset, else null.
 /**
+ * @template {{id?: string}} Asset
  * @param {unknown} coverString
- * @param {ImageAsset[]} assets
- * @returns {ImageAsset | null}
+ * @param {Asset[]} assets
+ * @returns {Asset | null}
  */
 function findAssetForCover(coverString, assets = []) {
   const cover = String(coverString || '').trim();

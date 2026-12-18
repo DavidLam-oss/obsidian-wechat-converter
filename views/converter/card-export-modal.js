@@ -216,7 +216,7 @@ async startCardExport() {
   (/** @type {any} */ (this)).cardExportStage = null;
   (/** @type {any} */ (this)).cardExportProgress = null;
   this.renderCardExportModal();
-  if (outcome && outcome.ok === false) {
+  if (outcome && 'ok' in outcome && outcome.ok === false) {
     notifyExportFailure(outcome.reason);
   }
 }

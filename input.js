@@ -1,7 +1,7 @@
 /*
 ## 核心功能
 
-定义 Obsidian 插件入口，注册视图、命令、桌面 CLI、设置页和顶层发布动作。
+定义 Obsidian 插件入口、设置持久化队列与视图状态，注册命令、桌面 CLI 和顶层发布动作。
 
 ## 输入
 
@@ -71,10 +71,10 @@ const CUSTOM_CSS_PREVIEW_REFRESH_DELAY_MS = 650;
  * 📝 Obsidian 发布助手主插件
  */
 class AppleStylePlugin extends Plugin {
-  /* eslint-disable @typescript-eslint/no-unsafe-argument -- reason: constructor forwards dynamic Obsidian app and manifest arguments to base Plugin */
+  /** @type {PluginSettingsLike | undefined} */ settings = undefined;
+  /** @param {import('obsidian').App} app @param {import('obsidian').PluginManifest} manifest */
   constructor(app, manifest) {
     super(app, manifest);
-    /** @type {ObsidianApiLike} */
     this.obsidianApi = obsidianApi;
     /** @type {number} */
     this._customCssPreviewNoticeTimer = 0;
@@ -85,7 +85,6 @@ class AppleStylePlugin extends Plugin {
     this._lastSaveSettingsErrorAt = 0;
     this._unloaded = false;
   }
-  /* eslint-enable @typescript-eslint/no-unsafe-argument -- reason: close the scoped disable block above */
 
   async onload() {
     console.debug('📝 正在加载 Obsidian 发布助手...');
@@ -205,7 +204,7 @@ class AppleStylePlugin extends Plugin {
   /**
    * @param {ViewStateLike | Record<string, unknown>} [baseState]
    * @param {{ active?: boolean }} [options]
-   * @returns {ViewStateLike}
+   * @returns {ViewStateLike & import('obsidian').ViewState}
    */
   toConverterViewState(baseState = {}, options = {}) {
     const safeState = (baseState && typeof baseState === 'object') ? baseState : {};
@@ -213,7 +212,7 @@ class AppleStylePlugin extends Plugin {
     return {
       ...safeState,
       type: APPLE_STYLE_VIEW,
-      state: (safeState.state && typeof safeState.state === 'object') ? safeState.state : {},
+      state: isRecord(safeState.state) ? safeState.state : {},
       icon: 'wand',
       title: APPLE_STYLE_VIEW_TITLE,
       active: shouldActivate,
@@ -226,7 +225,7 @@ class AppleStylePlugin extends Plugin {
 
     for (const leaf of leaves) {
       const currentViewState = (typeof leaf.getViewState === 'function') ? leaf.getViewState() : null;
-      if (!currentViewState || currentViewState.title === APPLE_STYLE_VIEW_TITLE) continue;
+      if (!currentViewState || ('title' in currentViewState && currentViewState.title === APPLE_STYLE_VIEW_TITLE)) continue;
       await leaf.setViewState(
         this.toConverterViewState(currentViewState, { active: currentViewState.active === true })
       );
@@ -247,7 +246,7 @@ class AppleStylePlugin extends Plugin {
       leaf = targetLeaf;
     } else {
       const currentViewState = (typeof leaf.getViewState === 'function') ? leaf.getViewState() : null;
-      if (!currentViewState || currentViewState.title !== APPLE_STYLE_VIEW_TITLE) {
+      if (!currentViewState || !('title' in currentViewState) || currentViewState.title !== APPLE_STYLE_VIEW_TITLE) {
         await leaf.setViewState(this.toConverterViewState(currentViewState || {}, { active: true }));
       }
     }
@@ -564,7 +563,7 @@ class AppleStylePlugin extends Plugin {
     const next = (this._saveQueue || Promise.resolve()).then(async () => {
       return await this._executeSaveSettings(draftSettings, options);
     });
-    this._saveQueue = next.catch(() => {});
+    this._saveQueue = next.then(() => {}, () => {});
     return await next;
   }
 
@@ -733,7 +732,7 @@ class AppleStylePlugin extends Plugin {
     console.debug('[Settings] 检测到外部同步修改 (Obsidian Sync / 云端同步)，重新载入配置...');
     await this.loadSettings();
     const view = this.getConverterView?.();
-    if (view && typeof view.requestRender === 'function') {
+    if (view && 'requestRender' in view && typeof view.requestRender === 'function') {
       view.requestRender();
     }
   }

@@ -96,6 +96,7 @@ function feishuCreateBlockHasNestedChildren(block) {
  */
 function createFeishuBlockShell(block) {
   if (!block || typeof block !== 'object' || Array.isArray(block)) return null;
+  /** @type {Record<string, unknown>} */
   const nextBlock = {};
   for (const [key, value] of Object.entries(block)) {
     if (key === 'children') continue;
@@ -136,6 +137,7 @@ function sanitizeFeishuImageForCreate(image) {
 function sanitizeFeishuCreateBlock(block) {
   if (!block || typeof block !== 'object' || Array.isArray(block)) return null;
 
+  /** @type {Record<string, unknown>} */
   const nextBlock = {};
   for (const [key, value] of Object.entries(block)) {
     if (key === 'block_id' || key === 'parent_id' || key === 'index') continue;
@@ -194,7 +196,8 @@ function buildFeishuCreatePayloadBlocks(blocks, rootBlockId) {
       const nextBlock = sanitizeFeishuCreateBlock(block);
       if (!nextBlock) return null;
 
-      const children = block.block_type === 31 && !block.children?.length ? block.table?.cells : block.children;
+      const children = block.block_type === 31 && !(Array.isArray(block.children) && block.children.length)
+        ? /** @type {{cells?: unknown}} */ (block.table)?.cells : block.children;
       const childIds = Array.isArray(children)
         ? children.filter((childId) => typeof childId === 'string')
         : [];
@@ -349,7 +352,7 @@ async function insertFeishuTable({ client, docToken, parentId, index, block, not
 
 /**
  * @param {object} params
- * @param {FeishuApiClient} params.client
+ * @param {Pick<import('./feishu-api.js').FeishuApiClient, 'createDocumentBlocks'|'insertTableRow'|'insertTableColumn'|'listBlockChildren'|'updateBlockText'|'batchDeleteBlocks'>} params.client
  * @param {string} params.docToken
  * @param {string} params.parentId
  * @param {number} params.startIndex
@@ -398,7 +401,7 @@ async function insertFeishuBlocksInChunks({ client, docToken, parentId, startInd
     const shellBlock = createFeishuBlockShell(block);
     if (!shellBlock) return;
     const result = await client.createDocumentBlocks(docToken, targetParentId, index, [shellBlock]);
-    const createdBlockId = result?.children?.[0]?.block_id;
+    const createdBlockId = /** @type {{ children?: {block_id?: string}[] }} */ (result)?.children?.[0]?.block_id;
     if (!createdBlockId) {
       throw new Error('飞书未返回新创建块的 block_id，无法继续写入嵌套内容');
     }
@@ -453,7 +456,7 @@ async function insertFeishuBlocksInChunks({ client, docToken, parentId, startInd
 
 /**
  * @param {object} params
- * @param {FeishuApiClient} params.client
+ * @param {Pick<import('./feishu-api.js').FeishuApiClient, 'batchDeleteBlocks'>} params.client
  * @param {string} params.docToken
  * @param {string} params.parentId
  * @param {number} params.startIndex

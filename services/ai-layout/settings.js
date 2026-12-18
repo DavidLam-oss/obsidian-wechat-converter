@@ -43,7 +43,7 @@ import { normalizeArticleLayoutCacheEntry } from './state-cache.js';
 import { clampNumber, isRecord, toRecord } from './utils.js';
 import { VALID_DEFAULT_CARD_COVER_MODES } from '../card-cover-model.js';
 
-/** @returns {AiSettingsLike} */
+/** @returns {AiSettingsLike & {defaultStylePack: string}} */
 function createDefaultAiSettings() {
   return {
     enabled: true,
@@ -64,7 +64,7 @@ function createDefaultAiSettings() {
   };
 }
 
-/** @param {unknown} raw @returns {AiSettingsLike} */
+/** @param {unknown} raw @returns {AiSettingsLike & {defaultStylePack: string}} */
 function normalizeAiSettings(raw = {}) {
   const source = toRecord(raw);
   const defaults = createDefaultAiSettings();
@@ -96,7 +96,7 @@ function normalizeAiSettings(raw = {}) {
     ? source.cardCoverImageStyle.trim()
     : defaults.cardCoverImageStyle;
 
-  const cardCoverMode = VALID_DEFAULT_CARD_COVER_MODES.includes(/** @type {any} */ (source.cardCoverMode))
+  const cardCoverMode = typeof source.cardCoverMode === 'string' && VALID_DEFAULT_CARD_COVER_MODES.some(mode => mode === source.cardCoverMode)
     ? source.cardCoverMode
     : defaults.cardCoverMode;
 

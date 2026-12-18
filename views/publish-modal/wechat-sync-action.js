@@ -60,10 +60,10 @@ export function createViewDraftService(view, account, layoutMode, { allowCleanup
     srcToBlob: (src) => view.srcToBlob(String(src || '')),
     coverUploadCache: view.coverUploadCache,
     videoUploadCache: view.videoUploadCache,
-    processAllImages: (html, api, progressCallback, options) => view.processAllImages(String(html || ''), api, progressCallback, options),
+    processAllImages: (html, api, progressCallback, options) => view.processAllImages(String(html || ''), requireUploadApi(api), progressCallback, options),
     processMathFormulas: (html, api, progressCallback) => view.processMathFormulas(
       String(html || ''),
-      api,
+      requireUploadApi(api),
       progressCallback,
       {
         cacheNamespace: account.id || '',
@@ -78,6 +78,12 @@ export function createViewDraftService(view, account, layoutMode, { allowCleanup
       : () => Promise.resolve(null),
     getFirstImageFromArticle: () => view.getFirstImageFromArticle(),
   }));
+}
+
+/** @param {import('../../services/wechat-sync.js').WechatDraftApiLike} api */
+function requireUploadApi(api) {
+  if (!('uploadImage' in api) || typeof api.uploadImage !== 'function') throw new Error('微信图片上传接口不可用');
+  return /** @type {Pick<WechatApiContract, 'uploadImage'>} */ (api);
 }
 
 /** @type {WechatSyncActionMethodsContract & ThisType<AppleStyleViewContract>} */
@@ -175,7 +181,7 @@ async onSyncToWechat() {
       const suffix = failedImageSources.length > 3 ? ` 等 ${failedImageSources.length} 张` : '';
       new Notice(`草稿已创建，但有 ${failedImageSources.length} 张正文图片未同步：${preview}${suffix}。请在微信后台手动补传。`, 10000);
     }
-    if (videoCount > 0) {
+    if (Number(videoCount) > 0) {
       new Notice(`草稿已同步。正文包含 ${videoCount} 个视频已转为占位提示，请在微信后台手动插入视频。`, 10000);
     } else if (Array.isArray(videoUploadFailures) && videoUploadFailures.length > 0) {
       const preview = videoUploadFailures.slice(0, 2).map((item) => `${String(item?.src || '视频')}: ${String(item?.message || '处理失败')}`).join('；');

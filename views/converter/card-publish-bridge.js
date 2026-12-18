@@ -300,7 +300,7 @@ export function createCardPublishBridge(options = {}) {
    * @param {{
    *   pageIds: string[],
    *   signal?: AbortSignal,
-   *   onPage: (item: any) => Promise<void>|void,
+   *   onPage: (item: CardPublishPage) => Promise<unknown>|void,
    *   onProgress?: (event: Record<string, any>) => void,
    * }} runOptions
    */
@@ -371,7 +371,7 @@ export function createCardPublishBridge(options = {}) {
 export const cardPublishBridgeMethods = {
   /**
    * 冻结发布上下文。版本不匹配时返回明确 reason，不拿旧预览发布。
-   * @returns {{ ok: true, context: Record<string, any> } | { ok: false, reason: string }}
+   * @returns {{ ok: true, context: CardPublishContext } | { ok: false, reason: string }}
    */
   createCardPublishContext() {
     const state = viewState(this);
@@ -425,7 +425,7 @@ export const cardPublishBridgeMethods = {
   /**
    * 生产桥接入口：由 AppleStyleView 注入 app / ownerDocument。
    * @param {Record<string, any>} context
-   * @param {{ pageIds: string[], signal?: AbortSignal, onPage: Function, onProgress?: Function }} options
+   * @param {Parameters<AppleStyleViewContract['runCardPublishBridge']>[1]} options
    */
   async runCardPublishBridge(context, options) {
     const state = viewState(this);

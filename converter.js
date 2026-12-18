@@ -5,7 +5,7 @@
 
 ## 输入
 
-接收 Markdown 原文、插件设置、主题运行时、路径解析上下文和嵌入依赖。
+接收 Markdown 原文、插件设置、主题运行时、路径解析上下文和可选的公式渲染依赖。
 
 ## 输出
 
@@ -363,7 +363,7 @@ class AppleStyleConverter {
     this.md = markdownItFactory({ html: true, breaks: true, linkify: true, typographer: true });
 
     // Enable MathJax if available
-    const runtimeGlobal = typeof window !== 'undefined' ? /** @type {Record<string, unknown>} */ (window) : APPLE_CONVERTER_GLOBAL;
+    const runtimeGlobal = typeof window !== 'undefined' ? window : APPLE_CONVERTER_GLOBAL;
     if (typeof runtimeGlobal.ObsidianWechatMath === 'function') {
       const mathPlugin = /** @type {(markdownIt: MarkdownItLike) => void} */ (runtimeGlobal.ObsidianWechatMath);
       mathPlugin(this.md);
