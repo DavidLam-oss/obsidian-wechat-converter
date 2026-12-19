@@ -43,6 +43,9 @@ docs/plans/
 docs/plans/**
 docs/research/
 docs/research/**
+!docs/research/
+docs/research/*
+!docs/research/2026-12-19-wechat-math-svg.md
 
 # Local skill, assistant and editor directories
 .codex/

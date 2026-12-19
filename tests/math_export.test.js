@@ -36,6 +36,7 @@ import {
   isChtmlMathContainer,
   prepareMathContainersForCapture,
 } from '../services/math-export.js';
+import { captureMathInfo } from '../services/math-capture.js';
 
 const PNG_DATA_URL = 'data:image/png;base64,AAAA';
 
@@ -182,6 +183,85 @@ describe('math export service', () => {
     expect(root.querySelector('img')?.getAttribute('height')).toBe('30');
   });
 
+  it('waits for late font metrics before sizing the capture wrapper', async () => {
+    const root = makeRoot(`<p>${chtml('x^2', { style: 'vertical-align:-0.25ex;' })}</p>`);
+    const container = root.querySelector('mjx-container');
+    const math = container.querySelector('mjx-math');
+    setRect(container, { width: 80, height: 20, left: 10, top: 20 });
+    setRect(math, { width: 70, height: 16, left: 15, top: 22 });
+    let resolveFonts = (_value) => {};
+    const ready = new Promise((resolve) => { resolveFonts = resolve; });
+    const originalFonts = Object.getOwnPropertyDescriptor(document, 'fonts');
+    Object.defineProperty(document, 'fonts', {
+      configurable: true,
+      value: { ready },
+    });
+    let capturedSize = null;
+    const captureMath = vi.fn(async (wrapper) => {
+      capturedSize = {
+        width: wrapper.style.width,
+        height: wrapper.style.height,
+        padding: wrapper.style.padding,
+      };
+      return pngBlob();
+    });
+
+    try {
+      const capture = captureMathInfo({ element: container, kind: 'chtml' }, {
+        captureMath,
+        fontTimeoutMs: 1000,
+      });
+      setRect(container, { width: 120, height: 30, left: 10, top: 20 });
+      setRect(math, { width: 135, height: 50, left: 0, top: 15 });
+      resolveFonts();
+
+      const result = await capture;
+      expect(capturedSize).toEqual({
+        width: '139px',
+        height: '54px',
+        padding: '2px',
+      });
+      expect(result).toMatchObject({ width: 135, height: 50 });
+      expect(container.getAttribute('style')).toContain('vertical-align');
+    } finally {
+      if (originalFonts) {
+        Object.defineProperty(document, 'fonts', originalFonts);
+      } else {
+        Reflect.deleteProperty(document, 'fonts');
+      }
+    }
+  });
+
+  it('keeps a hundred distinct formula captures bounded and in document order', async () => {
+    const root = makeRoot(Array.from({ length: 100 }, (_, index) => (
+      `<p>${chtml(`x_${index}`)}</p>`
+    )).join(''));
+    root.querySelectorAll('mjx-container').forEach((element) => setRect(element));
+    let activeCaptures = 0;
+    let maximumConcurrentCaptures = 0;
+    const hash = vi.fn((signature) => signature);
+
+    await convertMathContainersToDataUrls(root, {
+      captureMath: async () => {
+        activeCaptures += 1;
+        maximumConcurrentCaptures = Math.max(maximumConcurrentCaptures, activeCaptures);
+        await Promise.resolve();
+        activeCaptures -= 1;
+        return pngBlob();
+      },
+      blobToDataUrl: async () => PNG_DATA_URL,
+      hash,
+    });
+
+    const images = Array.from(root.querySelectorAll('img[data-owc-math-image="1"]'));
+    expect(maximumConcurrentCaptures).toBeLessThanOrEqual(3);
+    expect(hash).toHaveBeenCalledTimes(100);
+    expect(images).toHaveLength(100);
+    expect(images.map((image) => image.getAttribute('alt'))).toEqual(
+      Array.from({ length: 100 }, (_, index) => `x_${index}`),
+    );
+  });
+
   it('replaces a block formula paragraph with a centered section', async () => {
     const root = makeRoot(`<p>${chtml('a+b', { display: true })}</p>`);
     setRect(root.querySelector('mjx-container'), { width: 300, height: 80 });
@@ -257,15 +337,18 @@ describe('math export service', () => {
     first.querySelectorAll('mjx-container').forEach((element) => setRect(element));
     const dataUrlCache = new Map();
     const firstCapture = vi.fn(async () => pngBlob());
+    const hash = vi.fn((value) => value);
 
     await convertMathContainersToDataUrls(first, {
       captureMath: firstCapture,
       blobToDataUrl: async () => PNG_DATA_URL,
       dataUrlCache,
       cacheContext: 'theme-a',
+      hash,
     });
 
     expect(firstCapture).toHaveBeenCalledTimes(1);
+    expect(hash).toHaveBeenCalledTimes(2);
     expect(first.querySelectorAll('img')).toHaveLength(2);
     expect(dataUrlCache.size).toBe(1);
 
@@ -277,6 +360,7 @@ describe('math export service', () => {
       blobToDataUrl: async () => PNG_DATA_URL,
       dataUrlCache,
       cacheContext: 'theme-a',
+      hash,
     });
 
     expect(secondCapture).not.toHaveBeenCalled();

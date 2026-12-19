@@ -85,16 +85,28 @@ async function waitForFonts(timeoutMs) {
   const fonts = doc?.fonts;
   if (!fonts || typeof fonts.ready?.then !== 'function') return;
   const win = getActiveWindow();
-  await Promise.race([
-    fonts.ready.catch(() => undefined),
-    new Promise((resolve) => {
-      if (typeof win?.setTimeout === 'function') {
-        win.setTimeout(resolve, timeoutMs);
-      } else {
-        window.setTimeout(resolve, timeoutMs);
-      }
-    }),
-  ]);
+  const setTimer = (callback, delay) => (
+    typeof win?.setTimeout === 'function'
+      ? win.setTimeout(callback, delay)
+      : window.setTimeout(callback, delay)
+  );
+  const clearTimer = (timer) => {
+    if (typeof win?.clearTimeout === 'function') {
+      win.clearTimeout(timer);
+      return;
+    }
+    window.clearTimeout(timer);
+  };
+  await new Promise((resolve) => {
+    /** @type {number | null} */
+    let timer = null;
+    const finish = () => {
+      if (timer !== null) clearTimer(timer);
+      resolve();
+    };
+    timer = setTimer(finish, timeoutMs);
+    Promise.resolve(fonts.ready).then(finish, finish);
+  });
 }
 
 /**
@@ -161,6 +173,7 @@ async function captureChtmlMath(element, options) {
   /** @type {HTMLElement | null} */
   let wrapper = null;
   try {
+    await waitForFonts(Number(options.fontTimeoutMs) || DEFAULT_MATH_FONT_TIMEOUT_MS);
     setStyleText(
       element,
       `${originalStyle}${originalStyle.trim().endsWith(';') || !originalStyle.trim() ? '' : ';'}display:inline-block;width:auto;max-width:none;overflow:visible;margin:0;transform:none;`,
@@ -197,7 +210,6 @@ async function captureChtmlMath(element, options) {
       `${originalStyle}${originalStyle.trim().endsWith(';') || !originalStyle.trim() ? '' : ';'}display:inline-block;width:${Math.ceil(elementRect.width)}px;height:${Math.ceil(elementRect.height)}px;max-width:none;overflow:visible;margin:0;transform:none;position:relative;left:${offsetX}px;top:${offsetY}px;`,
     );
 
-    await waitForFonts(Number(options.fontTimeoutMs) || DEFAULT_MATH_FONT_TIMEOUT_MS);
     const capture = typeof options.captureMath === 'function'
       ? options.captureMath
       : async (target, captureOptions) => {

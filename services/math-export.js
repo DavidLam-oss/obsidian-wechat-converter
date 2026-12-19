@@ -428,13 +428,13 @@ export async function convertMathContainersToDataUrls(root, options = {}) {
     const dataUrlCache = options.dataUrlCache instanceof Map ? options.dataUrlCache : null;
     /** @type {Map<string, Promise<{ blob: Blob, width: number, height: number, dataUrl: string }>>} */
     const inflight = new Map();
-    /** @type {Array<{ info: ReturnType<typeof createMathInfo>, result: { width: number, height: number, dataUrl: string }, index: number }>} */
+    /** @type {Array<{ info: ReturnType<typeof createMathInfo>, fingerprint: string, result: { width: number, height: number, dataUrl: string }, index: number }>} */
     const completed = [];
     await pMap(roots, async ({ info, index: itemIndex }) => {
       const fingerprint = buildMathFingerprint(info, options);
       const cached = dataUrlCache?.get(fingerprint);
       if (cached?.dataUrl) {
-        completed.push({ info, result: cached, index: itemIndex });
+        completed.push({ info, fingerprint, result: cached, index: itemIndex });
         return;
       }
       if (!inflight.has(fingerprint)) {
@@ -456,11 +456,11 @@ export async function convertMathContainersToDataUrls(root, options = {}) {
         })());
       }
       const result = await inflight.get(fingerprint);
-      completed.push({ info, result, index: itemIndex });
+      completed.push({ info, fingerprint, result, index: itemIndex });
     }, 3);
     completed.sort((left, right) => left.index - right.index);
-    for (const { info, result } of completed) {
-      replaceMathRoot(info, result.dataUrl, result, buildMathFingerprint(info, options));
+    for (const { info, fingerprint, result } of completed) {
+      replaceMathRoot(info, result.dataUrl, result, fingerprint);
     }
     return { converted: completed.length };
   });
