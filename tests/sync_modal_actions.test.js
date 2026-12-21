@@ -119,6 +119,83 @@ describe('AppleStyleView - sync action modal flows', () => {
     expect(settingsTab.display).toHaveBeenCalledTimes(1);
   });
 
+  it('openPluginSettings does not re-render after Obsidian restores the plugin tab', () => {
+    const settingsTab = {
+      id: 'wechat-converter',
+      containerEl: {},
+      display: vi.fn(),
+      _activeSettingsTab: 'wechat',
+    };
+    const settingApi = {
+      activeTab: null,
+      modalEl: { isConnected: false },
+      open: vi.fn(() => {
+        settingApi.activeTab = settingsTab;
+        settingsTab.display();
+      }),
+      openTabById: vi.fn(),
+    };
+    view.app = { setting: settingApi };
+    view.plugin._settingsTab = settingsTab;
+
+    const opened = view.openPluginSettings({ tab: 'multi' });
+
+    expect(opened).toBe(true);
+    expect(settingsTab._activeSettingsTab).toBe('multi');
+    expect(settingApi.open).toHaveBeenCalledTimes(1);
+    expect(settingsTab.display).toHaveBeenCalledTimes(1);
+    expect(settingApi.openTabById).not.toHaveBeenCalled();
+  });
+
+  it('openPluginSettings relies on host openTabById rendering instead of re-rendering', () => {
+    const settingsTab = {
+      id: 'wechat-converter',
+      containerEl: {},
+      display: vi.fn(),
+      _activeSettingsTab: 'wechat',
+    };
+    const settingApi = {
+      activeTab: null,
+      open: vi.fn(),
+      openTabById: vi.fn(() => {
+        settingApi.activeTab = settingsTab;
+        settingsTab.display();
+        return settingsTab;
+      }),
+    };
+    view.app = { setting: settingApi };
+    view.plugin._settingsTab = settingsTab;
+
+    view.openPluginSettings({ tab: 'multi' });
+
+    expect(settingApi.openTabById).toHaveBeenCalledWith('wechat-converter');
+    expect(settingsTab.display).toHaveBeenCalledTimes(1);
+  });
+
+  it('openPluginSettings re-renders once only when switching internal tab in an already open window', () => {
+    const settingsTab = {
+      id: 'wechat-converter',
+      containerEl: {},
+      display: vi.fn(),
+      _activeSettingsTab: 'wechat',
+    };
+    const settingApi = {
+      activeTab: settingsTab,
+      modalEl: { isConnected: true },
+      open: vi.fn(),
+      openTabById: vi.fn(),
+    };
+    view.app = { setting: settingApi };
+    view.plugin._settingsTab = settingsTab;
+
+    view.openPluginSettings();
+    expect(settingsTab.display).not.toHaveBeenCalled();
+
+    view.openPluginSettings({ tab: 'multi' });
+    expect(settingApi.openTabById).not.toHaveBeenCalled();
+    expect(settingsTab.display).toHaveBeenCalledTimes(1);
+  });
+
   it('showAccountSetupEmptyState should fallback to notice when config action cannot open settings', () => {
     vi.spyOn(view, 'openPluginSettings').mockReturnValue(false);
 

@@ -456,6 +456,52 @@ describe('AppleStyleSettingTab settings rendering - smoke test', () => {
     expect(sticky.style.paddingTop).toBe('');
   });
 
+  it('waits for the next frame before writing sticky geometry when pane styles are not ready yet', () => {
+    const plugin = makePlugin();
+    const tab = new AppleStyleSettingTab(plugin.app, plugin);
+    tab.containerEl = createObsidianLikeElement('div');
+
+    const frames = [];
+    const hadRaf = typeof window.requestAnimationFrame === 'function';
+    const originalRaf = window.requestAnimationFrame;
+    window.requestAnimationFrame = (callback) => {
+      frames.push(callback);
+      return frames.length;
+    };
+
+    const host = createObsidianLikeElement('div');
+    host.setCssStyles({ backgroundColor: 'rgb(24, 25, 26)' });
+
+    try {
+      // Simulate a freshly created settings window whose pane styles have not
+      // been applied yet: measurements read as 0px / transparent.
+      tab.renderSettingsContent();
+
+      const sticky = tab.containerEl.querySelector('.apple-settings-sticky-header');
+      if (!(sticky instanceof HTMLElement)) throw new Error('Missing sticky header');
+      expect(sticky.style.top).toBe('');
+      expect(sticky.style.marginTop).toBe('');
+      expect(sticky.style.backgroundColor).toBe('');
+
+      document.body.appendChild(host);
+      host.appendChild(tab.containerEl);
+      tab.containerEl.setCssStyles({ paddingTop: '48px' });
+      expect(frames.length).toBeGreaterThan(0);
+      for (const frame of frames) frame();
+
+      expect(sticky.style.top).toBe('-48px');
+      expect(sticky.style.marginTop).toBe('-48px');
+      expect(sticky.style.backgroundColor).toBe('rgb(24, 25, 26)');
+    } finally {
+      if (hadRaf) {
+        window.requestAnimationFrame = originalRaf;
+      } else {
+        delete window.requestAnimationFrame;
+      }
+      host.remove();
+    }
+  });
+
   it('paints the sticky header with the pane\u2019s real opaque background', () => {
     const plugin = makePlugin();
     const tab = new AppleStyleSettingTab(plugin.app, plugin);

@@ -67,6 +67,10 @@ function resolveSettingsPaneBackground(el) {
  * Read the settings pane's actual top padding so the sticky shell covers the
  * complete scrollport edge. Obsidian 1.13.4 increased this padding from 32px
  * to 48px, which otherwise leaves scrolled settings visible above the banner.
+ * A 0px reading means the pane's styles or layout are not ready yet (for
+ * example, Obsidian 1.15+ creates settings in a fresh popout window and may
+ * restore the plugin tab before its stylesheet is applied). Treat that as
+ * unmeasurable rather than baking `-0px` into the sticky header.
  * @param {ObsidianElementLike} el
  * @returns {string} resolved pixel value, or '' when it cannot be measured
  */
@@ -76,7 +80,60 @@ function resolveSettingsPaneTopPadding(el) {
   );
   if (!win || typeof win.getComputedStyle !== 'function') return '';
   const value = Number.parseFloat(win.getComputedStyle(/** @type {Element} */ (el)).paddingTop);
-  return Number.isFinite(value) && value >= 0 ? `${value}px` : '';
+  return Number.isFinite(value) && value > 0 ? `${value}px` : '';
+}
+
+/**
+ * Apply the sticky shell's inline geometry and opaque background from the
+ * current pane metrics. Measurements can be unavailable during the first
+ * render of a new settings window, so each value is only written when valid.
+ * @param {ObsidianElementLike} containerEl
+ * @param {ObsidianElementLike} stickyHeader
+ */
+function applyStickyHeaderChrome(containerEl, stickyHeader) {
+  if (!containerEl || !stickyHeader) return;
+  const paneTopPadding = resolveSettingsPaneTopPadding(containerEl);
+  if (paneTopPadding) {
+    const offset = `-${paneTopPadding}`;
+    if (stickyHeader.style.top !== offset || stickyHeader.style.marginTop !== offset) {
+      stickyHeader.setCssStyles({
+        top: offset,
+        marginTop: offset,
+      });
+    }
+  }
+  // Repaint the pane's real background on the pinned layer so scrolled
+  // content can never shine through, whatever the active theme uses.
+  const paneBackground = resolveSettingsPaneBackground(containerEl);
+  if (paneBackground && stickyHeader.style.backgroundColor !== paneBackground) {
+    stickyHeader.setCssStyles({ backgroundColor: paneBackground });
+  }
+}
+
+/**
+ * Reconcile the sticky shell once the next frame has real style/layout data.
+ * Skips stale headers that were already replaced by a newer render.
+ * @param {ObsidianElementLike} containerEl
+ * @param {ObsidianElementLike} stickyHeader
+ */
+function scheduleStickyHeaderChromeSync(containerEl, stickyHeader) {
+  if (!containerEl || !stickyHeader) return;
+  const win = /** @type {{ requestAnimationFrame?: (callback: () => void) => unknown, setTimeout?: (callback: () => void, delay?: number) => unknown } | null | undefined} */ (
+    /** @type {{ ownerDocument?: { defaultView?: unknown } } | null | undefined} */ (containerEl)?.ownerDocument?.defaultView
+  );
+  const sync = () => {
+    if (!containerEl.contains(stickyHeader)) return;
+    applyStickyHeaderChrome(containerEl, stickyHeader);
+  };
+  if (win && typeof win.requestAnimationFrame === 'function') {
+    win.requestAnimationFrame(sync);
+    return;
+  }
+  if (win && typeof win.setTimeout === 'function') {
+    win.setTimeout(sync, 0);
+    return;
+  }
+  sync();
 }
 
 /** @type {SettingsTabShellMethodsContract & ThisType<AppleStyleSettingTabContract>} */
@@ -125,19 +182,8 @@ const settingsTabShellMethods = {
     // Sticky shell: keep the GitHub banner + tab bar pinned while the
     // settings body scrolls underneath (containerEl is the scroll container).
     const stickyHeader = containerEl.createDiv({ cls: 'apple-settings-sticky-header' });
-    const paneTopPadding = resolveSettingsPaneTopPadding(containerEl);
-    if (paneTopPadding) {
-      stickyHeader.setCssStyles({
-        top: `-${paneTopPadding}`,
-        marginTop: `-${paneTopPadding}`,
-      });
-    }
-    // Repaint the pane's real background on the pinned layer so scrolled
-    // content can never shine through, whatever the active theme uses.
-    const paneBackground = resolveSettingsPaneBackground(containerEl);
-    if (paneBackground) {
-      stickyHeader.setCssStyles({ backgroundColor: paneBackground });
-    }
+    applyStickyHeaderChrome(containerEl, stickyHeader);
+    scheduleStickyHeaderChromeSync(containerEl, stickyHeader);
 
     this.renderGitHubStarBanner(stickyHeader);
 

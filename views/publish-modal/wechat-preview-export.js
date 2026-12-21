@@ -46,6 +46,16 @@ import {
  * }} InternalSettingsTabLike
  */
 
+/**
+ * @typedef {{
+ *   activeTab?: { id?: string } | null,
+ *   modalEl?: { isConnected?: boolean } | null,
+ *   open?: () => void,
+ *   openTabById?: (id: string) => unknown,
+ *   getPopoutWindow?: () => unknown,
+ * }} SettingsNavigationApiLike
+ */
+
 /** @type {WechatPreviewExportMethodsContract & ThisType<AppleStyleViewContract>} */
 const wechatPreviewExportMethods = {
 /**
@@ -138,7 +148,7 @@ syncPreviewPresentationMode() {
  * @param {{ tab?: string } | string} [options]
  */
 openPluginSettings(options = {}) {
-  const settingApi = this.app?.setting;
+  const settingApi = /** @type {SettingsNavigationApiLike | undefined} */ (this.app?.setting);
   if (!settingApi || typeof settingApi.open !== 'function') return false;
 
   const requestedTab = typeof options === 'string'
@@ -148,17 +158,54 @@ openPluginSettings(options = {}) {
     /** @type {unknown} */ (this.plugin)
   );
   const settingsTab = plugin?._settingsTab;
+  const tabId = this.plugin?.manifest?.id || 'wechat-converter';
+  const previousTab = settingsTab?._activeSettingsTab;
   if (requestedTab && settingsTab && typeof settingsTab === 'object') {
     settingsTab._activeSettingsTab = requestedTab;
   }
 
+  const getActiveTabId = () => {
+    const activeTab = settingApi.activeTab;
+    return activeTab && typeof activeTab === 'object' && typeof activeTab.id === 'string'
+      ? activeTab.id
+      : '';
+  };
+  const wasOpen = Boolean(
+    (settingApi.modalEl && settingApi.modalEl.isConnected)
+    || (typeof settingApi.getPopoutWindow === 'function' && settingApi.getPopoutWindow())
+  );
+
   settingApi.open();
-  const tabId = this.plugin?.manifest?.id || 'wechat-converter';
+
+  const alreadyOnPluginTab = getActiveTabId() === tabId;
+  if (wasOpen && alreadyOnPluginTab) {
+    // open() only focuses the existing settings window/tab. Re-render only
+    // when switching our internal settings tab; otherwise skip duplicate work.
+    const tabChanged = Boolean(requestedTab) && previousTab !== requestedTab;
+    if (
+      tabChanged
+      && settingsTab
+      && typeof settingsTab.display === 'function'
+      && settingsTab.containerEl
+    ) {
+      settingsTab.display();
+    }
+    return true;
+  }
+  if (!wasOpen && alreadyOnPluginTab) {
+    // Obsidian opened settings and restored our tab (lastTabId) with the
+    // requested internal tab already applied. The host rendered it once.
+    return true;
+  }
+
+  let hostRendered = false;
   if (typeof settingApi.openTabById === 'function') {
-    settingApi.openTabById(tabId);
+    const openedTab = settingApi.openTabById(tabId);
+    hostRendered = Boolean(openedTab) || getActiveTabId() === tabId;
   }
   if (
-    requestedTab
+    !hostRendered
+    && requestedTab
     && settingsTab
     && typeof settingsTab.display === 'function'
     && settingsTab.containerEl
