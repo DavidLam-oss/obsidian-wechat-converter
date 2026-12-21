@@ -190,9 +190,11 @@ describe('AppleStyleView - showMultiPlatformSyncModal platform rows', () => {
 
     expect(empty.textContent).toContain('未选择发布平台');
     expect(empty.textContent).toContain('设置 → 多平台发布');
+    expect(empty.textContent).toContain('平台会显示在这里');
     const settingsBtn = Array.from(empty.querySelectorAll('button'))
-      .find((button) => button.textContent === '去选择平台');
+      .find((button) => button.textContent === '管理发布平台');
     expect(settingsBtn).toBeDefined();
+    expect(modal.contentEl.querySelectorAll('.wechat-multiplatform-manage-button')).toHaveLength(1);
 
     settingsBtn.click();
 
@@ -218,7 +220,37 @@ describe('AppleStyleView - showMultiPlatformSyncModal platform rows', () => {
     expect(empty.textContent).toContain('所选平台暂不可用');
     expect(empty.textContent).not.toContain('未选择发布平台');
     expect(Array.from(empty.querySelectorAll('button')).map((button) => button.textContent))
-      .toContain('去重新选择');
+      .toContain('管理发布平台');
+    expect(modal.contentEl.querySelectorAll('.wechat-multiplatform-manage-button')).toHaveLength(1);
+  });
+
+  it('shows one compact platform management entry below configured platforms and opens settings', async () => {
+    const settingApi = { open: vi.fn(), openTabById: vi.fn() };
+    const settingsTab = { containerEl: {}, display: vi.fn() };
+    const view = makeView({
+      selectedPlatforms: ['zhihu'],
+      app: { isMobile: false, setting: settingApi },
+    });
+    view.plugin._settingsTab = settingsTab;
+
+    await view.showMultiPlatformSyncModal();
+    const modal = modalCapture.getLastModal();
+    const entries = modal.contentEl.querySelectorAll('.wechat-multiplatform-manage-button');
+    const list = modal.contentEl.querySelector('.wechat-multiplatform-list');
+
+    expect(entries).toHaveLength(1);
+    expect(modal.contentEl.querySelector('.wechat-multiplatform-state')).toBeNull();
+    expect(entries[0].textContent).toContain('管理发布平台');
+    expect(entries[0].textContent).toContain('在设置中勾选后会显示在这里');
+    expect(list.lastElementChild?.contains(entries[0])).toBe(true);
+
+    entries[0].click();
+
+    expect(modal.isOpen).toBe(false);
+    expect(settingApi.open).toHaveBeenCalledTimes(1);
+    expect(settingApi.openTabById).toHaveBeenCalledWith('wechat-converter');
+    expect(settingsTab._activeSettingsTab).toBe('multi');
+    expect(settingsTab.display).toHaveBeenCalledTimes(1);
   });
 
   it('shows only the enable action when browser publishing is disabled, even with cached Pro identity', async () => {
@@ -303,6 +335,8 @@ describe('AppleStyleView - showMultiPlatformSyncModal platform rows', () => {
     expect(hint.querySelector('.wechat-pro-identity-badge')?.textContent).toBe('Pro');
     expect(hint.textContent).toContain('Pro 已激活');
     expect(hint.textContent).not.toContain('免费版每天');
+    expect(modal.contentEl.querySelector('.wechat-multiplatform-manage-button')?.textContent)
+      .toContain('管理发布平台');
     expect(modal.contentEl.querySelector('.wechat-publish-mode-tab.is-active .wechat-pro-identity-badge')).toBeNull();
     expect(hint.querySelector('button')).toBeNull();
     expect(view.openPublisherProPage).not.toHaveBeenCalled();

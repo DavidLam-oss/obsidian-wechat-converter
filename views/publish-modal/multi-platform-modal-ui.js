@@ -48,6 +48,8 @@ import {
 } from '../connection-status-bar.js';
 
 const MODAL_SELECTED_PLATFORM_IDS = '__wechatMultiPlatformSelectedPlatformIds';
+const PLATFORM_MANAGEMENT_LABEL = '管理发布平台';
+const PLATFORM_MANAGEMENT_HINT = '在设置中勾选后会显示在这里';
 
 function isRecord(value) {
   return !!value && typeof value === 'object' && !Array.isArray(value);
@@ -93,6 +95,55 @@ function getModalSelectedPlatformIds(modal, defaultSelectedPlatforms) {
 
 function saveModalSelectedPlatformIds(modal, selectedPlatforms) {
   modal[MODAL_SELECTED_PLATFORM_IDS] = Array.from(selectedPlatforms);
+}
+
+/**
+ * @param {HTMLElement} parent
+ * @param {{
+ *   variant: 'empty' | 'compact',
+ *   onClick: () => void,
+ *   setIcon?: (element: HTMLElement, iconName: string) => void,
+ * }} options
+ * @returns {HTMLButtonElement}
+ */
+function renderPlatformManagementButton(parent, { variant, onClick, setIcon }) {
+  const button = /** @type {HTMLButtonElement} */ (
+    parent.createEl('button', {
+      cls: `wechat-multiplatform-manage-button is-${variant}${variant === 'empty' ? ' mod-cta' : ''}`,
+      attr: { type: 'button' },
+    })
+  );
+  button.onclick = onClick;
+  const iconEl = button.createSpan({
+    cls: 'wechat-multiplatform-manage-icon',
+    attr: { 'aria-hidden': 'true' },
+  });
+  if (typeof setIcon === 'function') setIcon(iconEl, 'settings');
+
+  if (variant === 'empty') {
+    button.createSpan({
+      cls: 'wechat-multiplatform-manage-title',
+      text: PLATFORM_MANAGEMENT_LABEL,
+    });
+    return button;
+  }
+
+  const copy = button.createSpan({ cls: 'wechat-multiplatform-manage-copy' });
+  copy.createSpan({
+    cls: 'wechat-multiplatform-manage-title',
+    text: PLATFORM_MANAGEMENT_LABEL,
+  });
+  copy.createSpan({
+    cls: 'wechat-multiplatform-manage-hint',
+    text: PLATFORM_MANAGEMENT_HINT,
+  });
+  const chevronEl = button.createSpan({
+    cls: 'wechat-multiplatform-manage-chevron',
+    attr: { 'aria-hidden': 'true' },
+  });
+  if (typeof setIcon === 'function') setIcon(chevronEl, 'chevron-right');
+  else chevronEl.textContent = '›';
+  return button;
 }
 
 /**
@@ -251,28 +302,28 @@ function renderMultiPlatformModalUI({
           cls: 'wechat-multiplatform-state-title',
         });
         empty.createEl('p', {
-          text: '请在「设置 → 多平台发布」中勾选至少一个平台。',
+          text: '在「设置 → 多平台发布」中勾选后，平台会显示在这里。',
         });
         const actions = asElement(empty.createDiv({ cls: 'wechat-multiplatform-state-actions' }));
-        const settingsBtn = asElement(actions.createEl('button', {
-          text: '去选择平台',
-          cls: 'mod-cta',
-        }));
-        settingsBtn.onclick = openPlatformSettings;
+        renderPlatformManagementButton(actions, {
+          variant: 'empty',
+          onClick: openPlatformSettings,
+          setIcon,
+        });
       } else {
         empty.createEl('div', {
           text: '所选平台暂不可用',
           cls: 'wechat-multiplatform-state-title',
         });
         empty.createEl('p', {
-          text: '请到「设置 → 多平台发布」重新选择，或稍后重试。',
+          text: '可到「设置 → 多平台发布」重新选择，或稍后重试。',
         });
         const actions = asElement(empty.createDiv({ cls: 'wechat-multiplatform-state-actions' }));
-        const settingsBtn = asElement(actions.createEl('button', {
-          text: '去重新选择',
-          cls: 'mod-cta',
-        }));
-        settingsBtn.onclick = openPlatformSettings;
+        renderPlatformManagementButton(actions, {
+          variant: 'empty',
+          onClick: openPlatformSettings,
+          setIcon,
+        });
       }
       updateSyncButtonState();
       return;
@@ -339,6 +390,14 @@ function renderMultiPlatformModalUI({
         updateSyncButtonState();
       };
     }
+    const manageEntry = asElement(platformListEl.createDiv({
+      cls: 'wechat-multiplatform-manage-entry',
+    }));
+    renderPlatformManagementButton(manageEntry, {
+      variant: 'compact',
+      onClick: openPlatformSettings,
+      setIcon,
+    });
     updateSyncButtonState();
   };
 

@@ -25,7 +25,7 @@
     "main.js": 2255000,
     "services/ai-layout-runtime/generated-skills.js": 52200,
     "services/generated-embedded-deps.js": 428120,
-    "styles.css": 302000
+    "styles.css": 303000
   },
   "waivers": {
     "main.js": {
@@ -44,9 +44,9 @@
       "date": "2026-12-13"
     },
     "styles.css": {
-      "max": 302000,
-      "reason": "卡片发布弹窗增加桌面端内容自适应高度，以及浏览器插件升级提示的警示图标与低饱和度提示底。",
-      "date": "2026-12-15"
+      "max": 303000,
+      "reason": "多平台发布弹窗增加统一的发布平台管理入口，补齐空状态与列表底部入口样式。",
+      "date": "2026-12-16"
     },
     "views/converter/core.js": {
       "max": 1157,
