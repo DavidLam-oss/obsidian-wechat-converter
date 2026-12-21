@@ -8298,6 +8298,14 @@ div.modal.wechat-sync-shell-mobile div.modal-content.wechat-sync-modal-mobile {
 .wechat-multiplatform-shell .modal-content.wechat-multiplatform-modal:not(.wechat-multiplatform-result-modal) {
   overflow: hidden;
 }
+.wechat-publish-shell .modal-content.wechat-multiplatform-modal > .wechat-multiplatform-footer {
+  position: static;
+  flex: 0 0 auto;
+  margin: 0;
+  padding-top: 12px;
+  background: transparent;
+}
+
 .wechat-multiplatform-shell {
   width: min(720px, calc(100vw - 48px));
   max-width: min(720px, calc(100vw - 48px));
@@ -8358,39 +8366,6 @@ div.modal.wechat-sync-shell-mobile div.modal-content.wechat-sync-modal-mobile {
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.16);
 }
 .theme-dark .wechat-sync-modal button.wechat-publish-mode-tab.is-active { background-color: rgba(255, 255, 255, 0.18); border-color: rgba(255, 255, 255, 0.16); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.4); }
-
-.wechat-multiplatform-intro {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 16px;
-  margin-bottom: 14px;
-  padding: 14px 16px;
-  border: 1px solid color-mix(in srgb, var(--apple-border) 72%, transparent);
-  border-radius: 12px;
-  background: color-mix(in srgb, var(--apple-background) 88%, var(--apple-surface));
-}
-
-.wechat-multiplatform-tip {
-  margin-top: 4px;
-  font-size: 12px;
-  color: var(--text-muted);
-}
-
-.wechat-multiplatform-kicker {
-  margin-bottom: 4px;
-  color: var(--apple-primary);
-  font-size: 14px;
-  font-weight: 650;
-}
-
-.wechat-multiplatform-intro p {
-  max-width: 64ch;
-  margin: 0;
-  color: var(--apple-secondary);
-  font-size: 13px;
-  line-height: 1.55;
-}
 
 .wechat-multiplatform-enable-panel {
   display: flex;
@@ -8497,29 +8472,33 @@ div.modal.wechat-sync-shell-mobile div.modal-content.wechat-sync-modal-mobile {
   justify-content: flex-start;
   flex-wrap: wrap;
   gap: 8px;
-  margin: 0 0 12px;
-  padding: 10px 12px;
-  border: 1px solid color-mix(in srgb, var(--apple-border) 76%, transparent);
-  border-radius: 10px;
-  background: color-mix(in srgb, var(--apple-surface) 78%, var(--apple-background));
+  margin: 0 0 10px;
+  padding: 6px 10px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--apple-surface) 52%, transparent);
   color: var(--apple-secondary);
   font-size: 12px;
   line-height: 1.45;
 }
 
 .wechat-multiplatform-quota-hint.is-pro {
-  border-color: color-mix(in srgb, oklch(0.72 0.14 82) 48%, var(--apple-border));
-  background: color-mix(in srgb, oklch(0.72 0.14 82) 10%, var(--apple-background));
+  background: color-mix(in srgb, oklch(0.72 0.14 82) 9%, transparent);
   color: var(--apple-primary);
 }
 
+.wechat-multiplatform-quota-hint.is-over-limit {
+  border-color: color-mix(in srgb, var(--apple-warning) 42%, transparent);
+  background: color-mix(in srgb, var(--apple-warning) 9%, transparent);
+}
+
 .wechat-multiplatform-quota-copy {
-  flex: 1 1 220px;
+  flex: 1 1 auto;
   min-width: 0;
 }
 
 .wechat-multiplatform-quota-hint.is-pro .wechat-multiplatform-quota-copy {
-  font-weight: 650;
+  font-weight: 600;
 }
 
 .wechat-multiplatform-quota-pill {
@@ -8537,38 +8516,32 @@ div.modal.wechat-sync-shell-mobile div.modal-content.wechat-sync-modal-mobile {
 .wechat-multiplatform-quota-link {
   margin-left: auto;
   flex: 0 0 auto;
-  padding: 4px 9px;
-  border: 1px solid color-mix(in srgb, var(--apple-accent) 42%, var(--apple-border));
-  border-radius: 6px;
-  background: var(--apple-background);
+  padding: 2px 6px;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  background: transparent;
   color: var(--apple-accent);
   font-size: 12px;
-  font-weight: 650;
+  font-weight: 600;
   cursor: pointer;
 }
 
 .wechat-multiplatform-quota-link:hover {
-  background: color-mix(in srgb, var(--apple-accent) 7%, var(--apple-background));
+  background: color-mix(in srgb, var(--apple-accent) 7%, transparent);
+}
+
+.wechat-multiplatform-quota-hint.is-over-limit .wechat-multiplatform-quota-link {
+  border-color: color-mix(in srgb, var(--apple-accent) 42%, transparent);
+  background: var(--apple-background);
 }
 
 @media (max-width: 480px) {
   .wechat-multiplatform-quota-hint {
-    flex-direction: column;
-    align-items: stretch;
-    text-align: center;
-    gap: 10px;
-  }
-  .wechat-multiplatform-quota-pill {
-    align-self: center;
+    align-items: flex-start;
+    padding: 7px 10px;
   }
   .wechat-multiplatform-quota-copy {
-    flex: 1 1 auto;
-    text-align: center;
-  }
-  .wechat-multiplatform-quota-link {
-    margin-left: 0;
-    width: 100%;
-    text-align: center;
+    flex: 1 1 140px;
   }
 }
 
@@ -8645,6 +8618,7 @@ div.modal.wechat-sync-shell-mobile div.modal-content.wechat-sync-modal-mobile {
 }
 
 .wechat-multiplatform-status-text {
+  min-width: 0;
   line-height: 1.45;
 }
 
@@ -9079,66 +9053,120 @@ div.modal.wechat-sync-shell-mobile div.modal-content.wechat-sync-modal-mobile {
   font-weight: 500;
 }
 /*
- * 多平台发布空状态与管理平台入口。
+ * 多平台发布顶部栏、移动端提示、空状态与管理平台入口。
  * 独立 fragment，避免继续扩大已冻结的 multi-platform.css。
  */
 
-.wechat-multiplatform-manage-entry {
-  margin-top: 2px;
-  padding-top: 10px;
-  border-top: 1px solid color-mix(in srgb, var(--apple-border) 70%, transparent);
+.wechat-multiplatform-mobile-tip {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0 0 10px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--apple-warning) 10%, transparent);
+  color: var(--text-normal);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.wechat-multiplatform-mobile-tip-icon {
+  display: inline-flex;
+  flex: 0 0 auto;
+  margin-top: 1px;
+  color: var(--apple-warning);
+}
+
+.wechat-multiplatform-mobile-tip-icon svg {
+  width: 14px;
+  height: 14px;
+}
+
+.wechat-multiplatform-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0 0 10px;
+}
+
+.wechat-multiplatform-topbar .wechat-multiplatform-status {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  gap: 8px;
+  font-size: 12px;
+}
+
+.wechat-multiplatform-topbar .wechat-multiplatform-status-dot {
+  min-width: 0;
+  padding: 2px 8px;
+  border: 1px solid color-mix(in srgb, var(--apple-border) 72%, transparent);
+  background: color-mix(in srgb, var(--apple-surface) 58%, transparent);
+}
+
+.wechat-multiplatform-topbar .wechat-multiplatform-status-dot.is-ok {
+  border-color: color-mix(in srgb, var(--apple-success) 24%, transparent);
+  background: color-mix(in srgb, var(--apple-success) 9%, transparent);
+}
+
+.wechat-multiplatform-topbar .wechat-multiplatform-status-dot.is-error {
+  border-color: color-mix(in srgb, var(--apple-error) 26%, transparent);
+  background: color-mix(in srgb, var(--apple-error) 9%, transparent);
+}
+
+.wechat-multiplatform-manage-slot {
+  flex: 0 0 auto;
+}
+
+.wechat-multiplatform-manage-slot[hidden] {
+  display: none;
 }
 
 .wechat-multiplatform-manage-button {
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  gap: 10px;
-  box-sizing: border-box;
-  text-align: left;
+  gap: 7px;
+  margin: 0;
   cursor: pointer;
 }
 
-.wechat-multiplatform-manage-button.is-compact {
-  width: 100%;
-  min-height: 42px;
-  margin: 0;
-  padding: 6px 4px;
+.wechat-multiplatform-manage-button.is-inline {
+  height: auto;
+  padding: 4px 6px;
   border: 0;
-  border-radius: 7px;
+  border-radius: 6px;
   background: transparent;
   box-shadow: none;
   color: var(--apple-secondary);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.3;
+  white-space: nowrap;
 }
 
-.wechat-multiplatform-manage-button.is-compact:hover {
+.wechat-multiplatform-manage-button.is-inline:hover {
   background: color-mix(in srgb, var(--apple-accent) 6%, transparent);
+  color: var(--apple-accent);
 }
 
 .wechat-multiplatform-manage-button.is-empty {
   width: auto;
 }
 
-.wechat-multiplatform-manage-icon,
-.wechat-multiplatform-manage-chevron {
+.wechat-multiplatform-manage-icon {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   flex: 0 0 auto;
 }
 
-.wechat-multiplatform-manage-icon svg,
-.wechat-multiplatform-manage-chevron svg {
+.wechat-multiplatform-manage-icon svg {
   width: 15px;
   height: 15px;
-}
-
-.wechat-multiplatform-manage-copy {
-  display: flex;
-  flex: 1 1 auto;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 2px;
-  min-width: 0;
 }
 
 .wechat-multiplatform-manage-title {
@@ -9148,19 +9176,13 @@ div.modal.wechat-sync-shell-mobile div.modal-content.wechat-sync-modal-mobile {
   line-height: 1.3;
 }
 
-.wechat-multiplatform-manage-button.is-compact:hover .wechat-multiplatform-manage-title {
+.wechat-multiplatform-manage-button.is-inline .wechat-multiplatform-manage-title {
+  color: inherit;
+  font-size: 12px;
+}
+
+.wechat-multiplatform-manage-button.is-inline:hover .wechat-multiplatform-manage-title {
   color: var(--apple-accent);
-}
-
-.wechat-multiplatform-manage-hint {
-  color: var(--apple-tertiary);
-  font-size: 11px;
-  line-height: 1.35;
-}
-
-.wechat-multiplatform-manage-chevron {
-  margin-left: auto;
-  color: var(--apple-tertiary);
 }
 
 .wechat-multiplatform-state-actions {

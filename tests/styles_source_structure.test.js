@@ -106,6 +106,14 @@ describe('stylesheet source structure', () => {
     expect(rule).not.toMatch(/(?:^|\n)\s*height:\s*min\(84vh/);
   });
 
+  it('removes the generic sticky white footer treatment from multi-platform selection', () => {
+    const multiPlatform = readProjectFile('styles/multi-platform.css');
+    const rule = multiPlatform.match(/\.wechat-publish-shell \.modal-content\.wechat-multiplatform-modal > \.wechat-multiplatform-footer\s*\{(?<body>[\s\S]*?)\n\}/)?.groups?.body || '';
+
+    expect(rule).toMatch(/position:\s*static/);
+    expect(rule).toMatch(/background:\s*transparent/);
+  });
+
   it('keeps the AI layout heading within the compact settings hierarchy', () => {
     const aiLayout = readProjectFile('styles/ai-layout.css');
     const titleRule = aiLayout.match(/\.apple-ai-layout-title\s*\{(?<body>[\s\S]*?)\n\}/)?.groups?.body || '';

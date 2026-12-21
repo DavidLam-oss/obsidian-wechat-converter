@@ -224,7 +224,7 @@ describe('AppleStyleView - showMultiPlatformSyncModal platform rows', () => {
     expect(modal.contentEl.querySelectorAll('.wechat-multiplatform-manage-button')).toHaveLength(1);
   });
 
-  it('shows one compact platform management entry below configured platforms and opens settings', async () => {
+  it('shows one platform management entry in the top bar and opens settings', async () => {
     const settingApi = { open: vi.fn(), openTabById: vi.fn() };
     const settingsTab = { containerEl: {}, display: vi.fn() };
     const view = makeView({
@@ -237,12 +237,14 @@ describe('AppleStyleView - showMultiPlatformSyncModal platform rows', () => {
     const modal = modalCapture.getLastModal();
     const entries = modal.contentEl.querySelectorAll('.wechat-multiplatform-manage-button');
     const list = modal.contentEl.querySelector('.wechat-multiplatform-list');
+    const topBar = modal.contentEl.querySelector('.wechat-multiplatform-topbar');
 
     expect(entries).toHaveLength(1);
     expect(modal.contentEl.querySelector('.wechat-multiplatform-state')).toBeNull();
     expect(entries[0].textContent).toContain('管理发布平台');
-    expect(entries[0].textContent).toContain('在设置中勾选后会显示在这里');
-    expect(list.lastElementChild?.contains(entries[0])).toBe(true);
+    expect(entries[0].classList.contains('is-inline')).toBe(true);
+    expect(topBar?.contains(entries[0])).toBe(true);
+    expect(list.contains(entries[0])).toBe(false);
 
     entries[0].click();
 
@@ -273,6 +275,20 @@ describe('AppleStyleView - showMultiPlatformSyncModal platform rows', () => {
     expect(view.plugin.getWechatSyncBridgeService).not.toHaveBeenCalled();
   });
 
+  it('shows the computer-only browser plugin hint on mobile but not on desktop', async () => {
+    const desktopView = makeView({ selectedPlatforms: ['zhihu'], app: { isMobile: false } });
+    await desktopView.showMultiPlatformSyncModal();
+    expect(modalCapture.getLastModal().contentEl.querySelector('.wechat-multiplatform-mobile-tip')).toBeNull();
+
+    const mobileView = makeView({ selectedPlatforms: ['zhihu'], app: { isMobile: true } });
+    await mobileView.showMultiPlatformSyncModal();
+    const tip = modalCapture.getLastModal().contentEl.querySelector('.wechat-multiplatform-mobile-tip');
+
+    expect(tip).not.toBeNull();
+    expect(tip?.textContent).toContain('配套浏览器插件');
+    expect(tip?.textContent).toContain('请在电脑端使用');
+  });
+
   it('row exposes a tooltip with full platform name + status when selected', async () => {
     const view = makeView({ selectedPlatforms: ['zhihu'] });
     await view.showMultiPlatformSyncModal();
@@ -294,6 +310,11 @@ describe('AppleStyleView - showMultiPlatformSyncModal platform rows', () => {
     const dot = bar.querySelector('.wechat-multiplatform-status-dot');
     expect(dot).not.toBeNull();
     expect(dot.classList.contains('is-ok')).toBe(true);
+    expect(bar.textContent).toContain('已连接');
+    expect(bar.textContent).toContain('通过配套浏览器插件');
+    expect(bar.textContent).toContain('使用浏览器登录状态发布');
+    expect(bar.textContent).toContain('建议在电脑端使用');
+    expect(bar.closest('.wechat-multiplatform-topbar')).not.toBeNull();
 
     // Bar must come before the platform list in DOM order.
     const list = modal.contentEl.querySelector('.wechat-multiplatform-list');
@@ -311,8 +332,9 @@ describe('AppleStyleView - showMultiPlatformSyncModal platform rows', () => {
     const hint = modal.contentEl.querySelector('.wechat-multiplatform-quota-hint');
     expect(hint).not.toBeNull();
     expect(hint.classList.contains('is-free')).toBe(true);
-    expect(hint.textContent).toContain('免费版每天 3 个平台额度');
     expect(hint.querySelector('.wechat-multiplatform-quota-pill')?.textContent).toBe('免费版');
+    expect(hint.querySelector('.wechat-multiplatform-quota-copy')?.textContent)
+      .toContain('今日免费额度 3 个');
     const upgradeBtn = hint.querySelector('button');
     expect(upgradeBtn.textContent).toBe('升级 Pro');
 
@@ -333,7 +355,8 @@ describe('AppleStyleView - showMultiPlatformSyncModal platform rows', () => {
     expect(hint).not.toBeNull();
     expect(hint.classList.contains('is-pro')).toBe(true);
     expect(hint.querySelector('.wechat-pro-identity-badge')?.textContent).toBe('Pro');
-    expect(hint.textContent).toContain('Pro 已激活');
+    expect(hint.textContent).toContain('已选 1 个');
+    expect(hint.textContent).toContain('不限平台数');
     expect(hint.textContent).not.toContain('免费版每天');
     expect(modal.contentEl.querySelector('.wechat-multiplatform-manage-button')?.textContent)
       .toContain('管理发布平台');
@@ -355,7 +378,7 @@ describe('AppleStyleView - showMultiPlatformSyncModal platform rows', () => {
     const modal = modalCapture.getLastModal();
 
     const hint = modal.contentEl.querySelector('.wechat-multiplatform-quota-hint');
-    expect(hint.textContent).toContain('Pro 已激活');
+    expect(hint.textContent).toContain('不限平台数');
     expect(hint.querySelector('button')).toBeNull();
   });
 
@@ -373,7 +396,7 @@ describe('AppleStyleView - showMultiPlatformSyncModal platform rows', () => {
     const modal = modalCapture.getLastModal();
 
     const hint = modal.contentEl.querySelector('.wechat-multiplatform-quota-hint');
-    expect(hint.textContent).toContain('Pro 已激活');
+    expect(hint.textContent).toContain('不限平台数');
     expect(hint.querySelector('button')).toBeNull();
   });
 
@@ -389,8 +412,9 @@ describe('AppleStyleView - showMultiPlatformSyncModal platform rows', () => {
     const modal = modalCapture.getLastModal();
     const hint = modal.contentEl.querySelector('.wechat-multiplatform-quota-hint');
 
-    expect(hint.textContent).toContain('已选 3 个平台');
-    expect(hint.textContent).toContain('刚好达到免费版每天 3 个平台额度');
+    expect(hint.textContent).toContain('已选 3 个');
+    expect(hint.textContent).toContain('今日免费额度已用完');
+    expect(hint.classList.contains('is-over-limit')).toBe(false);
   });
 
   it('updates quota hint when selected platforms exceed the free quota', async () => {
@@ -409,8 +433,19 @@ describe('AppleStyleView - showMultiPlatformSyncModal platform rows', () => {
     const modal = modalCapture.getLastModal();
     const hint = modal.contentEl.querySelector('.wechat-multiplatform-quota-hint');
 
-    expect(hint.textContent).toContain('已选 5 个平台');
-    expect(hint.textContent).toContain('超出部分会自动跳过');
+    expect(hint.textContent).toContain('已选 5 个');
+    expect(hint.textContent).toContain('超出部分将跳过');
+    expect(hint.classList.contains('is-over-limit')).toBe(true);
+  });
+
+  it('marks only the selection footer as a transparent multi-platform footer', async () => {
+    const view = makeView({ selectedPlatforms: ['zhihu'] });
+    await view.showMultiPlatformSyncModal();
+    const modal = modalCapture.getLastModal();
+    const footer = modal.contentEl.querySelector('.wechat-multiplatform-footer');
+
+    expect(footer).not.toBeNull();
+    expect(footer.classList.contains('wechat-modal-buttons')).toBe(true);
   });
 
   it('warns about uncertain drafts instead of suggesting another submission', () => {

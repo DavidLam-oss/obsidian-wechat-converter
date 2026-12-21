@@ -46,15 +46,14 @@ const {
 } = loadInputModule();
 
 describe('describeWechatsyncConnectionState - text contract', () => {
-  it('returns connected variant text for the publish modal', () => {
+  it('returns a compact connected state for the publish modal', () => {
     const description = describeWechatsyncConnectionState(
       { status: 'connected', checkedAt: 1700000000000, message: '' },
       { variant: 'modal' }
     );
     expect(description.dotLabel).toBe('已连接');
     expect(description.dotClass).toBe('is-ok');
-    expect(description.text).toContain('已连接');
-    expect(description.text).toContain('微信不会出现在这里');
+    expect(description.text).toBe('此模式通过配套浏览器插件，使用浏览器登录状态发布；建议在电脑端使用。');
   });
 
   it('returns connected variant text for the settings page (different wording)', () => {
@@ -96,12 +95,12 @@ describe('describeWechatsyncConnectionState - text contract', () => {
     expect(description.text).toContain('尚未连接');
   });
 
-  it('omits checked-at timestamp from connected text when checkedAt is 0', () => {
+  it('omits checked-at diagnostics from the connected publish modal', () => {
     const description = describeWechatsyncConnectionState(
       { status: 'connected', checkedAt: 0 },
       { variant: 'modal' }
     );
-    expect(description.text).toBe('已连接。勾选本次要发送的平台，微信不会出现在这里。');
+    expect(description.text).toBe('此模式通过配套浏览器插件，使用浏览器登录状态发布；建议在电脑端使用。');
   });
 });
 

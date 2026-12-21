@@ -227,6 +227,7 @@ async function showMultiPlatformPublishModal(view, options = {}) {
     getQuotaHintText,
     openPublisherProPage: () => openPublisherProPage(view),
     openPublisherGuidePage: (section) => openPublisherGuidePage(view, section),
+    isMobile: mobileSync,
   });
   if (!bridgeSettings.enabled) {
     const disabledModalUi = renderModalUi({}, 1);

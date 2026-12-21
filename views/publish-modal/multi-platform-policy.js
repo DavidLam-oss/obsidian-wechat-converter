@@ -66,20 +66,18 @@ function getQuotaHintText(selectedCount = 0, { proLicensed = false, freeLimit = 
     ? Math.max(0, Math.floor(Number(freeLimit)))
     : FREE_DAILY_PLATFORM_QUOTA;
   if (proLicensed) {
-    return selectedCount > 0
-      ? `已选 ${selectedCount} 个平台。Pro 已激活，无每日平台数量限制。`
-      : 'Pro 已激活，无每日平台数量限制。';
+    return selectedCount > 0 ? `已选 ${selectedCount} 个 · 不限平台数` : '不限平台数';
   }
   if (selectedCount > limit) {
-    return `已选 ${selectedCount} 个平台；免费版每天 ${limit} 个平台额度，超出部分会自动跳过。`;
+    return `已选 ${selectedCount} 个 · 今日免费额度 ${limit} 个，超出部分将跳过`;
   }
   if (selectedCount === limit) {
-    return `已选 ${selectedCount} 个平台，刚好达到免费版每天 ${limit} 个平台额度。`;
+    return `已选 ${selectedCount} 个 · 今日免费额度已用完`;
   }
   if (selectedCount > 0) {
-    return `已选 ${selectedCount} 个平台；免费版每天 ${limit} 个平台额度。`;
+    return `已选 ${selectedCount} 个 · 今日免费额度 ${limit} 个`;
   }
-  return `免费版每天 ${limit} 个平台额度。`;
+  return `今日免费额度 ${limit} 个平台`;
 }
 
 function mergePolicyCapabilityDetails(target, source) {

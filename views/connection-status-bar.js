@@ -98,9 +98,7 @@ export function describeWechatsyncConnectionState(connection = {}, context = {})
     return {
       dotLabel: '已连接',
       dotClass: 'is-ok',
-      text: checkedAtText
-        ? `已连接。使用设置中 ${checkedAtText} 的所选平台配置，微信不会出现在这里。`
-        : '已连接。勾选本次要发送的平台，微信不会出现在这里。',
+      text: '此模式通过配套浏览器插件，使用浏览器登录状态发布；建议在电脑端使用。',
     };
   }
   if (connection.status === 'failed') {
