@@ -30,6 +30,7 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   CARD_PUBLISH_JPEG_QUALITIES,
   CardPublishImageError,
+  encodeCardImageAsJpeg,
   optimizeCardPublishImage,
 } from '../services/card-publish-image.js';
 
@@ -115,6 +116,41 @@ describe('card-publish-image', () => {
     expect(decodeImage).not.toHaveBeenCalled();
   });
 
+  it('always converts with the configured JPEG background and quality list', async () => {
+    const original = new ImageBlob([new Uint8Array(12)], { type: 'image/png' });
+    const decode = createDecodeHarness();
+    const canvasHarness = createCanvasHarness();
+    const output = jpegBlob(5);
+    const canvasToBlob = vi.fn(async (_canvas, mimeType, quality) => {
+      expect(mimeType).toBe('image/jpeg');
+      expect(quality).toBe(0.91);
+      return output;
+    });
+
+    const result = await encodeCardImageAsJpeg(original, {
+      maxBytes: 100,
+      document,
+      backgroundColor: '#101820',
+      qualities: [0.91, 0.82],
+      decodeImage: decode.decodeImage,
+      createCanvas: canvasHarness.createCanvas,
+      canvasToBlob,
+    });
+
+    expect(canvasHarness.context.fillStyle).toBe('#101820');
+    expect(canvasHarness.context.fillRect).toHaveBeenCalledWith(0, 0, 1200, 1600);
+    expect(result).toMatchObject({
+      blob: output,
+      finalBytes: output.size,
+      width: 1200,
+      height: 1600,
+      quality: 0.91,
+      mimeType: 'image/jpeg',
+      optimized: true,
+    });
+    expect(canvasToBlob).toHaveBeenCalledTimes(1);
+  });
+
   it('converts to same-size JPEG with white background and picks the first fitting quality', async () => {
     const original = new ImageBlob([new Uint8Array(20)], { type: 'image/png' });
     const decode = createDecodeHarness();
@@ -196,6 +232,7 @@ describe('card-publish-image', () => {
       name: 'CardPublishImageError',
       code: 'image-too-large-after-compression',
       finalBytes: tooLarge.size,
+      maxBytes: 10,
     });
     expect(decode.dispose).toHaveBeenCalledTimes(1);
   });

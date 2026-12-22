@@ -22,16 +22,16 @@
     "views/settings/multi-platform-tab.js": 904
   },
   "generatedBytes": {
-    "main.js": 2255000,
+    "main.js": 2265000,
     "services/ai-layout-runtime/generated-skills.js": 52200,
     "services/generated-embedded-deps.js": 428120,
-    "styles.css": 303000
+    "styles.css": 303500
   },
   "waivers": {
     "main.js": {
-      "max": 2255000,
-      "reason": "#71 本机 CLI 新增分渠道授权、卡片和飞书投递、浏览器任务回读防重，生产构建约 2253 KB。",
-      "date": "2026-12-18"
+      "max": 2265000,
+      "reason": "小红书卡片图文按整批预算转为高质量 JPEG，并复用文章多平台任务回执弹窗，生产构建约 2205 KB。",
+      "date": "2026-12-16"
     },
     "services/ai-layout-runtime/generated-skills.js": {
       "max": 52200,
@@ -44,8 +44,8 @@
       "date": "2026-12-13"
     },
     "styles.css": {
-      "max": 303000,
-      "reason": "多平台发布弹窗增加统一的发布平台管理入口，补齐空状态与列表底部入口样式。",
+      "max": 303500,
+      "reason": "修复卡片发布错误提示在 Baseline 主题下文字与背景同色的问题，改用 error 色混合背景与边框。",
       "date": "2026-12-16"
     },
     "views/converter/core.js": {

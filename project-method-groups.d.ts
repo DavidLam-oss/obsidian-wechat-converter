@@ -393,6 +393,7 @@ type CardPublishActionMethodsContract = Pick<
     | 'showCardPublishModal'
     | 'createCardPublishApi'
     | 'startCardPublish'
+    | 'encodeCardImageNotePage'
     | 'sendCardImageNote'
     | 'isCardImageNoteSupported'
     | 'closeCardPublishModal'

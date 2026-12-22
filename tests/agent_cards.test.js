@@ -20,6 +20,17 @@ import { createCardSessionRegistry } from '../services/card-session.js';
 const red = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC';
 const blue = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGNgYPgPAAEDAQAIicLsAAAAAElFTkSuQmCC';
 const png = (base64 = red) => new Blob([Uint8Array.from(atob(base64), char => char.charCodeAt(0))], { type: 'image/png' });
+const asJpeg = async blob => {
+  const source = new Uint8Array(await blob.arrayBuffer());
+  const bytes = new Uint8Array(source.length + 3);
+  bytes.set([0xff, 0xd8, 0xff]);
+  bytes.set(source, 3);
+  return new Blob([bytes], { type: 'image/jpeg' });
+};
+const jpegBase64 = base64 => {
+  const source = Uint8Array.from(atob(base64), char => char.charCodeAt(0));
+  return btoa(String.fromCharCode(0xff, 0xd8, 0xff, ...source));
+};
 const account = { name: 'test', id: 'id', appId: 'app', appSecret: 'fixture' };
 const options = { title: '测试', desc: '配文\n#话题 <文本>' };
 const markdown = '![[a.png]]\n![[b.png]]';
@@ -53,6 +64,20 @@ const setup = () => {
     runCardLayoutPipeline: vi.fn(async () => ({ resources: { release } })),
     createCardPublishContext: () => ({ ok: /** @type {const} */ (true), context }),
     runCardPublishBridge: vi.fn(capture), assertCardPublishLayoutCurrent: vi.fn(),
+    encodeCardImageNotePage: vi.fn(async blob => {
+      const encoded = await asJpeg(blob);
+      return {
+        blob: encoded,
+        originalBytes: blob.size,
+        finalBytes: encoded.size,
+        width: 1,
+        height: 1,
+        quality: 0.92,
+        mimeType: 'image/jpeg',
+        optimized: true,
+        pageBudget: 10 * 1024 * 1024,
+      };
+    }),
     srcToBlob: vi.fn(async (src) => png(src === 'a.png' ? red : blue)),
     createCardPublishApi: vi.fn(() => api),
   };
@@ -71,12 +96,27 @@ describe('Agent 图片草稿', () => {
     const prepared = await prepareAgentImages(view, 'xiaohongshu', { ...options, pages: [2, 3, 1] });
     expect(prepared.count).toBe(3);
     expect(view.cardPreviewOutcome).toEqual({ sourcePath: 'active.md' });
+    expect(view.encodeCardImageNotePage).toHaveBeenCalledTimes(3);
+    expect(view.encodeCardImageNotePage).toHaveBeenNthCalledWith(
+      1,
+      expect.any(Blob),
+      expect.objectContaining({
+        imageCount: 3,
+        ordinal: 1,
+        themeId: '',
+      }),
+    );
     expect(release).toHaveBeenCalledOnce();
     expect(bridge.enqueueSyncArticle).not.toHaveBeenCalled();
     await expect(prepared.submit({ bridge, beforeWrite })).resolves.toEqual({ status: 'accepted', syncId: 'task_1' });
     expect(bridge.enqueueSyncArticle).toHaveBeenCalledWith({
       ...options, platforms: ['xiaohongshu'], publishFormat: 'image_note', source: 'obsidian', quotaPolicy: 'block', timeoutMs: 120000,
-      cover: 'asset://card-01', assets: [blue, red, red].map((base64, index) => expect.objectContaining({ id: `card-0${index + 1}`, base64 })),
+      cover: 'asset://card-01', assets: [blue, red, red].map(jpegBase64).map((base64, index) => expect.objectContaining({
+        id: `card-0${index + 1}`,
+        filename: `0${index + 1}.jpg`,
+        mimeType: 'image/jpeg',
+        base64,
+      })),
     });
     await expect(prepared.submit({ bridge, beforeWrite })).rejects.toThrow('ALREADY_SUBMITTED');
     expect(beforeWrite).toHaveBeenCalledOnce();

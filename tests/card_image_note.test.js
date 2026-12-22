@@ -5,14 +5,22 @@ import { loadInputModule } from './helpers/input-module.cjs';
 import { createObsidianLikeElement } from './helpers/obsidian-dom.js';
 import { createWechatSyncBridgeService } from '../services/wechatsync-bridge.js';
 import {
+  CARD_IMAGE_NOTE_JPEG_QUALITIES,
   CARD_IMAGE_NOTE_MAX_IMAGES,
+  CARD_IMAGE_NOTE_MAX_TOTAL_BYTES,
   createCardImageNoteAssets,
+  encodeCardImageNoteImage,
+  getCardImageNoteBackgroundColor,
+  getCardImageNotePageBudget,
   validateCardImageNoteInput,
 } from '../services/card-image-note.js';
+import { CardPublishImageError } from '../services/card-publish-image.js';
 
 const red = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC';
 const blue = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGNgYPgPAAEDAQAIicLsAAAAAElFTkSuQmCC';
+const jpegBase64 = '/9j/2Q==';
 const png = (base64) => new Blob([Uint8Array.from(atob(base64), (char) => char.charCodeAt(0))], { type: 'image/png' });
+const jpeg = () => new Blob([new Uint8Array([0xff, 0xd8, 0xff, 0xd9])], { type: 'image/jpeg' });
 
 /**
  * @template {HTMLElement} ElementType
@@ -65,6 +73,76 @@ describe('card image-note request', () => {
     expect(() => validateCardImageNoteInput({ title: '卡片', desc: '说明', images: [] })).toThrow(/1 至/);
     expect(() => validateCardImageNoteInput({ title: '卡片', desc: '说明', images: Array(CARD_IMAGE_NOTE_MAX_IMAGES + 1).fill({ blob: png(red) }) })).toThrow(/1 至/);
     await expect(createCardImageNoteAssets([{ blob: new Blob(['not an image'], { type: 'text/plain' }) }], { blobToBase64: vi.fn() })).rejects.toThrow(/PNG\/JPEG/);
+  });
+
+  it('allocates per-page budgets so the maximum 18-page batch stays within 24 MiB', () => {
+    expect(getCardImageNotePageBudget(1)).toBe(10 * 1024 * 1024);
+    expect(getCardImageNotePageBudget(2)).toBe(10 * 1024 * 1024);
+    expect(getCardImageNotePageBudget(3)).toBe(8 * 1024 * 1024);
+    expect(getCardImageNotePageBudget(18)).toBe(Math.floor(CARD_IMAGE_NOTE_MAX_TOTAL_BYTES / 18));
+    for (const invalid of [0, 19, 1.5, Number.NaN]) {
+      expect(() => getCardImageNotePageBudget(invalid)).toThrow(/1 至 18/);
+    }
+  });
+
+  it('encodes every selected page as a themed JPEG within its page budget', async () => {
+    const output = new Blob([new Uint8Array([0xff, 0xd8, 0xff, 0xd9])], { type: 'image/jpeg' });
+    const encodeJpeg = vi.fn(async () => ({
+      blob: output,
+      originalBytes: 69,
+      finalBytes: output.size,
+      width: 1125,
+      height: 1500,
+      quality: CARD_IMAGE_NOTE_JPEG_QUALITIES[0],
+      mimeType: 'image/jpeg',
+      optimized: true,
+    }));
+
+    const result = await encodeCardImageNoteImage(png(red), {
+      imageCount: 18,
+      ordinal: 2,
+      themeId: 'gradient-blue',
+      encodeJpeg,
+    });
+
+    expect(encodeJpeg).toHaveBeenCalledWith(expect.any(Blob), {
+      maxBytes: Math.floor(CARD_IMAGE_NOTE_MAX_TOTAL_BYTES / 18),
+      document: undefined,
+      signal: undefined,
+      backgroundColor: '#ecfdf5',
+      qualities: CARD_IMAGE_NOTE_JPEG_QUALITIES,
+    });
+    expect(result).toMatchObject({
+      blob: output,
+      width: 1125,
+      height: 1500,
+      pageBudget: Math.floor(CARD_IMAGE_NOTE_MAX_TOTAL_BYTES / 18),
+    });
+    expect(getCardImageNoteBackgroundColor('simple-white')).toBe('#f3f4f6');
+    expect(getCardImageNoteBackgroundColor('not-a-theme')).toBe('#f3f4f6');
+  });
+
+  it('reports the exact page when the lowest JPEG quality still exceeds its budget', async () => {
+    const budget = Math.floor(CARD_IMAGE_NOTE_MAX_TOTAL_BYTES / 18);
+    const error = new CardPublishImageError('too large', {
+      code: 'image-too-large-after-compression',
+      originalBytes: 3 * 1024 * 1024,
+      finalBytes: 2 * 1024 * 1024,
+      maxBytes: budget,
+    });
+    const pending = encodeCardImageNoteImage(png(red), {
+      imageCount: 18,
+      ordinal: 2,
+      encodeJpeg: vi.fn().mockRejectedValue(error),
+    });
+
+    await expect(pending).rejects.toMatchObject({
+      name: 'CardPublishImageError',
+      code: 'image-too-large-after-compression',
+      finalBytes: 2 * 1024 * 1024,
+      maxBytes: budget,
+    });
+    await expect(pending).rejects.toThrow(/第 2 张卡片.*单页预算/);
   });
 
   it('requires explicit current-extension image-note capability and enables the target selector', () => {
@@ -196,51 +274,6 @@ describe('card image-note request', () => {
     expect(button.disabled).toBe(false);
   });
 
-  it('blocks only Xiaohongshu while an image-note task is pending, keeping WeChat available', () => {
-    const obsidian = installCardModal();
-    obsidian.Platform = { isMobile: false };
-    const { AppleStyleView } = loadInputModule();
-    const view = new AppleStyleView({ view: null }, {
-      settings: {
-        wechatAccounts: [{ id: 'wx', name: '账号', appId: 'app', appSecret: 'secret' }],
-        defaultAccountId: 'wx',
-        multiPlatformSync: { enabled: true },
-      },
-      saveSettings: vi.fn(),
-    });
-    view.app = { isMobile: false };
-    view.containerEl = createObsidianLikeElement();
-    view.previewMode = 'card';
-    view.cardPreviewPendingInput = { markdown: '# Title\n\nDescription', sourcePath: 'a.md', sourcePathKey: 'a.md' };
-    const session = view.getCardSessions().getSession('a.md');
-    view.cardPreviewOutcome = { ok: true, layoutKey: session.currentLayoutKey(), pages: [createObsidianLikeElement()], coverPage: null };
-    view.plugin.getWechatSyncBridgeService = () => ({
-      getActiveClientDescriptor: () => ({ status: 'connected', capabilities: { xiaohongshuImageNote: true } }),
-    });
-    view.showCardPublishModal();
-    const modal = view.cardPublishModal;
-    const wechatTab = control(modal.contentEl, '.icard-publish-target-tab[data-target="wechat"]', HTMLButtonElement);
-    const xhsTab = control(modal.contentEl, '.icard-publish-target-tab[data-target="xiaohongshu"]', HTMLButtonElement);
-    const button = control(modal.contentEl, '.icard-publish-create', HTMLButtonElement);
-    const checkbox = control(modal.contentEl, '.icard-publish-uncertain-check input', HTMLInputElement);
-    view.cardPublishController.setProgress({ stage: 'enqueuing' });
-    expect(checkbox.disabled).toBe(true);
-    view.cardPublishController.setPending('投递结果未知', false);
-    expect(modal.contentEl.querySelector('.icard-publish-uncertain-title').textContent).toBe('投递结果待核对');
-    expect(checkbox.disabled).toBe(false);
-    expect(wechatTab.disabled).toBe(false);
-    expect(xhsTab.disabled).toBe(false);
-
-    expect(button.disabled).toBe(false);
-    xhsTab.click();
-    expect(button.disabled).toBe(true);
-    checkbox.checked = true;
-    checkbox.dispatchEvent(new Event('change'));
-    expect(button.disabled).toBe(false);
-    wechatTab.click();
-    expect(button.disabled).toBe(false);
-  });
-
   it('shows the computer message when selected and blocks sending on mobile', async () => {
     const obsidian = installCardModal();
     obsidian.Platform = { isMobile: true };
@@ -336,7 +369,21 @@ describe('card image-note action', () => {
       enqueueSyncArticle: vi.fn(async () => ({ syncId: 'sync-1', accepted: true })),
     };
     view.plugin.getWechatSyncBridgeService = () => bridge;
-    view.blobToBase64 = vi.fn(async () => red);
+    view.blobToBase64 = vi.fn(async blob => blob?.type === 'image/jpeg' ? jpegBase64 : red);
+    view.encodeCardImageNotePage = vi.fn(async blob => {
+      const encoded = jpeg();
+      return {
+        blob: encoded,
+        originalBytes: Number(blob?.size) || 0,
+        finalBytes: encoded.size,
+        width: 1,
+        height: 1,
+        quality: 0.92,
+        mimeType: 'image/jpeg',
+        optimized: true,
+        pageBudget: 10 * 1024 * 1024,
+      };
+    });
     view.assertCardPublishLayoutCurrent = vi.fn();
     view.runCardPublishBridge = vi.fn(async (_context, options) => {
       for (let index = 0; index < options.pageIds.length; index += 1) {
@@ -368,6 +415,12 @@ describe('card image-note action', () => {
       abortController: null,
     };
     view.cardPublishAttempt = attempt;
+    const closeCardPublishModal = vi.fn();
+    view.closeCardPublishModal = closeCardPublishModal;
+    view.showWechatsyncEnqueueAcceptedModal = vi.fn();
+    view.showMultiPlatformQuotaBlockedModal = vi.fn();
+    view.showMultiPlatformSyncResultModal = vi.fn();
+    view.getWechatsyncTaskSnapshot = vi.fn(async () => null);
     const controller = {
       getValues: vi.fn(),
       getTarget: vi.fn(() => 'xiaohongshu'),
@@ -377,7 +430,6 @@ describe('card image-note action', () => {
       isBusy: vi.fn(() => false),
       getState: vi.fn(() => 'idle'),
       setProgress: vi.fn(),
-      setPending: vi.fn(),
       setFailed: vi.fn(),
       setCanceled: vi.fn(),
     };
@@ -387,6 +439,7 @@ describe('card image-note action', () => {
       context,
       attempt,
       controller,
+      closeCardPublishModal,
       setDescriptor: (next) => { descriptor = next; },
     };
   }
@@ -430,7 +483,7 @@ describe('card image-note action', () => {
   }
 
   it('serializes ordered duplicate pages and plain text through the real enqueue RPC', async () => {
-    const { view, context, attempt, controller } = createActionHarness();
+    const { view, context, attempt, controller, closeCardPublishModal } = createActionHarness();
     const { service, requests } = await connectInMemoryBridge(view, () => ({
       result: { accepted: true, syncId: 'sync-1' },
     }));
@@ -441,6 +494,17 @@ describe('card image-note action', () => {
         target: 'xiaohongshu', title: '卡片标题', content: desc, selectedPageIds: ['page-2', 'page-1'],
       }, controller, context);
       expect(vi.mocked(view.runCardPublishBridge).mock.calls[0][1].pageIds).toEqual(['page-1', 'page-2']);
+      expect(view.encodeCardImageNotePage).toHaveBeenCalledTimes(2);
+      expect(view.encodeCardImageNotePage).toHaveBeenNthCalledWith(
+        1,
+        expect.any(Blob),
+        expect.objectContaining({
+          imageCount: 2,
+          ordinal: 1,
+          themeId: '',
+          signal: expect.any(AbortSignal),
+        }),
+      );
       expect(requests).toEqual([{
         method: 'enqueueSyncArticle',
         params: {
@@ -449,8 +513,8 @@ describe('card image-note action', () => {
           article: {
             publishFormat: 'image_note', title: '卡片标题', desc, cover: 'asset://card-01',
             assets: ['01', '02'].map(number => ({
-              id: `card-${number}`, filename: `card-${number}.png`, mimeType: 'image/png',
-              base64: red, size: 69, width: 1, height: 1,
+              id: `card-${number}`, filename: `card-${number}.jpg`, mimeType: 'image/jpeg',
+              base64: jpegBase64, size: 4, width: 1, height: 1,
             })),
           },
         },
@@ -460,11 +524,38 @@ describe('card image-note action', () => {
       timeout.mockRestore();
       await service.stop();
     }
-    expect(attempt.status).toBe('pending');
+    expect(attempt.status).toBe('accepted');
     expect(attempt.title).toBe('卡片标题');
-    expect(controller.setPending).toHaveBeenCalledWith(expect.stringContaining('sync-1'));
+    expect(closeCardPublishModal).toHaveBeenCalled();
+    expect(view.showWechatsyncEnqueueAcceptedModal).toHaveBeenCalledWith(expect.objectContaining({
+      syncId: 'sync-1',
+      title: '卡片标题',
+      platforms: ['xiaohongshu'],
+      task: null,
+    }));
     expect(controller.setFailed).not.toHaveBeenCalled();
     expect(view.plugin.saveSettings).toHaveBeenCalled();
+  });
+
+  it('reports a JPEG encoding failure before enqueueing the task', async () => {
+    const { view, bridge, context, attempt, controller, closeCardPublishModal } = createActionHarness();
+    view.encodeCardImageNotePage = vi.fn().mockRejectedValue(
+      new CardPublishImageError('第 1 张卡片压缩到最低 JPEG 质量后仍超过单页预算'),
+    );
+
+    await view.sendCardImageNote(
+      { title: '卡片标题', content: '配文' },
+      context,
+      ['page-1'],
+      controller,
+      attempt,
+    );
+
+    expect(bridge.enqueueSyncArticle).not.toHaveBeenCalled();
+    expect(attempt.status).toBe('failed');
+    expect(controller.setFailed).toHaveBeenCalledWith(expect.stringContaining('第 1 张卡片'));
+    expect(closeCardPublishModal).not.toHaveBeenCalled();
+    expect(view.showMultiPlatformSyncResultModal).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -472,8 +563,8 @@ describe('card image-note action', () => {
     ['disconnect', socket => { socket.emit('close'); }],
     ['missing acceptance', () => ({ result: { syncId: 'unconfirmed' } })],
     ['missing task ID', () => ({ result: { accepted: true } })],
-  ])('keeps an unconfirmed enqueue pending after %s', async (_name, respond) => {
-    const { view, context, attempt, controller } = createActionHarness();
+  ])('shows the shared plugin result modal after %s', async (_name, respond) => {
+    const { view, context, attempt, controller, closeCardPublishModal } = createActionHarness();
     const { service, requests } = await connectInMemoryBridge(view, respond);
     vi.useFakeTimers();
     try {
@@ -481,9 +572,17 @@ describe('card image-note action', () => {
       await vi.advanceTimersByTimeAsync(120000);
       await sent;
       expect(requests).toHaveLength(1);
-      expect(attempt.status).toBe('uncertain');
-      expect(controller.setPending).toHaveBeenCalledWith(expect.stringContaining('核对'), false);
+      expect(attempt.status).toBe('failed');
+      expect(closeCardPublishModal).toHaveBeenCalled();
+      expect(view.showMultiPlatformSyncResultModal).toHaveBeenCalledWith(expect.objectContaining({
+        requestedPlatformIds: ['xiaohongshu'],
+        retryLabel: '重新发布',
+        onRetry: expect.any(Function),
+        fatalError: expect.any(Error),
+      }));
+      expect(view.showWechatsyncEnqueueAcceptedModal).not.toHaveBeenCalled();
       expect(controller.setFailed).not.toHaveBeenCalled();
+      expect(controller.setCanceled).not.toHaveBeenCalled();
       expect(view.plugin.saveSettings).not.toHaveBeenCalled();
     } finally {
       vi.useRealTimers();
@@ -491,20 +590,53 @@ describe('card image-note action', () => {
     }
   });
 
+  it('shows the quota blocked modal when the browser plugin rejects the image note', async () => {
+    const { view, context, attempt, controller, closeCardPublishModal } = createActionHarness();
+    const { service, requests } = await connectInMemoryBridge(view, () => ({
+      result: { accepted: false, syncId: 'blocked', message: '额度不足' },
+    }));
+    try {
+      await view.sendCardImageNote({ title: '卡片' }, context, ['page-1'], controller, attempt);
+      expect(requests).toHaveLength(1);
+      expect(attempt.status).toBe('rejected');
+      expect(closeCardPublishModal).toHaveBeenCalled();
+      expect(view.showMultiPlatformQuotaBlockedModal).toHaveBeenCalledWith(expect.objectContaining({
+        requestedPlatformIds: ['xiaohongshu'],
+        quotaResult: expect.objectContaining({ accepted: false, message: '额度不足' }),
+      }));
+      expect(view.showMultiPlatformSyncResultModal).not.toHaveBeenCalled();
+      expect(view.showWechatsyncEnqueueAcceptedModal).not.toHaveBeenCalled();
+      expect(view.plugin.saveSettings).not.toHaveBeenCalled();
+    } finally {
+      await service.stop();
+    }
+  });
+
   it.each([
-    { result: { accepted: false, syncId: 'blocked', message: '额度不足' } },
     { error: '额度不足' },
     { error: 'Unknown method: enqueueSyncArticle' },
-  ])('preserves a definite rejection from the browser plugin', async response => {
-    const { view, context, attempt, controller } = createActionHarness();
+  ])('renders enqueue errors through the shared result modal for %o', async response => {
+    const { view, context, attempt, controller, closeCardPublishModal } = createActionHarness();
     const { service, requests } = await connectInMemoryBridge(view, () => response);
     try {
       await view.sendCardImageNote({ title: '卡片' }, context, ['page-1'], controller, attempt);
       expect(requests).toHaveLength(1);
       expect(attempt.status).toBe('failed');
-      expect(controller.setFailed).toHaveBeenCalledWith(response.error || response.result.message);
-      expect(controller.setPending).not.toHaveBeenCalled();
+      expect(closeCardPublishModal).toHaveBeenCalled();
+      expect(view.showMultiPlatformSyncResultModal).toHaveBeenCalledWith(expect.objectContaining({
+        requestedPlatformIds: ['xiaohongshu'],
+        retryLabel: '重新发布',
+        fatalError: expect.any(Error),
+      }));
+      expect(view.showWechatsyncEnqueueAcceptedModal).not.toHaveBeenCalled();
+      expect(controller.setFailed).not.toHaveBeenCalled();
       expect(view.plugin.saveSettings).not.toHaveBeenCalled();
+      const resultOptions = vi.mocked(view.showMultiPlatformSyncResultModal).mock.calls[0][0];
+      view.previewMode = 'card';
+      const showCardPublishModal = vi.fn();
+      view.showCardPublishModal = showCardPublishModal;
+      resultOptions?.onRetry?.();
+      expect(showCardPublishModal).toHaveBeenCalledWith({ target: 'xiaohongshu' });
     } finally {
       await service.stop();
     }
@@ -545,7 +677,7 @@ describe('card image-note action', () => {
   });
 
   it('refuses to enqueue when the browser connection changes during capture', async () => {
-    const { view, bridge, context, attempt, controller, setDescriptor } = createActionHarness();
+    const { view, bridge, context, attempt, controller, closeCardPublishModal, setDescriptor } = createActionHarness();
     view.runCardPublishBridge = vi.fn(async (_context, options) => {
       await options.onPage({
         pageId: options.pageIds[0],
@@ -576,10 +708,11 @@ describe('card image-note action', () => {
     expect(bridge.enqueueSyncArticle).not.toHaveBeenCalled();
     expect(controller.setFailed).toHaveBeenCalledWith(expect.stringContaining('连接已变更'));
     expect(attempt.status).toBe('failed');
+    expect(closeCardPublishModal).not.toHaveBeenCalled();
   });
 
-  it.each(['reject', 'failure result'])('keeps the task pending after a settings write %s', async failure => {
-    const { view, context, attempt, controller } = createActionHarness();
+  it.each(['reject', 'failure result'])('shows the accepted result after a settings write %s', async failure => {
+    const { view, context, attempt, controller, closeCardPublishModal } = createActionHarness();
     view.plugin.saveSettings = failure === 'reject'
       ? vi.fn().mockRejectedValue(new Error('disk full'))
       : vi.fn().mockResolvedValue({ success: false });
@@ -593,8 +726,13 @@ describe('card image-note action', () => {
       attempt,
     );
 
-    expect(attempt.status).toBe('pending');
-    expect(controller.setPending).toHaveBeenCalled();
+    expect(attempt.status).toBe('accepted');
+    expect(closeCardPublishModal).toHaveBeenCalled();
+    expect(view.showWechatsyncEnqueueAcceptedModal).toHaveBeenCalledWith(expect.objectContaining({
+      syncId: 'sync-1',
+      title: '卡片标题',
+      platforms: ['xiaohongshu'],
+    }));
     expect(controller.setFailed).not.toHaveBeenCalled();
     expect(globalThis.__obsidianNoticeRegistry.slice(previousNotices)).toContainEqual(
       expect.objectContaining({ message: expect.stringContaining('记录本地最近任务失败') }),

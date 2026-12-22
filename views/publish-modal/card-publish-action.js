@@ -2,7 +2,7 @@
 ## 核心功能
 
 卡片发布弹窗动作层：冻结发布上下文、组装默认值、驱动弹窗状态机、
-调用卡片发布桥接与草稿编排，图文按当前连接投递，区分拒收、回执丢失和已接收任务。
+调用卡片发布桥接与草稿编排；图文先渲染再一次性入队，结果展示复用文章模式多平台的浏览器任务回执。
 
 ## 输入
 
@@ -28,6 +28,7 @@ DOM 在 card-publish-content.js，渲染/捕获在 views/converter/card-publish-
 
 - 只创建草稿，不调用 freepublish/submit；成功文案必须写“已创建草稿”。
 - 发布页选择只存在于弹窗和本次 attempt，绝不调用 applyCardPageSelection。
+- 图文先完成逐页渲染/压缩再一次性入队；入队后关闭卡片弹窗并展示浏览器任务回执，不保留待核对重投门槛。
 - draft/add 进行中关闭弹窗必须进入 uncertain；其余运行阶段关闭视为取消并 abort。
 - 同一 sourcePath + layoutKey 上次为 uncertain 时，重新打开先要求用户确认草稿箱。
 */
@@ -54,7 +55,9 @@ import {
   CARD_IMAGE_NOTE_MAX_TOTAL_BYTES,
   CARD_IMAGE_NOTE_MAX_TRANSPORT_BYTES,
   createCardImageNoteAssets,
+  encodeCardImageNoteImage,
   getCardImageNoteTransportBytes,
+  getCardImageNoteThemeId,
   validateCardImageNoteInput,
 } from '../../services/card-image-note.js';
 import { normalizeMultiPlatformSyncSettings } from '../../services/wechatsync-settings.js';
@@ -107,6 +110,14 @@ function contextFailureMessage(reason) {
 
 /** @type {CardPublishActionMethodsContract & ThisType<AppleStyleViewContract>} */
 export const cardPublishActionMethods = {
+/**
+ * 单页卡片图片的小红书图文编码入口；单测可覆盖。
+ * @param {Blob} blob
+ * @param {Parameters<typeof encodeCardImageNoteImage>[1]} options
+ */
+encodeCardImageNotePage(blob, options) {
+  return encodeCardImageNoteImage(blob, options);
+},
 isCardImageNoteSupported() {
   if (isMobileClient(this.app)) return false;
   const settings = normalizeMultiPlatformSyncSettings(this.plugin?.settings?.multiPlatformSync);
@@ -143,6 +154,8 @@ async sendCardImageNote(values = {}, context, pageIds, controller, attempt) {
   const abortController = new AbortController();
   attempt.abortController = abortController;
   attempt.title = '';
+  /** @type {any} */
+  let outcome = null;
   try {
     const input = validateCardImageNoteInput({ title: values.title, desc: values.content, images: pageIds });
     attempt.title = input.title;
@@ -158,11 +171,27 @@ async sendCardImageNote(values = {}, context, pageIds, controller, attempt) {
       },
       onPage: async item => {
         if (abortController.signal.aborted) throw Object.assign(new Error('已取消图文投递'), { name: 'AbortError' });
-        const pageBytes = Number(item?.blob?.size || item?.bytes || 0);
+        controller?.setProgress?.({
+          stage: 'optimizing',
+          current: item.ordinal,
+          total: input.images.length,
+        });
+        const encoded = await this.encodeCardImageNotePage(item.blob, {
+          imageCount: input.images.length,
+          ordinal: item.ordinal,
+          themeId: getCardImageNoteThemeId(context),
+          document: this.containerEl?.ownerDocument,
+          signal: abortController.signal,
+        });
+        const pageBytes = Number(encoded?.finalBytes || encoded?.blob?.size || 0);
         if (totalBytes + pageBytes > CARD_IMAGE_NOTE_MAX_TOTAL_BYTES) {
           throw new Error('本次卡片图片总大小超过 24 MiB，请减少页面后重试');
         }
-        const currentAsset = (await createCardImageNoteAssets([item], {
+        const currentAsset = (await createCardImageNoteAssets([{
+          blob: encoded.blob,
+          width: encoded.width || item.width,
+          height: encoded.height || item.height,
+        }], {
           blobToBase64: blob => this.blobToBase64(blob),
         }))[0];
         const index = item.ordinal - 1;
@@ -174,7 +203,11 @@ async sendCardImageNote(values = {}, context, pageIds, controller, attempt) {
           throw new Error('本次卡片图片请求超过本地安全上限 36 MiB，请减少页面后重试');
         }
         assets.push(currentAsset);
-        controller?.setProgress?.({ stage: 'capturing', current: assets.length, total: input.images.length });
+        controller?.setProgress?.({
+          stage: 'capturing',
+          current: assets.length,
+          total: input.images.length,
+        });
       },
     });
     if (abortController.signal.aborted) throw Object.assign(new Error('已取消图文投递'), { name: 'AbortError' });
@@ -196,31 +229,59 @@ async sendCardImageNote(values = {}, context, pageIds, controller, attempt) {
     }
     attempt.status = 'enqueuing';
     controller?.setProgress?.({ stage: 'enqueuing', current: assets.length, total: assets.length });
-    const receipt = await bridge.enqueueSyncArticle({
-      platforms: ['xiaohongshu'],
-      source: 'obsidian',
-      publishFormat: 'image_note',
-      title: input.title,
-      desc: input.desc,
-      assets,
-      cover: `asset://${assets[0].id}`,
-      timeoutMs: 120000,
-    });
-    const result = receipt && typeof receipt === 'object' ? /** @type {Record<string, unknown>} */ (receipt) : {};
-    if (result.accepted === false) throw new Error(String(result.message || '浏览器插件拒绝了图文任务。'));
-    const acceptedSyncId = typeof result?.syncId === 'string' ? result.syncId.trim() : '';
-    if (result?.accepted !== true || !acceptedSyncId) {
-      throw Object.assign(new Error('浏览器插件未返回完整的任务回执。'), { state: 'uncertain' });
+    try {
+      const receipt = await bridge.enqueueSyncArticle({
+        platforms: ['xiaohongshu'],
+        source: 'obsidian',
+        publishFormat: 'image_note',
+        title: input.title,
+        desc: input.desc,
+        assets,
+        cover: `asset://${assets[0].id}`,
+        timeoutMs: 120000,
+      });
+      const result = receipt && typeof receipt === 'object' ? /** @type {Record<string, unknown>} */ (receipt) : {};
+      if (result.accepted === false) {
+        outcome = { kind: 'rejected', result };
+      } else {
+        const acceptedSyncId = typeof result?.syncId === 'string' ? result.syncId.trim() : '';
+        if (result?.accepted !== true || !acceptedSyncId) {
+          outcome = {
+            kind: 'incomplete',
+            error: Object.assign(
+              new Error('未收到完整的任务回执，请查看浏览器插件任务或小红书草稿箱后再决定是否重新发布。'),
+              { state: 'uncertain' },
+            ),
+          };
+        } else {
+          outcome = { kind: 'accepted', result, syncId: acceptedSyncId, title: input.title };
+        }
+      }
+    } catch (error) {
+      outcome = { kind: 'enqueue-failed', error };
     }
-    attempt.status = 'pending';
-    const pendingMessage = `已投递 ${assets.length} 张卡片，任务 ${acceptedSyncId}。这表示浏览器任务已接收，不代表草稿已保存。请在插件任务和小红书草稿箱核对，确认前勿重新投递。`;
-    state.cardImageNotePending = {
-      layoutKey: attempt.uncertainKey,
-      syncId: acceptedSyncId,
-      title: input.title,
-      message: pendingMessage,
-    };
-    controller?.setPending?.(pendingMessage);
+  } catch (error) {
+    outcome = { kind: error?.name === 'AbortError' ? 'canceled' : 'local-failed', error };
+  } finally {
+    attempt.settling = false;
+    attempt.abortController = null;
+  }
+
+  if (!outcome) return;
+  if (outcome.kind === 'canceled') {
+    attempt.status = 'canceled';
+    if (!attempt.modalClosed) controller?.setCanceled?.('已取消图文投递，未提交到浏览器插件。');
+    return;
+  }
+  if (outcome.kind === 'local-failed') {
+    attempt.status = 'failed';
+    const message = readableMessage(outcome.error);
+    if (attempt.modalClosed) new Notice(`小红书图文任务：${message}`, 10000);
+    else controller?.setFailed?.(message);
+    return;
+  }
+  if (outcome.kind === 'accepted') {
+    attempt.status = 'accepted';
     try {
       const currentSettings = normalizeMultiPlatformSyncSettings(this.plugin.settings.multiPlatformSync);
       const recentTasks = Array.isArray(currentSettings.recentTasks)
@@ -228,34 +289,52 @@ async sendCardImageNote(values = {}, context, pageIds, controller, attempt) {
         : [];
       this.plugin.settings.multiPlatformSync = normalizeMultiPlatformSyncSettings({
         ...currentSettings,
-        recentTasks: [{ syncId: acceptedSyncId, title: input.title, platforms: ['xiaohongshu'], createdAt: Date.now() }, ...recentTasks].slice(0, 10),
+        recentTasks: [{ syncId: outcome.syncId, title: outcome.title, platforms: ['xiaohongshu'], createdAt: Date.now() }, ...recentTasks].slice(0, 10),
       });
       const saved = await this.plugin.saveSettings();
       if (saved?.success === false) throw new Error('保存最近任务失败');
     } catch {
       new Notice('图文任务已投递，但记录本地最近任务失败；请在浏览器插件任务中查看结果。', 8000);
     }
-  } catch (error) {
-    const uncertain = error?.state === 'uncertain' || error?.code === 'BRIDGE_REQUEST_TIMEOUT';
-    attempt.status = uncertain ? 'uncertain' : (error?.name === 'AbortError' ? 'canceled' : 'failed');
-    if (uncertain) {
-      const message = '未收到完整的任务回执，请先核对浏览器插件任务和小红书草稿箱，避免重复投递。';
-      state.cardImageNotePending = {
-        layoutKey: attempt.uncertainKey,
-        syncId: '',
-        title: String(values.title || ''),
-        message,
-      };
-      controller?.setPending?.(message, false);
-      if (attempt.modalClosed) new Notice(message, 10000);
-      return;
-    } else if (error?.name === 'AbortError') controller?.setCanceled?.('已取消图文投递，未提交到浏览器插件。');
-    else controller?.setFailed?.(readableMessage(error));
-    if (attempt.modalClosed) new Notice(`小红书图文任务：${readableMessage(error)}`, 10000);
-  } finally {
-    attempt.settling = false;
-    attempt.abortController = null;
+    const taskSnapshot = typeof this.getWechatsyncTaskSnapshot === 'function'
+      ? await this.getWechatsyncTaskSnapshot(bridge, outcome.syncId)
+      : null;
+    if (state.cardPublishAttempt === attempt) this.closeCardPublishModal();
+    this.showWechatsyncEnqueueAcceptedModal({
+      syncId: outcome.syncId,
+      title: outcome.title,
+      platforms: ['xiaohongshu'],
+      task: taskSnapshot,
+      quotaResult: outcome.result,
+    });
+    return;
   }
+  if (outcome.kind === 'rejected') {
+    attempt.status = 'rejected';
+    if (state.cardPublishAttempt === attempt) this.closeCardPublishModal();
+    this.showMultiPlatformQuotaBlockedModal({
+      quotaResult: outcome.result,
+      requestedPlatformIds: ['xiaohongshu'],
+    });
+    return;
+  }
+  attempt.status = 'failed';
+  const error = outcome.error || new Error('浏览器插件没有接受图文任务');
+  const message = readableMessage(error);
+  if (state.cardPublishAttempt === attempt) this.closeCardPublishModal();
+  new Notice(`发送到浏览器插件失败：${message}`, 10000);
+  this.showMultiPlatformSyncResultModal({
+    requestedPlatformIds: ['xiaohongshu'],
+    fatalError: error,
+    retryLabel: '重新发布',
+    onRetry: () => {
+      if (this.previewMode !== 'card') {
+        new Notice('请回到卡片模式后重新发布。', 8000);
+        return;
+      }
+      this.showCardPublishModal({ target: 'xiaohongshu' });
+    },
+  });
 }
 ,
 
@@ -270,7 +349,7 @@ showCardPublishModal(options = {}) {
 
   const previous = state.cardPublishAttempt;
   if (previous?.settling === true) {
-    new Notice('上一次卡片发布正在取消，请稍候再试');
+    new Notice('上一次卡片发布仍在进行，请稍候再试');
     return null;
   }
   if (state.cardPublishModal) {
@@ -296,10 +375,7 @@ showCardPublishModal(options = {}) {
   const inheritedSelection = this.getCardPageSelection();
   const initialSelection = inheritedSelection || context.allPageIds;
   const uncertainKey = getUncertainKey(context);
-  const imagePending = state.cardImageNotePending?.layoutKey === uncertainKey
-    ? state.cardImageNotePending
-    : null;
-  const initialUncertain = imagePending ? false : String(state.cardPublishUncertainLayoutKey || '') === uncertainKey;
+  const initialUncertain = String(state.cardPublishUncertainLayoutKey || '') === uncertainKey;
 
   const modal = options.modal || createObsidianModal(this.app);
   modal.titleEl?.setText?.('发布卡片');
@@ -310,13 +386,12 @@ showCardPublishModal(options = {}) {
 
   const controller = renderCardPublishContent(this, {
     modal,
-    target: imagePending ? 'xiaohongshu' : options.target,
+    target: options.target,
     accounts,
     context,
     defaults,
     initialSelection,
     initialUncertain,
-    initialPending: imagePending,
     onSubmit: (values, nextController) => this.startCardPublish(values, nextController, context),
   });
 
@@ -375,7 +450,7 @@ async startCardPublish(values = {}, controller = null, frozenContext = null) {
   const state = viewState(this);
   const attempt = state.cardPublishAttempt;
   if (attempt?.settling === true) {
-    new Notice('上一次卡片发布正在取消，请稍候再试');
+    new Notice('上一次卡片发布仍在进行，请稍候再试');
     return;
   }
 
@@ -622,7 +697,8 @@ assertCardPublishLayoutCurrent(context) {
 ,
 
 /**
- * 弹窗关闭统一语义：捕获/上传阶段 abort；创建草稿阶段只能标记 uncertain。
+ * 弹窗关闭统一语义：捕获/上传阶段 abort；创建草稿阶段只能标记 uncertain；
+ * 图文已入队后继续等待回执并展示结果弹窗，不恢复待核对门槛。
  * @param {Record<string, any>} attempt
  */
 handleCardPublishModalClose(attempt) {
@@ -636,17 +712,6 @@ handleCardPublishModalClose(attempt) {
     attempt.status = 'uncertain';
     state.cardPublishUncertainLayoutKey = attempt.uncertainKey;
     new Notice('草稿创建请求已发出，关闭弹窗不代表取消。请先到公众号草稿箱确认，避免重复创建。', 12000);
-    return;
-  }
-  if (attempt.status === 'enqueuing') {
-    attempt.status = 'uncertain';
-    state.cardImageNotePending = {
-      layoutKey: attempt.uncertainKey,
-      syncId: '',
-      title: String(attempt.title || ''),
-      message: '图文任务发送结果未知。请先检查浏览器插件任务和小红书草稿箱，避免重复投递。',
-    };
-    new Notice('图文任务发送结果未知，请检查插件任务和草稿箱后再继续。', 12000);
     return;
   }
   if (RUNNING_STATES.has(attempt.status)) {

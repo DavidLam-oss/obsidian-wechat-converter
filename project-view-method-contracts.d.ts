@@ -228,12 +228,14 @@ interface AppleStyleViewContract {
         requestedPlatformIds?: unknown[];
     }): void;
     /**
-     * @param {{ results?: WechatsyncPlatformResultLike[], requestedPlatformIds?: unknown[], fatalError?: ReadableErrorLike | null }} [options]
+     * @param {{ results?: WechatsyncPlatformResultLike[], requestedPlatformIds?: unknown[], fatalError?: ReadableErrorLike | null, retryLabel?: string, onRetry?: (() => void) | null }} [options]
      */
-    showMultiPlatformSyncResultModal({ results, requestedPlatformIds, fatalError }?: {
+    showMultiPlatformSyncResultModal({ results, requestedPlatformIds, fatalError, retryLabel, onRetry }?: {
         results?: WechatsyncPlatformResultLike[];
         requestedPlatformIds?: unknown[];
         fatalError?: (ReadableErrorLike & { code?: string }) | null;
+        retryLabel?: string;
+        onRetry?: (() => void) | null;
     }): void;
     /**
      * @param {Record<string, unknown>} [options]

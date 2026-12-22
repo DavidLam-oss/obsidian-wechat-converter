@@ -1,8 +1,8 @@
 /*
 ## 核心功能
 
-卡片发布图片体积处理：超过微信单张 10MB 时，按固定质量序列同尺寸转 JPEG；
-不缩小分辨率，不静默丢弃页面，最低质量仍超限则明确失败。
+卡片发布图片体积处理：提供同尺寸转 JPEG 的通用编码器；微信卡片超过单张 10MB 时
+按固定质量序列转 JPEG，不缩小分辨率、不静默丢弃页面，最低质量仍超限则明确失败。
 
 ## 输入
 
@@ -10,7 +10,8 @@ PNG Blob、目标上限、可选 Document / AbortSignal，以及测试可注入�
 
 ## 输出
 
-`optimizeCardPublishImage()` → `{ blob, originalBytes, finalBytes, width, height, quality, mimeType, optimized }`；
+`encodeCardImageAsJpeg()` / `optimizeCardPublishImage()` →
+`{ blob, originalBytes, finalBytes, width, height, quality, mimeType, optimized }`；
 失败时抛 `CardPublishImageError`，由草稿编排层补页码与用户文案。
 
 ## 定位
@@ -23,8 +24,9 @@ PNG Blob、目标上限、可选 Document / AbortSignal，以及测试可注入�
 
 ## 维护规则
 
-- 只在超过 10MB 时转换；未超限的 Blob 必须原样返回，避免无谓重编码。
-- 不改变像素尺寸；JPEG 绘制前填白底，避免透明 PNG 变黑。
+- `optimizeCardPublishImage` 只在超过微信 10MB 上限时转换；未超限原样返回。
+- `encodeCardImageAsJpeg` 供指定输出格式的平台强制转换，可由调用方传入底色与质量序列。
+- 不改变像素尺寸；JPEG 绘制前必须填不透明底色，避免透明 PNG 变黑。
 - 输出必须校验 JPEG 签名；最低质量仍超限时不得继续上传。
 */
 
@@ -33,11 +35,12 @@ import { getActiveDocument } from './dom-utils.js';
 
 export const CARD_PUBLISH_JPEG_QUALITIES = Object.freeze([0.92, 0.88, 0.84, 0.8, 0.75]);
 export const CARD_PUBLISH_JPEG_MIME_TYPE = 'image/jpeg';
+const DEFAULT_JPEG_BACKGROUND = '#ffffff';
 
 export class CardPublishImageError extends Error {
   /**
    * @param {string} message
-   * @param {{ code?: string, cause?: unknown, originalBytes?: number, finalBytes?: number }} [options]
+   * @param {{ code?: string, cause?: unknown, originalBytes?: number, finalBytes?: number, maxBytes?: number }} [options]
    */
   constructor(message, options = {}) {
     super(message);
@@ -46,8 +49,58 @@ export class CardPublishImageError extends Error {
     this.cause = options.cause;
     this.originalBytes = Number(options.originalBytes) || 0;
     this.finalBytes = Number(options.finalBytes) || 0;
+    this.maxBytes = Number(options.maxBytes) || 0;
   }
 }
+
+/**
+ * @param {number} bytes
+ * @returns {string}
+ */
+function formatByteLimit(bytes) {
+  const mib = bytes / 1024 / 1024;
+  const fractionDigits = mib >= 10 ? 1 : 2;
+  return `${mib.toFixed(fractionDigits).replace(/\.?0+$/, '')} MiB`;
+}
+
+/**
+ * @param {unknown} value
+ * @param {number} fallback
+ * @returns {number}
+ */
+function normalizeMaxBytes(value, fallback) {
+  const maxBytes = Number(value) > 0 ? Number(value) : fallback;
+  if (!Number.isFinite(maxBytes) || maxBytes < 1) {
+    throw new CardPublishImageError('图片体积上限无效', {
+      code: 'invalid-max-bytes',
+    });
+  }
+  return Math.floor(maxBytes);
+}
+
+/**
+ * @param {unknown} qualities
+ * @returns {number[]}
+ */
+function normalizeJpegQualities(qualities) {
+  const source = Array.isArray(qualities) ? qualities : CARD_PUBLISH_JPEG_QUALITIES;
+  const normalized = source.map(Number);
+  if (!normalized.length || normalized.some((quality) => !Number.isFinite(quality) || quality <= 0 || quality > 1)) {
+    throw new CardPublishImageError('JPEG 质量序列无效', {
+      code: 'invalid-jpeg-qualities',
+    });
+  }
+  return normalized;
+}
+
+/**
+ * @param {unknown} value
+ * @returns {string}
+ */
+function normalizeBackground(value) {
+  return typeof value === 'string' && value.trim() ? value.trim() : DEFAULT_JPEG_BACKGROUND;
+}
+
 /**
  * @param {unknown} error
  * @returns {boolean}
@@ -210,6 +263,8 @@ function defaultCanvasToBlob(canvas, mimeType, quality) {
  *   maxBytes?: number,
  *   document?: Document,
  *   signal?: AbortSignal,
+ *   backgroundColor?: string,
+ *   qualities?: readonly number[],
  *   decodeImage?: (blob: Blob, options: { document: Document }) => Promise<{ image: CanvasImageSource, width: number, height: number, dispose?: () => void }>,
  *   createCanvas?: (document: Document, width: number, height: number) => { canvas: HTMLCanvasElement, context: CanvasRenderingContext2D },
  *   canvasToBlob?: (canvas: HTMLCanvasElement, mimeType: string, quality: number) => Promise<Blob>,
@@ -226,29 +281,16 @@ function defaultCanvasToBlob(canvas, mimeType, quality) {
  *   optimized: boolean,
  * }>}
  */
-export async function optimizeCardPublishImage(blob, options = {}) {
+export async function encodeCardImageAsJpeg(blob, options = {}) {
   if (!isBlobLike(blob)) {
     throw new CardPublishImageError('卡片图片缺失或无效', {
       code: 'invalid-image',
     });
   }
   const originalBytes = Number(blob.size) || 0;
-  const maxBytes = Number(options.maxBytes) > 0
-    ? Number(options.maxBytes)
-    : CARD_PUBLISH_MAX_IMAGE_BYTES;
-  if (originalBytes <= maxBytes) {
-    return {
-      blob,
-      originalBytes,
-      finalBytes: originalBytes,
-      width: 0,
-      height: 0,
-      quality: null,
-      mimeType: String(blob.type || ''),
-      optimized: false,
-    };
-  }
-
+  const maxBytes = normalizeMaxBytes(options.maxBytes, CARD_PUBLISH_MAX_IMAGE_BYTES);
+  const qualities = normalizeJpegQualities(options.qualities);
+  const backgroundColor = normalizeBackground(options.backgroundColor);
   throwIfAborted(options.signal);
   const doc = options.document || getActiveDocument();
   if (!doc) {
@@ -283,13 +325,13 @@ export async function optimizeCardPublishImage(blob, options = {}) {
         originalBytes,
       });
     }
-    context.fillStyle = '#ffffff';
+    context.fillStyle = backgroundColor;
     context.fillRect(0, 0, width, height);
     context.drawImage(decoded.image, 0, 0, width, height);
 
     /** @type {Blob | null} */
     let lastBlob = null;
-    for (const quality of CARD_PUBLISH_JPEG_QUALITIES) {
+    for (const quality of qualities) {
       throwIfAborted(options.signal);
       const output = await canvasToBlob(canvas, CARD_PUBLISH_JPEG_MIME_TYPE, quality);
       throwIfAborted(options.signal);
@@ -322,10 +364,11 @@ export async function optimizeCardPublishImage(blob, options = {}) {
       }
     }
 
-    throw new CardPublishImageError('压缩到最低 JPEG 质量后仍超过单张 10MB 限制', {
+    throw new CardPublishImageError(`压缩到最低 JPEG 质量后仍超过单张 ${formatByteLimit(maxBytes)} 限制`, {
       code: 'image-too-large-after-compression',
       originalBytes,
       finalBytes: lastBlob?.size || 0,
+      maxBytes,
     });
   } catch (error) {
     if (isAbortError(error)) throw error;
@@ -335,6 +378,7 @@ export async function optimizeCardPublishImage(blob, options = {}) {
       code: 'image-optimization-failed',
       cause: error,
       originalBytes,
+      maxBytes,
     });
   } finally {
     try {
@@ -343,4 +387,37 @@ export async function optimizeCardPublishImage(blob, options = {}) {
       // 图片节点可能已被宿主释放
     }
   }
+}
+
+/**
+ * 微信卡片图片超过单张上限时，按固定质量序列同尺寸转 JPEG；未超限原样返回。
+ * @param {Blob} blob
+ * @param {Parameters<typeof encodeCardImageAsJpeg>[1]} [options]
+ */
+export async function optimizeCardPublishImage(blob, options = {}) {
+  if (!isBlobLike(blob)) {
+    throw new CardPublishImageError('卡片图片缺失或无效', {
+      code: 'invalid-image',
+    });
+  }
+  const originalBytes = Number(blob.size) || 0;
+  const maxBytes = normalizeMaxBytes(options.maxBytes, CARD_PUBLISH_MAX_IMAGE_BYTES);
+  if (originalBytes <= maxBytes) {
+    return {
+      blob,
+      originalBytes,
+      finalBytes: originalBytes,
+      width: 0,
+      height: 0,
+      quality: null,
+      mimeType: String(blob.type || ''),
+      optimized: false,
+    };
+  }
+  return encodeCardImageAsJpeg(blob, {
+    ...options,
+    maxBytes,
+    backgroundColor: DEFAULT_JPEG_BACKGROUND,
+    qualities: CARD_PUBLISH_JPEG_QUALITIES,
+  });
 }

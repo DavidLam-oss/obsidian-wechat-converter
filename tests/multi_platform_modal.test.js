@@ -458,6 +458,45 @@ describe('AppleStyleView - showMultiPlatformSyncModal platform rows', () => {
     expect(content.textContent).toContain('避免重复投递');
   });
 
+  it('opens the browser task window from the accepted result modal', () => {
+    const view = makeView();
+    view.openWechatsyncTask = vi.fn().mockResolvedValue(true);
+
+    view.showWechatsyncEnqueueAcceptedModal({
+      syncId: 'sync-1',
+      title: '卡片标题',
+      platforms: ['xiaohongshu'],
+    });
+
+    const modal = modalCapture.getLastModal();
+    const openButton = Array.from(modal.contentEl.querySelectorAll('button'))
+      .find((button) => button.textContent === '查看任务');
+    expect(openButton).toBeDefined();
+    openButton.click();
+    expect(view.openWechatsyncTask).toHaveBeenCalledWith('sync-1');
+  });
+
+  it('supports a flow-specific retry action on the sync result modal', () => {
+    const view = makeView();
+    view.showMultiPlatformSyncModal = vi.fn();
+    const onRetry = vi.fn();
+
+    view.showMultiPlatformSyncResultModal({
+      requestedPlatformIds: ['xiaohongshu'],
+      fatalError: new Error('浏览器插件没有返回完整回执'),
+      retryLabel: '重新发布',
+      onRetry,
+    });
+
+    const modal = modalCapture.getLastModal();
+    const retryButton = Array.from(modal.contentEl.querySelectorAll('button'))
+      .find((button) => button.textContent === '重新发布');
+    expect(retryButton).toBeDefined();
+    retryButton.click();
+    expect(onRetry).toHaveBeenCalledTimes(1);
+    expect(view.showMultiPlatformSyncModal).not.toHaveBeenCalled();
+  });
+
   it('shows skipped platforms in the accepted task modal when quota truncates the request', () => {
     const view = makeView({ selectedPlatforms: ['zhihu', 'juejin'] });
     view.openPublisherProPage = vi.fn();

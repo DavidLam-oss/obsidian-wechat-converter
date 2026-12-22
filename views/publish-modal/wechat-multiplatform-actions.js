@@ -23,6 +23,7 @@
 
 - 修改逻辑后同步更新本文件说明书，并检查 views/publish-modal 的文件夹 README 是否仍准确。
 - 保持职责边界清晰，跨层行为优先通过既有服务、视图或测试 helper 协作。
+- 同步结果弹窗可由卡片图文等流程复用，重试动作通过 retryLabel/onRetry 传入，避免跳回文章多平台弹窗。
 */
 
 import {
@@ -384,7 +385,13 @@ showMultiPlatformQuotaBlockedModal({ quotaResult = {}, requestedPlatformIds = []
 }
 ,
 
-showMultiPlatformSyncResultModal({ results = [], requestedPlatformIds = [], fatalError = null } = {}) {
+showMultiPlatformSyncResultModal({
+  results = [],
+  requestedPlatformIds = [],
+  fatalError = null,
+  retryLabel = '',
+  onRetry = null,
+} = {}) {
   if (typeof getObsidianModalClass() !== 'function') {
     const message = fatalError
       ? `浏览器插件同步失败：${fatalError.message || String(fatalError)}`
@@ -508,10 +515,11 @@ showMultiPlatformSyncResultModal({ results = [], requestedPlatformIds = [], fata
 
   const btnRow = modal.contentEl.createDiv({ cls: 'wechat-modal-buttons' });
   if (fatalError || failedResults.length > 0) {
-    const retryBtn = btnRow.createEl('button', { text: '重新选择平台' });
+    const retryBtn = btnRow.createEl('button', { text: retryLabel || '重新选择平台' });
     retryBtn.onclick = () => {
       modal.close();
-      this.showMultiPlatformSyncModal();
+      if (typeof onRetry === 'function') onRetry();
+      else this.showMultiPlatformSyncModal();
     };
   }
   const closeBtn = btnRow.createEl('button', {

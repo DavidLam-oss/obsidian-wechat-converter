@@ -1,15 +1,155 @@
+import {
+  CardPublishImageError,
+  encodeCardImageAsJpeg,
+} from './card-publish-image.js';
+import { DEFAULT_CARD_THEME_ID, getCardTheme } from './card-themes.js';
+
 export const CARD_IMAGE_NOTE_MAX_IMAGES = 18;
 export const CARD_IMAGE_NOTE_MAX_TITLE_LENGTH = 20;
 export const CARD_IMAGE_NOTE_MAX_DESC_LENGTH = 1000;
 export const CARD_IMAGE_NOTE_MAX_IMAGE_BYTES = 10 * 1024 * 1024;
 export const CARD_IMAGE_NOTE_MAX_TOTAL_BYTES = 24 * 1024 * 1024;
 export const CARD_IMAGE_NOTE_MAX_TRANSPORT_BYTES = 36 * 1024 * 1024;
+export const CARD_IMAGE_NOTE_JPEG_QUALITIES = Object.freeze([0.92, 0.88, 0.84, 0.8]);
+export const CARD_IMAGE_NOTE_JPEG_MIME_TYPE = 'image/jpeg';
 
 /** @typedef {{ blob: Blob, pageId?: string, ordinal?: number, width?: number, height?: number }} CardImageNoteImage */
 
 /** @param {unknown} value */
 function getPointLength(value) {
   return Array.from(String(value || '')).length;
+}
+
+/**
+ * @param {unknown} error
+ * @returns {boolean}
+ */
+function isAbortError(error) {
+  return Boolean(error && typeof error === 'object' && /** @type {{name?:string}} */ (error).name === 'AbortError');
+}
+
+/**
+ * @param {number} bytes
+ * @returns {string}
+ */
+function formatMiB(bytes) {
+  const mib = Number(bytes) / 1024 / 1024;
+  return `${mib.toFixed(mib >= 10 ? 1 : 2).replace(/\.?0+$/, '')} MiB`;
+}
+
+/**
+ * 给定最终页数时，单页预算必须同时满足单图 10 MiB 和整批 24 MiB。
+ * @param {unknown} imageCount
+ * @returns {number}
+ */
+export function getCardImageNotePageBudget(imageCount) {
+  const count = Number(imageCount);
+  if (!Number.isSafeInteger(count) || count < 1 || count > CARD_IMAGE_NOTE_MAX_IMAGES) {
+    throw new Error(`请选择 1 至 ${CARD_IMAGE_NOTE_MAX_IMAGES} 张卡片`);
+  }
+  return Math.min(
+    CARD_IMAGE_NOTE_MAX_IMAGE_BYTES,
+    Math.floor(CARD_IMAGE_NOTE_MAX_TOTAL_BYTES / count),
+  );
+}
+
+/**
+ * JPEG 无透明通道；优先取主题底色，渐变取首个颜色，保证透明区域不露黑/白边。
+ * @param {unknown} themeId
+ * @returns {string}
+ */
+export function getCardImageNoteBackgroundColor(themeId) {
+  const background = String(
+    getCardTheme(String(themeId || DEFAULT_CARD_THEME_ID)).tokens.background || '',
+  ).trim();
+  if (background && !/(?:gradient|url)\s*\(/i.test(background)) return background;
+  const match = background.match(/#[0-9a-f]{3,8}|rgba?\([^)]*\)|hsla?\([^)]*\)/i);
+  return match?.[0] || '#ffffff';
+}
+
+/**
+ * @param {unknown} context
+ * @returns {string}
+ */
+export function getCardImageNoteThemeId(context) {
+  const settings = context && typeof context === 'object'
+    ? /** @type {{ settings?: unknown }} */ (context).settings
+    : null;
+  const themeId = settings && typeof settings === 'object'
+    ? /** @type {{ themeId?: unknown }} */ (settings).themeId
+    : '';
+  return typeof themeId === 'string' ? themeId : '';
+}
+
+/**
+ * 小红书图文专用：保持 3x 捕获尺寸，先按整批预算逐页转为高质量 JPEG。
+ * @param {Blob} blob
+ * @param {{
+ *   imageCount: number,
+ *   ordinal: number,
+ *   themeId?: string,
+ *   document?: Document,
+ *   signal?: AbortSignal,
+ *   encodeJpeg?: typeof encodeCardImageAsJpeg,
+ * }} options
+ * @returns {Promise<{
+ *   blob: Blob,
+ *   originalBytes: number,
+ *   finalBytes: number,
+ *   width: number,
+ *   height: number,
+ *   quality: number | null,
+ *   mimeType: string,
+ *   optimized: boolean,
+ *   pageBudget: number,
+ * }>}
+ */
+export async function encodeCardImageNoteImage(blob, options) {
+  const imageCount = Number(options?.imageCount);
+  const ordinal = Number(options?.ordinal);
+  const pageBudget = getCardImageNotePageBudget(imageCount);
+  if (!Number.isSafeInteger(ordinal) || ordinal < 1 || ordinal > imageCount) {
+    throw new Error(`第 ${String(options?.ordinal ?? '')} 张卡片序号无效`);
+  }
+  const encodeJpeg = options?.encodeJpeg || encodeCardImageAsJpeg;
+  try {
+    const encoded = await encodeJpeg(blob, {
+      maxBytes: pageBudget,
+      document: options?.document,
+      signal: options?.signal,
+      backgroundColor: getCardImageNoteBackgroundColor(options?.themeId),
+      qualities: CARD_IMAGE_NOTE_JPEG_QUALITIES,
+    });
+    if (!encoded?.blob || encoded.mimeType !== CARD_IMAGE_NOTE_JPEG_MIME_TYPE) {
+      throw new CardPublishImageError('小红书卡片未生成有效 JPEG', {
+        code: 'invalid-jpeg-output',
+      });
+    }
+    return { ...encoded, pageBudget };
+  } catch (error) {
+    if (isAbortError(error)) throw error;
+    if (error instanceof CardPublishImageError && error.code === 'image-too-large-after-compression') {
+      throw new CardPublishImageError(
+        `第 ${ordinal} 张卡片压缩到最低 JPEG 质量后仍超过单页预算 ${formatMiB(pageBudget)}`
+          + `（实际约 ${formatMiB(error.finalBytes)}）`,
+        {
+          code: error.code,
+          cause: error,
+          originalBytes: error.originalBytes,
+          finalBytes: error.finalBytes,
+          maxBytes: pageBudget,
+        },
+      );
+    }
+    const message = error instanceof Error ? error.message : String(error || '未知错误');
+    throw new CardPublishImageError(`第 ${ordinal} 张卡片图片处理失败：${message}`, {
+      code: error instanceof CardPublishImageError ? error.code : 'image-optimization-failed',
+      cause: error,
+      originalBytes: error instanceof CardPublishImageError ? error.originalBytes : Number(blob?.size) || 0,
+      finalBytes: error instanceof CardPublishImageError ? error.finalBytes : 0,
+      maxBytes: pageBudget,
+    });
+  }
 }
 
 /** @param {unknown} input */

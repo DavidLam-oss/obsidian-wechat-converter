@@ -106,6 +106,15 @@ describe('stylesheet source structure', () => {
     expect(rule).not.toMatch(/(?:^|\n)\s*height:\s*min\(84vh/);
   });
 
+  it('keeps card publish errors readable across Obsidian themes', () => {
+    const cardPublish = readProjectFile('styles/card-publish.css');
+    const rule = cardPublish.match(/\.icard-publish-error\s*\{(?<body>[\s\S]*?)\n\}/)?.groups?.body || '';
+
+    expect(rule).toContain('color: var(--text-error)');
+    expect(rule).toContain('background: color-mix(');
+    expect(rule).not.toContain('background: var(--background-modifier-error)');
+  });
+
   it('removes the generic sticky white footer treatment from multi-platform selection', () => {
     const multiPlatform = readProjectFile('styles/multi-platform.css');
     const rule = multiPlatform.match(/\.wechat-publish-shell \.modal-content\.wechat-multiplatform-modal > \.wechat-multiplatform-footer\s*\{(?<body>[\s\S]*?)\n\}/)?.groups?.body || '';

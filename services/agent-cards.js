@@ -19,7 +19,7 @@ import { optimizeCardPublishImage } from './card-publish-image.js';
 import { CARD_PUBLISH_MAX_IMAGE_BYTES, validateCardPublishInput } from './card-publish-model.js';
 import {
   CARD_IMAGE_NOTE_MAX_TOTAL_BYTES, CARD_IMAGE_NOTE_MAX_TRANSPORT_BYTES,
-  createCardImageNoteAssets, getCardImageNoteTransportBytes, validateCardImageNoteInput,
+  createCardImageNoteAssets, getCardImageNoteThemeId, getCardImageNoteTransportBytes, validateCardImageNoteInput,
 } from './card-image-note.js';
 import {
   extractMarkdownImageSources, STICKER_MAX_IMAGES, STICKER_MAX_CONTENT_LENGTH, STICKER_MAX_TITLE_LENGTH,
@@ -31,7 +31,7 @@ import { syncStickerDraft } from './wechat-sync.js';
  * @typedef {{title: string, desc: string, pages?: number[], markdown?: string}} ImageOptions
  * @typedef {{account?: WechatAccountLike, bridge?: Pick<WechatSyncBridgeServiceLike, 'enqueueSyncArticle'>, beforeWrite: () => Promise<void>, connectionId?: string}} SubmitOptions
  * @typedef {{status: 'draft_saved'|'rejected'} | {status: 'accepted', syncId: string}} ImageReceipt
- * @typedef {Pick<AppleStyleViewContract, 'getPublishContextFile'|'getCardSessions'|'runCardLayoutPipeline'|'createCardPublishContext'|'runCardPublishBridge'|'assertCardPublishLayoutCurrent'|'srcToBlob'> & {
+ * @typedef {Pick<AppleStyleViewContract, 'getPublishContextFile'|'getCardSessions'|'runCardLayoutPipeline'|'createCardPublishContext'|'runCardPublishBridge'|'assertCardPublishLayoutCurrent'|'encodeCardImageNotePage'|'srcToBlob'> & {
  *   app: {vault: Pick<VaultLike, 'read'>}, containerEl: Pick<HTMLElement, 'ownerDocument'>,
  *   plugin: {settings: {ai?: Partial<AiSettingsLike>}},
  *   createCardPublishApi: (account: WechatAccountLike) => Pick<import('./wechat-api.js').WechatAPI, 'uploadCover'|'createImageDraft'>
@@ -101,7 +101,18 @@ const captureCards = async (view, sourcePath, markdown, options, xhs) => {
       async onPage(item) {
         if (item.ordinal !== images.length + 1 || item.pageId !== pageIds[images.length]) throw new Error('INVALID_CAPTURE');
         const page = { ...item, fingerprint: `${item.ordinal}::${item.fingerprint}` };
-        if (!xhs && page.blob.size > CARD_PUBLISH_MAX_IMAGE_BYTES) {
+        if (xhs) {
+          const encoded = await view.encodeCardImageNotePage(page.blob, {
+            imageCount: pageIds.length,
+            ordinal: page.ordinal,
+            themeId: getCardImageNoteThemeId(context),
+            document: view.containerEl.ownerDocument,
+          });
+          page.blob = encoded.blob;
+          page.bytes = encoded.finalBytes;
+          page.width = encoded.width;
+          page.height = encoded.height;
+        } else if (page.blob.size > CARD_PUBLISH_MAX_IMAGE_BYTES) {
           const optimized = await optimizeCardPublishImage(page.blob, { document: view.containerEl.ownerDocument });
           page.blob = optimized.blob;
           page.bytes = page.blob.size;

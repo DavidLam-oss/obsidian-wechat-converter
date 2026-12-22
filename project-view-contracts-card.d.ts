@@ -281,6 +281,11 @@ interface AppleStyleViewContract {
     createCardPublishApi(account: Record<string, unknown>): InstanceType<typeof import('./views/apple-style-view-shared.js').WechatAPI>;
     /** 卡片发布：提交当前弹窗表单，只创建 newspic 草稿 */
     startCardPublish(values?: Record<string, unknown>, controller?: CardPublishController | null, context?: Record<string, unknown>): Promise<void>;
+    /** 小红书图文：按整批预算把单页卡片编码为 JPEG */
+    encodeCardImageNotePage(
+        blob: Blob,
+        options: Parameters<typeof import('./services/card-image-note.js').encodeCardImageNoteImage>[1],
+    ): ReturnType<typeof import('./services/card-image-note.js').encodeCardImageNoteImage>;
     /** 卡片图文发布：提交选中的逐页资产到已声明支持的异步扩展任务 */
     sendCardImageNote(values: Record<string, unknown>, context: Record<string, unknown>, pageIds: string[], controller: CardPublishController | null, attempt: Record<string, unknown> & {abortController?: AbortController | null}): Promise<void>;
     /** 当前 WebSocket 主连接是否声明支持图文草稿 */

@@ -2,7 +2,7 @@
 ## 核心功能
 
 卡片发布弹窗的纯 DOM 层：顶部发布目标 tab（微信公众号 / 小红书）、
-账号、标题、配文、页面选择、单一进度、错误，以及图文投递结果核对与草稿确认。
+账号、标题、配文、页面选择、单一进度、错误，以及微信草稿不确定时的核对确认。
 
 ## 输入
 
@@ -87,7 +87,6 @@ function setProgressWidth(el, width) {
  *   defaults: { title: string, content: string, titleSource?: string, contentSource?: string },
  *   initialSelection: string[],
  *   initialUncertain?: boolean,
- *   initialPending?: { message: string, syncId: string } | null,
  *   onSubmit: (values: Record<string, any>, controller: any) => Promise<void>|void,
  * }} options
  */
@@ -100,7 +99,6 @@ export function renderCardPublishContent(view, options) {
     defaults,
     initialSelection,
     initialUncertain = false,
-    initialPending = null,
     onSubmit,
   } = options;
   const allPageIds = Array.isArray(context.allPageIds) ? context.allPageIds.map(String) : [];
@@ -113,9 +111,8 @@ export function renderCardPublishContent(view, options) {
     selected = new Set(allPageIds);
   }
 
-  let state = initialPending ? 'pending' : (initialUncertain ? 'uncertain' : 'idle');
+  let state = initialUncertain ? 'uncertain' : 'idle';
   let uncertainConfirmed = false;
-  let pendingConfirmed = false;
   let publishTarget = target === 'xiaohongshu' ? 'xiaohongshu' : 'wechat';
   const mobileClient = isMobileClient(view.app);
   const maxImages = () => publishTarget === 'xiaohongshu' ? CARD_IMAGE_NOTE_MAX_IMAGES : CARD_PUBLISH_MAX_IMAGES;
@@ -444,7 +441,6 @@ export function renderCardPublishContent(view, options) {
   clearBtn.addEventListener('click', clearSelection);
   uncertainCheck.addEventListener('change', () => {
     uncertainConfirmed = uncertainCheck.checked;
-    pendingConfirmed = uncertainCheck.checked;
     updateValidation();
   });
 
@@ -488,7 +484,6 @@ export function renderCardPublishContent(view, options) {
     pageError.classList.toggle('is-a11y-only', pagesOverLimit);
 
     const blockedByUncertain = state === 'uncertain' && !uncertainConfirmed;
-    const blockedByPending = state === 'pending' && publishTarget === 'xiaohongshu' && !pendingConfirmed;
     const targetInvalid = publishTarget === 'wechat' && accounts.length === 0
       || publishTarget === 'xiaohongshu' && !isImageNoteSupported();
     createBtn.textContent = publishTarget === 'wechat' ? '创建草稿' : '投递小红书图文草稿';
@@ -498,7 +493,6 @@ export function renderCardPublishContent(view, options) {
       || (imageNote ? Boolean(titleErrorText || contentErrorText || pageErrorText) : !validation.ok)
       || targetInvalid
       || blockedByUncertain;
-    createBtn.disabled ||= blockedByPending;
   }
 
   function setState(nextState, message = '') {
@@ -582,7 +576,6 @@ export function renderCardPublishContent(view, options) {
   function setUncertain() {
     uncertainConfirmed = false;
     uncertainCheck.checked = false;
-    pendingConfirmed = false;
     const imageNote = publishTarget === 'xiaohongshu';
     uncertainTitle.textContent = imageNote ? '图文草稿结果待确认' : '草稿创建结果不确定';
     uncertainDescription.textContent = imageNote
@@ -596,19 +589,6 @@ export function renderCardPublishContent(view, options) {
     errorBox.classList.remove('is-visible');
     progressPanel.classList.remove('is-visible');
     setState('uncertain', '');
-  }
-
-  function setPending(message, accepted = true) {
-    uncertainCheck.checked = false;
-    pendingConfirmed = false;
-    setState('pending', message);
-    uncertainTitle.textContent = accepted ? '任务已投递，结果待核对' : '投递结果待核对';
-    uncertainDescription.textContent = '请查看浏览器插件任务或目标平台草稿箱。状态确认前不要重复投递。';
-    uncertainLabel.querySelector('span')?.setText?.('我已核对，确认尚未创建草稿，允许重新投递');
-    uncertainBox.classList.add('is-visible');
-    errorBox.textContent = '';
-    errorBox.classList.remove('is-visible');
-    progressPanel.classList.add('is-visible');
   }
 
   function setFailed(message) {
@@ -643,7 +623,6 @@ export function renderCardPublishContent(view, options) {
     setProgress,
     setSuccess,
     setUncertain,
-    setPending,
     setFailed,
     setCanceled,
     isBusy,
@@ -664,7 +643,6 @@ export function renderCardPublishContent(view, options) {
     uncertainBox.classList.add('is-visible');
     progressPanel.classList.remove('is-visible');
   }
-  if (initialPending) setPending(initialPending.message, Boolean(initialPending.syncId));
   updateValidation();
   renderTarget();
   return controller;
