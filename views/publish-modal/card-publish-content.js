@@ -542,7 +542,9 @@ export function renderCardPublishContent(view, options) {
       status.textContent = `正在处理第 ${current} / ${total} 张...`;
     } else if (event.stage === 'optimizing') {
       setProgressWidth(progressBar, `${Math.round(ratio * 100)}%`);
-      status.textContent = `正在压缩第 ${current} / ${total} 张...`;
+      status.textContent = publishTarget === 'xiaohongshu'
+        ? `正在处理第 ${current} / ${total} 张...`
+        : `正在压缩第 ${current} / ${total} 张...`;
     } else if (event.stage === 'uploading') {
       setProgressWidth(progressBar, `${Math.round(ratio * 100)}%`);
       status.textContent = `正在上传第 ${current} / ${total} 张...`;

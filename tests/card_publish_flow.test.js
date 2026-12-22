@@ -304,6 +304,11 @@ describe('AppleStyleView - Card Publish Flow', () => {
     expect(modal.contentEl.querySelector('.icard-publish-status').textContent)
       .toBe('正在处理第 1 / 4 张...');
 
+    controller.setProgress({ stage: 'optimizing', current: 1, total: 4 });
+    expect(fill.style.width).toBe('25%');
+    expect(modal.contentEl.querySelector('.icard-publish-status').textContent)
+      .toBe('正在压缩第 1 / 4 张...');
+
     controller.setProgress({ stage: 'uploading', current: 1, total: 4 });
     expect(fill.style.width).toBe('25%');
     expect(modal.contentEl.querySelector('.icard-publish-status').textContent)
@@ -312,6 +317,38 @@ describe('AppleStyleView - Card Publish Flow', () => {
     controller.setProgress({ stage: 'creatingDraft', current: 4, total: 4 });
     expect(fill.style.width).toBe('100%');
     expect(modal.contentEl.querySelector('.icard-publish-status').textContent).toBe('正在创建草稿...');
+  });
+
+  it('uses one processing copy for Xiaohongshu image notes across capture and compression', () => {
+    const { view } = createReadyView(AppleStyleView, {
+      settings: {
+        wechatAccounts: [],
+        defaultAccountId: '',
+        multiPlatformSync: {
+          enabled: true,
+          connection: { status: 'connected', capabilities: { xiaohongshuImageNote: true } },
+        },
+      },
+    });
+    view.plugin.settings.wechatAccounts = [];
+    view.plugin.getWechatSyncBridgeService = () => ({
+      getActiveClientDescriptor: () => ({ status: 'connected', capabilities: { xiaohongshuImageNote: true } }),
+    });
+    view.showCardPublishModal();
+
+    const modal = modalMock.getLast();
+    modal.contentEl.querySelector('.icard-publish-target-tab[data-target="xiaohongshu"]').click();
+    const controller = view.cardPublishController;
+    const status = modal.contentEl.querySelector('.icard-publish-status');
+
+    controller.setProgress({ stage: 'capturing', current: 1, total: 4 });
+    expect(status.textContent).toBe('正在处理第 1 / 4 张...');
+
+    controller.setProgress({ stage: 'optimizing', current: 1, total: 4 });
+    expect(status.textContent).toBe('正在处理第 1 / 4 张...');
+
+    controller.setProgress({ stage: 'capturing', current: 1, total: 4 });
+    expect(status.textContent).toBe('正在处理第 1 / 4 张...');
   });
 
   it('does not show a cover picker and sends centered cover_info', async () => {
