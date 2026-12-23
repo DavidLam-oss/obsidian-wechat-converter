@@ -2,8 +2,8 @@
 ## 核心功能
 
 把用户自定义 CSS 里的 `::before` / `::after` 伪元素，以及 CSS 计数器
-（counter-reset / counter-increment + counter()），在 juice 内联之前
-转换成真实 `<span>` 元素，解决微信公众号与 juice 无法处理伪元素的问题。
+（counter-reset / counter-increment + counter()），在 CSS 内联之前
+转换成真实 `<span>` 元素，解决微信公众号与 CSS 内联无法处理伪元素的问题。
 
 ## 输入
 
@@ -18,7 +18,7 @@
 
 ## 定位
 
-位于 services/，属于渲染后处理服务；供 custom-css-inliner.js 在 juice 之前调用。
+位于 services/，属于渲染后处理服务；供 custom-css-inliner.js 在 CSS 内联之前调用。
 
 ## 依赖
 
@@ -584,7 +584,7 @@ export function removePseudoRulesFromCSS(css) {
 }
 
 /**
- * 主入口：把伪元素 / 计数器在 juice 之前转成真实 `<span>`。
+ * 主入口：把伪元素 / 计数器在 CSS 内联之前转成真实 `<span>`。
  *
  * 约定：传入的 `wrappedHtml` 已是带 `.owc-article-root` 包裹的 HTML 字符串
  * （这样 `container` 即该根 div，用户选择器在容器内匹配其后代）。

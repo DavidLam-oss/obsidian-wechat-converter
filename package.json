@@ -65,15 +65,12 @@
 	},
 	"dependencies": {
 		"@noble/hashes": "^1.8.0",
-		"juice": "^10.0.1",
 		"modern-screenshot": "^4.7.0",
 		"postcss": "^8.5.26",
 		"postcss-selector-parser": "^7.2.1",
 		"postcss-value-parser": "^4.2.0"
 	},
 	"overrides": {
-		"@xmldom/xmldom": "0.9.12",
-		"css-what": "8.1.0",
 		"parse5": "8.1.1"
 	}
 }

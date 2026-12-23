@@ -181,9 +181,9 @@ describe('inlineCustomCss 集成', () => {
         const out = inlineCustomCss(html, css);
         expect(out).toContain('class="pseudo-h2-num"');
         expect(out).toContain('>· </span>');
-        // h2 自身仍拿到作用域样式（juice 可能把 #333 归一化为 rgb，两种都认）
+        // h2 自身仍拿到作用域样式（内联器可能把 #333 归一化为 rgb，两种都认）
         expect(out).toMatch(/<h2[^>]*style="[^"]*color:/);
-        // 作用域后 CSS 已无伪元素块，juice 不会残留 ::before
+        // 作用域后 CSS 已无伪元素块，内联器不会残留 ::before
         expect(out).not.toMatch(/\{\s*content:/);
     });
 });

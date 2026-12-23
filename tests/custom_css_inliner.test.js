@@ -158,6 +158,59 @@ describe('custom-css-inliner', () => {
       expect(glyph.getAttribute('style')).toBeNull();
       expect(glyph.getAttribute('class')).toBe('mjx-c1D465');
     });
+
+    it('按选择器特异性与源码顺序决定级联', () => {
+      const higherSpecificity = inlineCustomCss(
+        '<div class="lead"><p>hello</p></div>',
+        '.lead p { color: red; } p { color: blue; }'
+      );
+      expect(higherSpecificity).toContain('<p style="color: red;">hello</p>');
+
+      const laterSource = inlineCustomCss('<p>hello</p>', 'p { color: blue; } p { color: red; }');
+      expect(laterSource).toContain('<p style="color: red;">hello</p>');
+    });
+
+    it('inline !important 优先于样式表 !important', () => {
+      const result = inlineCustomCss(
+        '<p style="color: blue !important;">hello</p>',
+        'p { color: red !important; }'
+      );
+      expect(result).toContain('style="color: blue !important;"');
+    });
+
+    it('同一规则内的重复属性按源码顺序保留，兼容 fallback 写法', () => {
+      const result = inlineCustomCss('<p>hello</p>', 'p { display: -webkit-box; display: flex; }');
+      expect(result).toContain('style="display: -webkit-box; display: flex;"');
+    });
+
+    it('shorthand 与 longhand 按优先级排序，保持覆盖结果', () => {
+      const inlineWins = inlineCustomCss(
+        '<p style="margin-top: 1px;">hello</p>',
+        'p { margin: 0; }'
+      );
+      expect(inlineWins).toContain('style="margin: 0; margin-top: 1px;"');
+
+      const ruleWins = inlineCustomCss(
+        '<p class="lead">hello</p>',
+        'p { margin-top: 1px; } .lead { margin: 0; }'
+      );
+      expect(ruleWins).toContain('style="margin-top: 1px; margin: 0;"');
+    });
+
+    it('preserveImportant=false 时移除输出中的 !important', () => {
+      const result = inlineCustomCss(
+        '<p>hello</p>',
+        'p { color: red !important; }',
+        { preserveImportant: false }
+      );
+      expect(result).toContain('style="color: red;"');
+    });
+
+    it('@media 不内联到元素，与既有行为一致', () => {
+      const html = '<p>hello</p>';
+      const css = '@media (min-width: 600px) { p { color: red; } }';
+      expect(inlineCustomCss(html, css)).toBe(html);
+    });
   });
 
   describe('resolveCustomCssFromSettings', () => {

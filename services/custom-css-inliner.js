@@ -20,7 +20,7 @@
 
 ## 依赖
 
-关键依赖：`juice`、`./custom-css-compiler.js`、`./pseudo-element-renderer.js`。
+关键依赖：`postcss`、`postcss-selector-parser`、`./custom-css-compiler.js`、`./pseudo-element-renderer.js`。
 
 ## 维护规则
 
@@ -29,7 +29,8 @@
 - 修改后同步更新 custom CSS 单元与端到端测试。
 */
 
-import juice from 'juice';
+import postcss from 'postcss';
+import selectorParser from 'postcss-selector-parser';
 import { compileCustomCss } from './custom-css-compiler.js';
 import {
   prerenderCompiledPseudoElementsIntoHtml,
@@ -43,9 +44,27 @@ export {
 } from './custom-css-source.js';
 
 const ROOT_SELECTOR = '.owc-article-root';
+const IGNORED_PSEUDO_CLASSES = new Set(['hover', 'active', 'focus', 'visited', 'link']);
+const LEGACY_PSEUDO_ELEMENTS = new Set([':before', ':after', ':first-line', ':first-letter']);
 
 /**
  * @typedef {{ severity: 'fatal'|'blocked'|'warning'|'info', code: string, message: string, line?: number, column?: number }} CustomCssDiagnostic
+ * @typedef {[number, number, number]} SpecificityTuple
+ * @typedef {{
+ *   prop: string,
+ *   key: string,
+ *   value: string,
+ *   important: boolean,
+ *   specificity: SpecificityTuple,
+ *   inline: boolean,
+ *   sourceId: string,
+ *   sourceOrder: number,
+ *   declarationOrder: number
+ * }} DeclarationCandidate
+ * @typedef {{
+ *   winner: DeclarationCandidate,
+ *   entries: DeclarationCandidate[]
+ * }} DeclarationGroup
  * @typedef {{
  *   sourceIdentity: string,
  *   sourceHash: string,
@@ -133,9 +152,8 @@ function countSelectorMatches(wrappedHtml, selectors) {
 }
 
 /**
- * Juice 的选择器切分器无法匹配属性字符串中含逗号的合法选择器。
- * 对 compiler 明确标记的这类规则使用 DOM fallback，并保持“普通声明不覆盖既有 inline，
- * !important 可以覆盖”的既有优先级合同。
+ * compiler 会将属性字符串中含逗号的选择器标记为 DOM fallback。
+ * 这里保持“普通声明不覆盖既有 inline，!important 可以覆盖”的既有优先级合同。
  *
  * @param {string} wrappedHtml
  * @param {Array<{ selector: string, properties: Record<string, string> }>} rules
@@ -159,6 +177,306 @@ function applyFallbackRules(wrappedHtml, rules) {
       });
     });
   });
+  return container.outerHTML;
+}
+
+/**
+ * @param {SpecificityTuple} left
+ * @param {SpecificityTuple} right
+ * @returns {number}
+ */
+function compareSpecificity(left, right) {
+  for (let index = 0; index < 3; index += 1) {
+    if (left[index] !== right[index]) return left[index] - right[index];
+  }
+  return 0;
+}
+
+/**
+ * @param {string} prop
+ * @returns {string}
+ */
+function getPropertyKey(prop) {
+  return prop.startsWith('--') ? prop : prop.toLowerCase();
+}
+
+/**
+ * @param {import('postcss-selector-parser').Selector} selector
+ * @returns {SpecificityTuple}
+ */
+function computeSpecificity(selector) {
+  const specificity = [0, 0, 0];
+  selector.each((node) => {
+    if (node.type === 'id') {
+      specificity[0] += 1;
+    } else if (node.type === 'class' || node.type === 'attribute') {
+      specificity[1] += 1;
+    } else if (node.type === 'tag') {
+      specificity[2] += 1;
+    } else if (node.type === 'pseudo') {
+      const pseudoValue = node.value.toLowerCase();
+      if (pseudoValue === ':where') return;
+      if (pseudoValue === ':is' || pseudoValue === ':not' || pseudoValue === ':has') {
+        const argumentSpecificity = maxSpecificity(node.nodes || []);
+        specificity[0] += argumentSpecificity[0];
+        specificity[1] += argumentSpecificity[1];
+        specificity[2] += argumentSpecificity[2];
+        return;
+      }
+      if (pseudoValue.startsWith('::') || LEGACY_PSEUDO_ELEMENTS.has(pseudoValue)) {
+        specificity[2] += 1;
+        return;
+      }
+      specificity[1] += 1;
+    }
+  });
+  return /** @type {SpecificityTuple} */ (specificity);
+}
+
+/**
+ * @param {import('postcss-selector-parser').Selector[]} selectors
+ * @returns {SpecificityTuple}
+ */
+function maxSpecificity(selectors) {
+  /** @type {SpecificityTuple} */
+  let best = [0, 0, 0];
+  selectors.forEach((selector) => {
+    const current = computeSpecificity(selector);
+    if (compareSpecificity(current, best) > 0) best = current;
+  });
+  return best;
+}
+
+/**
+ * @param {import('postcss-selector-parser').Selector} selector
+ * @returns {boolean}
+ */
+function shouldSkipSelector(selector) {
+  let skip = false;
+  selector.walkPseudos((pseudo) => {
+    const pseudoValue = pseudo.value.toLowerCase();
+    if (pseudoValue.startsWith('::') || LEGACY_PSEUDO_ELEMENTS.has(pseudoValue)) {
+      skip = true;
+    }
+  });
+  if (skip) return true;
+  selector.each((node) => {
+    if (node.type !== 'pseudo') return;
+    if (IGNORED_PSEUDO_CLASSES.has(node.value.toLowerCase().slice(1))) {
+      skip = true;
+    }
+  });
+  return skip;
+}
+
+/**
+ * @param {DeclarationCandidate} left
+ * @param {DeclarationCandidate} right
+ * @returns {number}
+ */
+function compareCandidate(left, right) {
+  const leftPriority = (left.important ? 2 : 0) + (left.inline ? 1 : 0);
+  const rightPriority = (right.important ? 2 : 0) + (right.inline ? 1 : 0);
+  if (leftPriority !== rightPriority) return leftPriority - rightPriority;
+  const specificityDiff = compareSpecificity(left.specificity, right.specificity);
+  if (specificityDiff !== 0) return specificityDiff;
+  if (left.sourceOrder !== right.sourceOrder) return left.sourceOrder - right.sourceOrder;
+  return left.declarationOrder - right.declarationOrder;
+}
+
+/**
+ * @param {Map<string, DeclarationGroup>} groups
+ * @param {DeclarationCandidate} candidate
+ */
+function addDeclarationCandidate(groups, candidate) {
+  const existing = groups.get(candidate.key);
+  if (!existing) {
+    groups.set(candidate.key, { winner: candidate, entries: [candidate] });
+    return;
+  }
+  if (existing.winner.sourceId === candidate.sourceId) {
+    if (candidate.important && !existing.winner.important) {
+      groups.set(candidate.key, { winner: candidate, entries: [candidate] });
+      return;
+    }
+    if (!candidate.important && existing.winner.important) return;
+    existing.entries.push(candidate);
+    return;
+  }
+  if (compareCandidate(candidate, existing.winner) > 0) {
+    groups.set(candidate.key, { winner: candidate, entries: [candidate] });
+  }
+}
+
+/**
+ * @param {string} cssText
+ * @returns {Array<{
+ *   selectorText: string,
+ *   specificity: SpecificityTuple,
+ *   sourceId: string,
+ *   sourceOrder: number,
+ *   declarations: Array<{ prop: string, key: string, value: string, important: boolean }>
+ * }>}
+ */
+function collectInlineRuleSources(cssText) {
+  const root = postcss.parse(cssText, { from: undefined });
+  /** @type {Array<{
+   *   selectorText: string,
+   *   specificity: SpecificityTuple,
+   *   sourceId: string,
+   *   sourceOrder: number,
+   *   declarations: Array<{ prop: string, key: string, value: string, important: boolean }>
+   * }>} */
+  const sources = [];
+  let sourceOrder = 0;
+
+  root.nodes.forEach((node) => {
+    if (node.type !== 'rule') return;
+    /** @type {Array<{ prop: string, key: string, value: string, important: boolean }>} */
+    const declarations = [];
+    node.nodes?.forEach((child) => {
+      if (child.type !== 'decl') return;
+      const prop = String(child.prop || '').trim();
+      if (!prop) return;
+      declarations.push({
+        prop,
+        key: getPropertyKey(prop),
+        value: String(child.value || '').trim(),
+        important: Boolean(child.important),
+      });
+    });
+    if (declarations.length === 0) return;
+
+    let selectorRoot;
+    try {
+      selectorRoot = selectorParser().astSync(node.selector);
+    } catch {
+      return;
+    }
+    selectorRoot.nodes.forEach((selectorNode) => {
+      const currentOrder = sourceOrder;
+      sourceOrder += 1;
+      if (shouldSkipSelector(selectorNode)) return;
+      sources.push({
+        selectorText: selectorNode.toString(),
+        specificity: computeSpecificity(selectorNode),
+        sourceId: String(currentOrder),
+        sourceOrder: currentOrder,
+        declarations,
+      });
+    });
+  });
+
+  return sources;
+}
+
+/**
+ * @param {Element} element
+ * @returns {DeclarationCandidate[] | null}
+ */
+function parseInlineStyleCandidates(element) {
+  const styleText = element.getAttribute('style');
+  if (!styleText || !styleText.trim()) return [];
+  let root;
+  try {
+    root = postcss.parse(`* { ${styleText} }`, { from: undefined });
+  } catch {
+    return null;
+  }
+  const rule = root.nodes.find((node) => node.type === 'rule');
+  if (!rule || rule.type !== 'rule') return [];
+
+  /** @type {DeclarationCandidate[]} */
+  const candidates = [];
+  let declarationOrder = 0;
+  rule.nodes?.forEach((node) => {
+    if (node.type !== 'decl') return;
+    const prop = String(node.prop || '').trim();
+    if (!prop) return;
+    candidates.push({
+      prop,
+      key: getPropertyKey(prop),
+      value: String(node.value || '').trim(),
+      important: Boolean(node.important),
+      specificity: [0, 0, 0],
+      inline: true,
+      sourceId: 'inline',
+      sourceOrder: 0,
+      declarationOrder,
+    });
+    declarationOrder += 1;
+  });
+  return candidates;
+}
+
+/**
+ * @param {string} html
+ * @param {string} cssText
+ * @param {{ preserveImportant?: boolean }} [options]
+ * @returns {string}
+ */
+function inlineScopedCss(html, cssText, options = {}) {
+  if (!cssText || !cssText.trim() || typeof DOMParser === 'undefined') return html;
+  const doc = new DOMParser().parseFromString(html, 'text/html');
+  const container = doc.body.firstElementChild;
+  if (!container) return html;
+
+  const sources = collectInlineRuleSources(cssText);
+  if (sources.length === 0) return html;
+
+  /** @type {Map<Element, Map<string, DeclarationGroup>>} */
+  const elementGroups = new Map();
+  sources.forEach((source) => {
+    let elements;
+    try {
+      elements = Array.from(doc.querySelectorAll(source.selectorText))
+        .filter((element) => container.contains(element));
+    } catch {
+      return;
+    }
+    elements.forEach((element) => {
+      let groups = elementGroups.get(element);
+      if (!groups) {
+        groups = new Map();
+        elementGroups.set(element, groups);
+      }
+      source.declarations.forEach((declaration, declarationOrder) => {
+        addDeclarationCandidate(groups, {
+          ...declaration,
+          specificity: source.specificity,
+          inline: false,
+          sourceId: source.sourceId,
+          sourceOrder: source.sourceOrder,
+          declarationOrder,
+        });
+      });
+    });
+  });
+
+  const preserveImportant = options.preserveImportant !== false;
+  elementGroups.forEach((groups, element) => {
+    const inlineCandidates = parseInlineStyleCandidates(element);
+    if (inlineCandidates === null) return;
+    inlineCandidates.forEach((candidate) => addDeclarationCandidate(groups, candidate));
+
+    /** @type {DeclarationCandidate[]} */
+    const declarations = [];
+    groups.forEach((group) => declarations.push(...group.entries));
+    declarations.sort(compareCandidate);
+
+    const serialized = declarations
+      .filter((candidate) => candidate.key !== 'content')
+      .map((candidate) => {
+        const value = candidate.value.replace(/"/g, "'");
+        const important = candidate.important && preserveImportant ? ' !important' : '';
+        return `${candidate.prop}: ${value}${important};`;
+      })
+      .join(' ');
+    if (serialized) {
+      element.setAttribute('style', serialized);
+    }
+  });
+
   return container.outerHTML;
 }
 
@@ -217,10 +535,8 @@ export function applyCompiledCustomCss(html, compiled, options = {}) {
       tokenPrefix: 'owc-math-protected',
       markerAttribute: 'data-owc-math-protected',
     });
-    const inlined = juice.inlineContent(mathProtection.html, compiled.scopedCss, {
+    const inlined = inlineScopedCss(mathProtection.html, compiled.scopedCss, {
       preserveImportant: options.preserveImportant !== false,
-      removeStyleTags: options.removeStyleTags !== false,
-      webResources: { images: false, svgs: false },
     });
     const restoredHtml = mathProtection.restore(inlined);
     return {
