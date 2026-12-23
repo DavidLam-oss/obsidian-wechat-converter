@@ -15,18 +15,12 @@ Wechat Converter 会继续免费开源。你的支持会用于：
   <img src="../images/support-wechat.png" alt="微信赞赏码" width="260" />
 </p>
 
-## 支付宝
-
-<p align="center">
-  <img src="../images/support-alipay.jpg" alt="支付宝收款码" width="260" />
-</p>
-
 感谢你让这个项目继续长下去。
 
 ---
 
 # Support Wechat Converter
 
-If this plugin saves you time when formatting, copying, or syncing articles to WeChat Official Accounts, you can support ongoing maintenance through the QR codes above.
+If this plugin saves you time when formatting, copying, or syncing articles to WeChat Official Accounts, you can support ongoing maintenance through the WeChat Sponsor QR code above.
 
 Wechat Converter will remain free and open source. Your support helps with compatibility fixes, documentation, testing, releases, and continued improvements to the publishing workflow.

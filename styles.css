@@ -12067,8 +12067,8 @@ AI Provider 配置面板与弹窗样式片段（ai-tab 与 ai-provider-modal）�
 }
 
 .apple-settings-sponsor-qr-wrapper {
-  width: 170px;
-  height: 170px;
+  width: 220px;
+  max-width: 100%;
   background: #ffffff;
   border-radius: 6px;
   padding: 8px;
@@ -12080,8 +12080,8 @@ AI Provider 配置面板与弹窗样式片段（ai-tab 与 ai-provider-modal）�
 }
 
 .apple-settings-sponsor-qr-img {
-  max-width: 100%;
-  max-height: 100%;
+  width: 100%;
+  height: auto;
   object-fit: contain;
   display: block;
 }

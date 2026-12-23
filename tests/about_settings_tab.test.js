@@ -91,11 +91,11 @@ describe('Settings - About Tab & Sponsor Hall of Fame', () => {
     const tab = new AppleStyleSettingTab(mockTabInstance.app, { ...mockTabInstance.plugin, settings: {} });
     renderAboutSettingsTab(tab, containerEl);
 
-    // 检查赞助二维码图片直接使用内置可靠的 Base64 Data URL
+    // 检查微信赞赏码直接使用内置可靠的 Base64 Data URL
     const qrImgs = containerEl.querySelectorAll('.apple-settings-sponsor-qr-img');
-    expect(qrImgs.length).toBe(2);
+    expect(qrImgs.length).toBe(1);
     expect(qrImgs[0].src).toContain('data:image/webp;base64,');
-    expect(qrImgs[1].src).toContain('data:image/webp;base64,');
+    expect(qrImgs[0].alt).toBe('微信赞赏码');
 
     // 检查标题与版本徽章
     const titleEl = containerEl.querySelector('.apple-settings-about-title');
@@ -108,13 +108,33 @@ describe('Settings - About Tab & Sponsor Hall of Fame', () => {
     const taglineEl = containerEl.querySelector('.apple-settings-about-tagline');
     expect(taglineEl?.textContent).toContain('Obsidian 与全网发布 (Wechat Converter)');
 
-    // 检查是否有 5 个快捷操作链接（含检查更新）
+    // 检查快捷操作链接：移除失效的检查更新，Star 入口由顶部横幅承担
     const actionLinks = containerEl.querySelectorAll('.apple-settings-about-link');
-    expect(actionLinks.length).toBe(5);
+    expect(actionLinks.length).toBe(4);
+    const actionTexts = Array.from(actionLinks).map((el) => el.textContent);
+    expect(actionTexts.some((text) => text.includes('检查更新'))).toBe(false);
+    expect(actionTexts.some((text) => text.includes('给项目点 Star'))).toBe(false);
+    expect(actionTexts.some((text) => text.includes('使用文档'))).toBe(true);
+    expect(actionTexts.some((text) => text.includes('配套浏览器插件'))).toBe(true);
 
-    // 检查赞助二维码卡片（微信 + 支付宝）
+    const findAction = (text) =>
+      Array.from(actionLinks).find((el) => el.textContent.includes(text));
+    const docsLink = findAction('使用文档');
+    docsLink.click();
+    expect(mockTabInstance.plugin.openExternalUrl)
+      .toHaveBeenCalledWith('https://xiaoweibox.top/obsidian-publisher/guide');
+
+    const extensionLink = findAction('配套浏览器插件');
+    expect(extensionLink.getAttribute('title')).toBe('多平台发布配套浏览器插件');
+    extensionLink.click();
+    expect(mockTabInstance.plugin.openExternalUrl)
+      .toHaveBeenCalledWith('https://xiaoweibox.top/obsidian-publisher/guide#install-extension');
+
+    // 检查赞助二维码卡片仅保留微信赞赏
     const sponsorCards = containerEl.querySelectorAll('.apple-settings-sponsor-card');
-    expect(sponsorCards.length).toBe(2);
+    expect(sponsorCards.length).toBe(1);
+    expect(sponsorCards[0].textContent).toContain('微信赞赏');
+    expect(sponsorCards[0].textContent).not.toContain('支付宝');
 
     // 检查赞助鸣谢榜
     const fameItems = containerEl.querySelectorAll('.apple-settings-fame-item');

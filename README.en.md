@@ -228,18 +228,8 @@ Resolve dynamic IP changes with either the built-in official relay or a self-hos
 Wechat Converter will remain free and open source. If it saves you time, consider buying the author a coffee!
 
 <div align="center">
-  <table>
-    <tr>
-      <td align="center" width="240">
-        <img src="images/support-wechat.png" alt="WeChat Pay QR Code" width="180" /><br />
-        <sub><b>WeChat Pay</b></sub>
-      </td>
-      <td align="center" width="240">
-        <img src="images/support-alipay.jpg" alt="Alipay QR Code" width="180" /><br />
-        <sub><b>Alipay</b></sub>
-      </td>
-    </tr>
-  </table>
+  <img src="images/support-wechat.png" alt="WeChat Sponsor QR Code" width="240" /><br />
+  <sub><b>WeChat Sponsor</b></sub>
   <p><i>❤️ Thank you to every creator supporting this project!</i></p>
 </div>
 

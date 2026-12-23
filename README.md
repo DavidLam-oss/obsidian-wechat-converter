@@ -331,18 +331,8 @@ cover: assets/cover.png
 Wechat Converter 始终保持免费开源。如果它提升了您的写作与发布效率，欢迎请作者喝杯咖啡！
 
 <div align="center">
-  <table>
-    <tr>
-      <td align="center" width="240">
-        <img src="images/support-wechat.png" alt="微信赞赏码" width="180" /><br />
-        <sub><b>微信赞赏</b></sub>
-      </td>
-      <td align="center" width="240">
-        <img src="images/support-alipay.jpg" alt="支付宝收款码" width="180" /><br />
-        <sub><b>支付宝</b></sub>
-      </td>
-    </tr>
-  </table>
+  <img src="images/support-wechat.png" alt="微信赞赏码" width="240" /><br />
+  <sub><b>微信赞赏</b></sub>
   <p><i>❤️ 开源不易，感谢每一位支持项目持续迭代的创作者！</i></p>
 </div>
 

@@ -28,18 +28,17 @@
 
 import {
   GITHUB_REPOSITORY_URL,
-  OBSIDIAN_PUBLISHER_GUIDE_URL,
   attachIcon,
 } from '../apple-style-view-shared.js';
 import { SPONSORS } from '../../services/sponsors-data.js';
 import { writeClipboardText } from '../shared/clipboard.js';
 import {
   WECHAT_SPONSOR_QR_DATA_URL,
-  ALIPAY_SPONSOR_QR_DATA_URL,
   AUTHOR_WECHAT_QR_DATA_URL,
 } from '../../services/sponsor-assets.js';
 
-const DOCS_URL = 'https://github.com/DavidLam-oss/obsidian-wechat-converter/blob/main/README.md';
+const GUIDE_URL = 'https://xiaoweibox.top/obsidian-publisher/guide';
+const EXTENSION_GUIDE_URL = 'https://xiaoweibox.top/obsidian-publisher/guide#install-extension';
 const ISSUES_URL = 'https://github.com/DavidLam-oss/obsidian-wechat-converter/issues';
 
 /**
@@ -89,18 +88,23 @@ export function renderAboutSettingsTab(tabInstance, containerEl) {
   const linksContainer = headerEl.createDiv({ cls: 'apple-settings-about-links' });
 
   const linkItems = [
-    { label: '检查更新', icon: 'refresh-cw', url: 'obsidian://show-plugin?id=obsidian-wechat-converter' },
     { label: 'GitHub 仓库', icon: 'star', url: GITHUB_REPOSITORY_URL },
-    { label: '使用文档', icon: 'book-open', url: DOCS_URL },
+    { label: '使用文档', icon: 'book-open', url: GUIDE_URL },
     { label: '问题反馈', icon: 'message-square', url: ISSUES_URL },
-    { label: '浏览器扩展', icon: 'external-link', url: OBSIDIAN_PUBLISHER_GUIDE_URL },
+    {
+      label: '配套浏览器插件',
+      title: '多平台发布配套浏览器插件',
+      icon: 'external-link',
+      url: EXTENSION_GUIDE_URL,
+    },
   ];
 
-  linkItems.forEach(({ label, icon, url }, idx) => {
+  linkItems.forEach(({ label, title, icon, url }, idx) => {
     if (idx > 0) {
       linksContainer.createSpan({ text: '·', cls: 'apple-settings-about-link-sep' });
     }
     const link = linksContainer.createEl('a', { cls: 'apple-settings-about-link' });
+    if (title) link.setAttribute('title', title);
     const iconSpan = link.createSpan({ cls: 'apple-settings-about-link-icon' });
     attachIcon(iconSpan, icon);
     link.createSpan({ text: label });
@@ -210,10 +214,9 @@ export function renderAboutSettingsTab(tabInstance, containerEl) {
   planList.createEl('li', { text: '优化支持飞书云文档、小红书、知乎、B 站、今日头条等多平台的分发体验' });
   planList.createEl('li', { text: '打磨代码块高亮、LaTeX 数学公式与 Mermaid 图表的高清渲染细节' });
 
-  // 二维码并排卡片
+  // 微信赞赏码
   const cardsContainer = sponsorSection.createDiv({ cls: 'apple-settings-sponsor-cards' });
 
-  // 微信赞赏卡片
   const wechatCard = cardsContainer.createDiv({ cls: 'apple-settings-sponsor-card' });
   const wechatQrWrap = wechatCard.createDiv({ cls: 'apple-settings-sponsor-qr-wrapper' });
   const wechatImg = wechatQrWrap.createEl('img', { cls: 'apple-settings-sponsor-qr-img' });
@@ -221,18 +224,10 @@ export function renderAboutSettingsTab(tabInstance, containerEl) {
   wechatImg.alt = '微信赞赏码';
   wechatCard.createDiv({ text: '微信赞赏', cls: 'apple-settings-sponsor-label' });
 
-  // 支付宝收款卡片
-  const alipayCard = cardsContainer.createDiv({ cls: 'apple-settings-sponsor-card' });
-  const alipayQrWrap = alipayCard.createDiv({ cls: 'apple-settings-sponsor-qr-wrapper' });
-  const alipayImg = alipayQrWrap.createEl('img', { cls: 'apple-settings-sponsor-qr-img' });
-  alipayImg.src = ALIPAY_SPONSOR_QR_DATA_URL;
-  alipayImg.alt = '支付宝收款码';
-  alipayCard.createDiv({ text: '支付宝', cls: 'apple-settings-sponsor-label' });
-
   // 提示信息
   const hintEl = sponsorSection.createDiv({ cls: 'apple-settings-sponsor-hint' });
   hintEl.createSpan({
-    text: '提示：扫码赞助时请在转账备注中填写您的【昵称】与【留言寄语】。作者将在下一版本更新时，将您的名字永久收录至下方的赞助鸣谢榜！',
+    text: '提示：扫码赞赏时可在留言中填写您的【昵称】与【寄语】。作者会在后续更新时将您的名字收录至下方的赞助鸣谢榜。',
   });
 
   // 6. 赞助鸣谢榜 (Hall of Fame)
