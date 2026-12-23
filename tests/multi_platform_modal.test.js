@@ -458,7 +458,7 @@ describe('AppleStyleView - showMultiPlatformSyncModal platform rows', () => {
     expect(content.textContent).toContain('避免重复投递');
   });
 
-  it('opens the browser task window from the accepted result modal', () => {
+  it('closes the accepted result modal after the browser task window opens', async () => {
     const view = makeView();
     view.openWechatsyncTask = vi.fn().mockResolvedValue(true);
 
@@ -474,6 +474,32 @@ describe('AppleStyleView - showMultiPlatformSyncModal platform rows', () => {
     expect(openButton).toBeDefined();
     openButton.click();
     expect(view.openWechatsyncTask).toHaveBeenCalledWith('sync-1');
+    await vi.waitFor(() => {
+      expect(modal.isOpen).toBe(false);
+    });
+    expect(openButton.disabled).toBe(false);
+  });
+
+  it('keeps the accepted result modal open when opening the browser task fails', async () => {
+    const view = makeView();
+    view.openWechatsyncTask = vi.fn().mockResolvedValue(false);
+
+    view.showWechatsyncEnqueueAcceptedModal({
+      syncId: 'sync-2',
+      title: '卡片标题',
+      platforms: ['xiaohongshu'],
+    });
+
+    const modal = modalCapture.getLastModal();
+    const openButton = Array.from(modal.contentEl.querySelectorAll('button'))
+      .find((button) => button.textContent === '查看任务');
+    expect(openButton).toBeDefined();
+    openButton.click();
+    await vi.waitFor(() => {
+      expect(openButton.disabled).toBe(false);
+    });
+    expect(view.openWechatsyncTask).toHaveBeenCalledWith('sync-2');
+    expect(modal.isOpen).toBe(true);
   });
 
   it('supports a flow-specific retry action on the sync result modal', () => {

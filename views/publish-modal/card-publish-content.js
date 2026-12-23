@@ -559,6 +559,8 @@ export function renderCardPublishContent(view, options) {
 
   /**
    * @param {Array<Record<string, any>>} [optimizations]
+   * @param {{ message?: string }} [options]
+   * @returns {string}
    */
   function setSuccess(optimizations = [], options = {}) {
     errorBox.textContent = '';
@@ -572,7 +574,9 @@ export function renderCardPublishContent(view, options) {
     const optimizationNote = optimizedCount > 0
       ? ` 已自动转 JPEG ${optimizedCount} 张以符合 10MB 限制。`
       : '';
-    setState('success', options.message || `已创建微信图片消息草稿。请到公众号后台草稿箱检查并发布。${optimizationNote}`);
+    const message = options.message || `已创建微信图片消息草稿。请到公众号后台草稿箱检查并发布。${optimizationNote}`;
+    setState('success', message);
+    return message;
   }
 
   function setUncertain() {

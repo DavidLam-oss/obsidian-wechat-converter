@@ -314,8 +314,14 @@ showWechatsyncEnqueueAcceptedModal({
   closeBtn.onclick = () => modal.close();
   if (taskId) {
     const openBtn = btnRow.createEl('button', { text: '查看任务', cls: 'mod-cta' });
-    openBtn.onclick = () => {
-      this.openWechatsyncTask(taskId);
+    openBtn.onclick = async () => {
+      openBtn.disabled = true;
+      try {
+        const opened = await this.openWechatsyncTask(taskId);
+        if (opened) modal.close();
+      } finally {
+        openBtn.disabled = false;
+      }
     };
   }
   modal.open();

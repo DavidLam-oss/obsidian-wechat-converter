@@ -621,7 +621,10 @@ async startCardPublish(values = {}, controller = null, frozenContext = null) {
     if (activeAttempt.modalClosed) {
       new Notice('已创建微信图片消息草稿，请到公众号后台草稿箱查看');
     } else {
-      controller?.setSuccess?.(optimizations);
+      const successMessage = controller?.setSuccess?.(optimizations)
+        || '已创建微信图片消息草稿，请到公众号后台草稿箱检查并发布。';
+      new Notice(successMessage, 6000);
+      state.cardPublishModal?.close?.();
     }
   } catch (error) {
     const errorState = error && typeof error === 'object' && 'state' in error

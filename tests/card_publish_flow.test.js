@@ -380,6 +380,8 @@ describe('AppleStyleView - Card Publish Flow', () => {
     view.showCardPublishModal();
 
     const modal = modalMock.getLast();
+    const controller = view.cardPublishController;
+    const previousNotices = globalThis.__obsidianNoticeRegistry.length;
     const pageOne = modal.contentEl.querySelector('[data-page="page-1"]');
     expect(pageOne.classList.contains('is-on')).toBe(false);
     pageOne.click();
@@ -395,6 +397,8 @@ describe('AppleStyleView - Card Publish Flow', () => {
 
     await vi.waitFor(() => {
       expect(api.createImageDraft).toHaveBeenCalledTimes(1);
+      expect(modal.isOpen).toBe(false);
+      expect(view.cardPublishAttempt?.settling).toBe(false);
     });
     expect(view.runCardPublishBridge).toHaveBeenCalledTimes(1);
     expect(view.runCardPublishBridge.mock.calls[0][1].pageIds).toEqual(['page-1', 'page-2']);
@@ -403,16 +407,33 @@ describe('AppleStyleView - Card Publish Flow', () => {
       content: '第一段配文。',
       imageMediaIds: ['media-1', 'media-2'],
     });
-    expect(view.cardPublishController.getState()).toBe('success');
+    expect(controller.getState()).toBe('success');
     expect(modal.contentEl.querySelector('.icard-publish-progress-panel').classList.contains('is-visible'))
       .toBe(true);
     expect(modal.contentEl.querySelector('.icard-publish-progress-bar').style.width).toBe('100%');
     expect(modal.contentEl.querySelector('.icard-publish-create').textContent).toBe('创建草稿');
+    expect(view.cardPublishModal).toBeNull();
+    expect(globalThis.__obsidianNoticeRegistry.slice(previousNotices).at(-1)?.message)
+      .toContain('已创建微信图片消息草稿');
 
     // 发布页选择是局部状态：导出会话仍保持进入弹窗前的选择，导出入口继续可用。
     expect(session.getValidSelection().pageIds).toEqual(['page-2']);
     expect(view.getCardPageSelection()).toEqual(['page-2']);
     expect(view.collectCardExportInput({}).ok).toBe(true);
+  });
+
+  it('keeps the publish modal open when draft creation fails', async () => {
+    const { view } = createReadyView(AppleStyleView, { api });
+    api.createImageDraft.mockRejectedValueOnce(new Error('创建草稿失败: invalid content (40001)'));
+    view.showCardPublishModal();
+
+    const modal = modalMock.getLast();
+    modal.contentEl.querySelector('.icard-publish-create').click();
+    await vi.waitFor(() => {
+      expect(view.cardPublishController?.getState?.()).toBe('failed');
+    });
+    expect(modal.isOpen).toBe(true);
+    expect(modal.contentEl.querySelector('.icard-publish-error').classList.contains('is-visible')).toBe(true);
   });
 
   it('enters uncertain after a lost draft response and requires explicit confirmation on reopen', async () => {
@@ -434,6 +455,7 @@ describe('AppleStyleView - Card Publish Flow', () => {
     expect(modal.contentEl.querySelector('.icard-publish-status').textContent).toBe('');
     expect(createBtn.disabled).toBe(true);
     expect(createBtn.textContent).toBe('创建草稿');
+    expect(modal.isOpen).toBe(true);
 
     view.closeCardPublishModal();
     view.showCardPublishModal();
