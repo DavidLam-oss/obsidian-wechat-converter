@@ -25,7 +25,7 @@
     "main.js": 2265000,
     "services/ai-layout-runtime/generated-skills.js": 52200,
     "services/generated-embedded-deps.js": 428120,
-    "styles.css": 303500
+    "styles.css": 305500
   },
   "waivers": {
     "main.js": {
@@ -44,9 +44,9 @@
       "date": "2026-12-13"
     },
     "styles.css": {
-      "max": 303500,
-      "reason": "修复卡片发布错误提示在 Baseline 主题下文字与背景同色的问题，改用 error 色混合背景与边框。",
-      "date": "2026-12-16"
+      "max": 305500,
+      "reason": "新增小红书卡片封面标题/摘要自由拖拽、双击原地编辑及侧栏多行输入换行样式。",
+      "date": "2026-12-24"
     },
     "views/converter/core.js": {
       "max": 1157,

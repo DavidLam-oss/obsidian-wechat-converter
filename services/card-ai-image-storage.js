@@ -154,6 +154,14 @@ export function rememberNoteCoverState(view, noteKey, coverFields) {
   if (!cache[key] && keys.length >= MAX_MEMORY_CACHED_NOTES) {
     delete cache[keys[0]];
   }
+  const normalizeOffset = (value) => (
+    value && typeof value === 'object'
+      ? {
+          x: Number.isFinite(Number(value.x)) ? Number(value.x) : 0,
+          y: Number.isFinite(Number(value.y)) ? Number(value.y) : 0,
+        }
+      : { x: 0, y: 0 }
+  );
   cache[key] = {
     coverImage: String(coverFields.coverImage || ''),
     coverImageSource: String(coverFields.coverImageSource || ''),
@@ -164,6 +172,8 @@ export function rememberNoteCoverState(view, noteKey, coverFields) {
     coverImagePosition: coverFields.coverImagePosition && typeof coverFields.coverImagePosition === 'object'
       ? { x: Number(coverFields.coverImagePosition.x ?? 50), y: Number(coverFields.coverImagePosition.y ?? 50) }
       : { x: 50, y: 50 },
+    titleOffset: normalizeOffset(coverFields.titleOffset),
+    excerptOffset: normalizeOffset(coverFields.excerptOffset),
   };
   scheduleDiskCacheSave(view);
 }

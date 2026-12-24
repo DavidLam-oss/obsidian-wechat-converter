@@ -17,7 +17,7 @@
 import { Notice } from '../apple-style-view-shared.js';
 import { AI_CARD_COVER_STYLES } from '../../services/card-ai-image.js';
 import { rememberNoteCoverState } from '../../services/card-ai-image-storage.js';
-import { COVER_MODE_LABELS } from '../../services/card-cover-model.js';
+import { COVER_MODE_LABELS, hasCustomCoverTextOffset } from '../../services/card-cover-model.js';
 import { resolveVaultResourceSrc } from '../../services/image-source-utils.js';
 import { showCardMediaPickerModal } from './card-media-picker-modal.js';
 import { resolveActiveCardSourceKey } from './card-media-picker-note.js';
@@ -209,15 +209,28 @@ export function buildCardCoverSettingsSubpanel(view, coverSection, refs) {
   // ========== 3. 封面文案（排在画面下方） ==========
   const coverCopySection = view.createSection(coverSection, '封面文案', (content) => {
     refs.coverInputs = {};
-    const addCoverInput = (parent, key, label, placeholder, hint) => {
-      const row = parent.createEl('label', { cls: 'icard-settings-cover-row' });
+    const addCoverInput = (parent, key, label, placeholder, hint, options = {}) => {
+      const multiline = options.multiline === true;
+      const row = parent.createEl('label', {
+        cls: `icard-settings-cover-row${multiline ? ' is-multiline' : ''}`,
+      });
       row.createEl('span', { cls: 'icard-settings-cover-label', text: label });
-      const input = /** @type {HTMLInputElement} */ (
-        /** @type {unknown} */ (row.createEl('input', {
-          type: 'text',
-          cls: 'icard-settings-text',
-          attr: { placeholder, 'data-cover-key': key, title: hint || placeholder },
-        }))
+      const input = /** @type {HTMLInputElement | HTMLTextAreaElement} */ (
+        /** @type {unknown} */ (multiline
+          ? row.createEl('textarea', {
+            cls: 'icard-settings-text icard-settings-cover-textarea',
+            attr: {
+              rows: String(options.rows || 2),
+              placeholder,
+              'data-cover-key': key,
+              title: hint || placeholder,
+            },
+          })
+          : row.createEl('input', {
+            type: 'text',
+            cls: 'icard-settings-text',
+            attr: { placeholder, 'data-cover-key': key, title: hint || placeholder },
+          }))
       );
       input.addEventListener('change', () => {
         view.applyCardCoverField(key, input.value);
@@ -225,12 +238,38 @@ export function buildCardCoverSettingsSubpanel(view, coverSection, refs) {
       refs.coverInputs[key] = input;
     };
 
-    addCoverInput(content, 'title', '标题', '文章标题');
+    addCoverInput(content, 'title', '标题', '文章标题', '支持 Enter 手动换行；也可在封面预览上拖拽或双击编辑', { multiline: true, rows: 2 });
     addCoverInput(content, 'author', '作者', '作者名称');
     addCoverInput(content, 'date', '日期', 'YYYY-MM-DD');
-    addCoverInput(content, 'excerpt', '摘要', '文章摘要');
+    addCoverInput(content, 'excerpt', '摘要', '文章摘要', '支持 Enter 手动换行；也可在封面预览上拖拽或双击编辑', { multiline: true, rows: 3 });
 
-    const refillBtn = content.createEl('button', {
+    const actionsRow = content.createDiv({ cls: 'icard-settings-cover-links' });
+    const resetTextPosBtn = actionsRow.createEl('button', {
+      cls: 'icard-settings-cover-link hidden',
+      text: '重置文字位置',
+      attr: { type: 'button', title: '将标题与摘要的位置恢复为主题默认排版' },
+    });
+    refs.coverResetTextPosBtn = resetTextPosBtn;
+    resetTextPosBtn.addEventListener('click', () => {
+      const session = typeof view.getCardSettingsSession === 'function' ? view.getCardSettingsSession() : null;
+      if (session && typeof session.applyCoverFields === 'function') {
+        session.applyCoverFields({ titleOffset: { x: 0, y: 0 }, excerptOffset: { x: 0, y: 0 } });
+        const sourceKey = resolveActiveCardSourceKey(view);
+        if (sourceKey && typeof session.getCoverFields === 'function') {
+          const nextFields = session.getCoverFields();
+          rememberNoteCoverState(view, sourceKey, nextFields?.coverImage ? nextFields : null);
+        }
+        if (typeof view.renderCardSettingsValues === 'function') {
+          view.renderCardSettingsValues();
+        }
+        if (typeof view.renderCardPreview === 'function') {
+          void view.renderCardPreview();
+        }
+        new Notice('已重置封面文字位置');
+      }
+    });
+
+    const refillBtn = actionsRow.createEl('button', {
       cls: 'icard-settings-cover-link',
       text: '按当前笔记重新填入',
       attr: { type: 'button', title: '丢弃手工修改，恢复为当前笔记初值' },
@@ -268,6 +307,12 @@ export function renderCardCoverValues(view, refs, settings) {
     for (const [key, input] of Object.entries(refs.coverInputs || {})) {
       if (document.activeElement === input) continue;
       input.value = String(fields[key] || '');
+    }
+
+    if (refs.coverResetTextPosBtn) {
+      const hasOffset = hasCustomCoverTextOffset(fields.titleOffset)
+        || hasCustomCoverTextOffset(fields.excerptOffset);
+      refs.coverResetTextPosBtn.classList.toggle('hidden', !hasOffset);
     }
 
     const currentMode = fields.coverMode || 'none';

@@ -67,8 +67,8 @@ import {
 import { renderCardPages, RATIO_PRESETS } from '../../services/card-render-engine.js';
 import { DEFAULT_CARD_THEME_ID, getCardTheme } from '../../services/card-themes.js';
 import { releasePageStyle } from '../../services/card-render-assembly.js';
-import { deriveCoverFields, isCoverUsable } from '../../services/card-cover-model.js';
-import { attachCoverImagePanZoom } from '../../services/card-cover-pan-zoom.js';
+import { deriveCoverFields, isCoverUsable, hasCustomCoverTextOffset } from '../../services/card-cover-model.js';
+import { attachCoverInteractions } from '../../services/card-cover-text-controls.js';
 import {
   ensureDiskCacheLoaded,
   getRememberedNoteCoverState,
@@ -331,21 +331,17 @@ async renderCardPreview() {
   }
   // 封面初值（C01③）：随内容刷新；用户编辑过（dirty）时会话内自动忽略 seed
   const aiConfig = (/** @type {any} */ (this).plugin)?.settings?.ai;
-  session.setCoverSeed(deriveCoverFields({
-    markdown,
-    sourcePath,
-    defaults: {
-      cardCoverMode: aiConfig?.cardCoverMode,
-      cardCoverImageStyle: aiConfig?.cardCoverImageStyle,
-    },
-  }));
+  session.setCoverSeed(deriveCoverFields({ markdown, sourcePath, defaults: { cardCoverMode: aiConfig?.cardCoverMode, cardCoverImageStyle: aiConfig?.cardCoverImageStyle } }));
   // 若侧边栏关闭再打开，从插件内存/独立缓存中恢复该笔记已选定的封面配图与版式
   await ensureDiskCacheLoaded(this);
   if (selfRecord.cardPreviewGeneration !== generation || (this.previewMode || 'article') !== 'card') return undefined;
   if (typeof session.isCoverFieldsDirty === 'function' && !session.isCoverFieldsDirty() && sourcePath) {
     const cachedCover = getRememberedNoteCoverState(this, sourcePath);
-    if (cachedCover && cachedCover.coverImage && typeof session.applyCoverFields === 'function') {
-      session.applyCoverFields(cachedCover);
+    if (cachedCover && typeof session.applyCoverFields === 'function') {
+      if (cachedCover.coverImage) session.applyCoverFields(cachedCover);
+      else if (hasCustomCoverTextOffset(cachedCover.titleOffset) || hasCustomCoverTextOffset(cachedCover.excerptOffset)) {
+        session.applyCoverFields({ titleOffset: cachedCover.titleOffset, excerptOffset: cachedCover.excerptOffset });
+      }
     }
   }
 
@@ -676,12 +672,13 @@ renderCardPreviewDom() {
   };
   if (isElementLike(outcome?.coverPage)) {
     renderPageThumb(outcome.coverPage, 'cover', '封面', null);
-    selfRec.cardPreviewCoverCleanup = attachCoverImagePanZoom(outcome.coverPage, (change) => {
-      session.applyCoverFields(change);
-      rememberNoteCoverState(this, session.getSourcePath(), session.getCoverFields());
-      if (typeof (/** @type {any} */ (this).renderCardSettingsValues) === 'function') {
-        /** @type {any} */ (this).renderCardSettingsValues();
-      }
+    selfRec.cardPreviewCoverCleanup = attachCoverInteractions(outcome.coverPage, (change) => {
+      const updated = session.applyCoverFields(change);
+      const nextFields = session.getCoverFields();
+      const shouldCache = Boolean(nextFields.coverImage) || hasCustomCoverTextOffset(nextFields.titleOffset) || hasCustomCoverTextOffset(nextFields.excerptOffset);
+      rememberNoteCoverState(this, session.getSourcePath(), shouldCache ? nextFields : null);
+      if (typeof (/** @type {any} */ (this).renderCardSettingsValues) === 'function') /** @type {any} */ (this).renderCardSettingsValues();
+      if (updated.changed && ('title' in change || 'excerpt' in change)) void this.renderCardPreview();
     });
   }
   pages.forEach((pageEl, index) => {

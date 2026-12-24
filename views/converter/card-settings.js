@@ -70,6 +70,7 @@ import {
   getCardThemeDefaultTypography,
   normalizeCardLayoutSettings,
 } from '../../services/card-settings-model.js';
+import { hasCustomCoverTextOffset } from '../../services/card-cover-model.js';
 import {
   CLASSIC_CARD_THEME_IDS,
   MOOD_PALETTE_THEME_IDS,
@@ -602,7 +603,10 @@ applyCardCoverField(key, value) {
   );
   if (sourceKey && typeof session.getCoverFields === 'function') {
     const fields = session.getCoverFields();
-    rememberNoteCoverState(this, sourceKey, fields?.coverImage ? fields : null);
+    const shouldCache = Boolean(fields?.coverImage)
+      || hasCustomCoverTextOffset(fields?.titleOffset)
+      || hasCustomCoverTextOffset(fields?.excerptOffset);
+    rememberNoteCoverState(this, sourceKey, shouldCache ? fields : null);
   }
   this.renderCardSettingsValues();
   if (result.changed) void this.renderCardPreview();

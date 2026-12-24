@@ -89,10 +89,17 @@ export function attachCoverImagePanZoom(coverPageEl, onCommit) {
   /** 用于抑制移动端 touch 结束后合成的模拟 mousedown 事件（防误触） */
   let lastTouchEndTime = 0;
 
+  /** @param {EventTarget | null} eventTarget */
+  const isCoverTextTarget = (eventTarget) => (
+    eventTarget instanceof Element
+    && Boolean(eventTarget.closest('.icard-cover-title, .icard-cover-excerpt'))
+  );
+
   /** @param {MouseEvent} e */
   const onMouseDown = (e) => {
     if (e.button !== 0) return; // 仅响应鼠标左键
     if (Date.now() - lastTouchEndTime < 600) return; // 抑制移动端触控抬起后的模拟鼠标事件
+    if (isCoverTextTarget(e.target)) return; // 标题/摘要区域交由文字拖拽与编辑控制器处理
     e.preventDefault();
     e.stopPropagation();
 
@@ -182,6 +189,7 @@ export function attachCoverImagePanZoom(coverPageEl, onCommit) {
 
   /** @param {TouchEvent} e */
   const onTouchStart = (e) => {
+    if (isCoverTextTarget(e.target)) return; // 标题/摘要区域交由文字拖拽与编辑控制器处理
     if (e.touches.length === 1) {
       const touch = e.touches[0];
       touchStartPoint = { x: touch.clientX, y: touch.clientY };

@@ -374,7 +374,7 @@ export function getMoodPaletteCoverCss(themeId, t) {
 }
 .icard-cover--ocean.icard-cover--adaptive .icard-cover-title::after {
   content: ""; display: block; width: 36px; height: 3px; border-radius: 999px;
-  background: ${t.accentColor}; margin: 8px 0 0;
+  background: ${t.accentColor}; margin: 8px auto 0;
 }
 .icard-cover--ocean.icard-cover--adaptive .icard-cover-frame {
   order: 3; width: calc(100% + 40px); height: 210px; min-height: 150px;

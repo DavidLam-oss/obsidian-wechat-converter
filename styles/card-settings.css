@@ -160,6 +160,11 @@ apple-btn-row/apple-btn-size；分节间距由本文件的
    （2026-09-21 评审图实测：143px 的列里塞进 187px 的输入框）。
    `.icard-settings-cover-duo`（作者/日期并排两列）已于同日真机回归后删除，规则一并清掉。 */
 .icard-settings-cover-row .icard-settings-text { margin-top: 0; flex: 1 1 auto; min-width: 0; }
+.icard-settings-cover-row.is-multiline { align-items: flex-start; }
+.icard-settings-cover-row.is-multiline .icard-settings-cover-label { padding-top: 6px; }
+.icard-settings-cover-textarea { font-family: inherit; line-height: 1.45; min-height: 44px; resize: vertical; }
+.icard-settings-cover-links { display: flex; align-items: center; justify-content: flex-end; gap: 12px; margin-top: 8px; }
+.apple-settings-card-wrapper .icard-settings-cover-links .icard-settings-cover-link { margin: 0; }
 /* 标签列 42px：原来 34px 时中文双字标签刚好占满，标签与输入框之间没有留白 */
 .icard-settings-cover-label {
   flex: 0 0 42px;

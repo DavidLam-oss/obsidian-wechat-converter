@@ -169,6 +169,7 @@ export default [
       "services/card-ai-image-storage.js",
       "services/card-cover-model.js",
       "services/card-cover-pan-zoom.js",
+      "services/card-cover-text-controls.js",
       "services/card-cover-source.js",
       "services/card-document.js",
       "services/card-image-note.js",

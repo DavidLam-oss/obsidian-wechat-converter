@@ -46,8 +46,9 @@ import { stripNonBodyImageRegions } from './sticker-extractor.js';
 const IMAGE_EXT_REGEX = /\.(jpe?g|png|webp|svg|bmp|avif)$/i;
 const NON_IMAGE_EXT_REGEX = /\.(md|markdown|txt|pdf|docx?|xlsx?|pptx?|zip|rar|tar|gz|mp4|mov|avi|mp3|wav|gif)$/i;
 
-/** 封面字段（C01③ 文字封面 + C06 AI 封面配图 + 构图微调） */
-/** @typedef {{ title: string, author: string, date: string, excerpt: string, coverImage?: string, coverMode?: 'none' | 'adaptive' | 'mixed' | 'full-bleed', coverImageStyle?: string, coverPrompt?: string, coverImageSource?: string, coverImageScale?: number, coverImagePosition?: { x: number, y: number } }} CardCoverFields */
+/** 封面字段（C01③ 文字封面 + C06 AI 封面配图 + 构图微调 + 标题/摘要自由位移） */
+/** @typedef {{ x: number, y: number }} CoverPercentPoint */
+/** @typedef {{ title: string, author: string, date: string, excerpt: string, coverImage?: string, coverMode?: 'none' | 'adaptive' | 'mixed' | 'full-bleed', coverImageStyle?: string, coverPrompt?: string, coverImageSource?: string, coverImageScale?: number, coverImagePosition?: CoverPercentPoint, titleOffset?: CoverPercentPoint, excerptOffset?: CoverPercentPoint }} CardCoverFields */
 
 /** 呈现版式展示标签 */
 export const COVER_MODE_LABELS = /** @type {const} */ ({
@@ -76,6 +77,8 @@ export const EMPTY_COVER_FIELDS = /** @type {CardCoverFields} */ ({
   coverImageSource: "",
   coverImageScale: 1.0,
   coverImagePosition: { x: 50, y: 50 },
+  titleOffset: { x: 0, y: 0 },
+  excerptOffset: { x: 0, y: 0 },
 });
 
 /**
@@ -416,7 +419,13 @@ export function deriveCoverFields(input = {}) {
 export function normalizeCoverFields(partial = {}, base = EMPTY_COVER_FIELDS) {
   const src = partial && typeof partial === "object" ? partial : {};
   /** @param {'title'|'author'|'date'|'excerpt'} key @returns {string} */
-  const pick = (key) => (typeof src[key] === "string" ? /** @type {string} */ (src[key]).trim() : base[key]);
+  const pick = (key) => {
+    if (typeof src[key] !== "string") return base[key];
+    const normalized = (key === 'title' || key === 'excerpt')
+      ? /** @type {string} */ (src[key]).replace(/\r\n?/g, '\n')
+      : /** @type {string} */ (src[key]);
+    return normalized.trim();
+  };
   const resolveMode = () => {
     if (src.coverMode === 'none' || src.coverMode === 'full-bleed' || src.coverMode === 'mixed' || src.coverMode === 'adaptive') {
       return src.coverMode;
@@ -446,6 +455,27 @@ export function normalizeCoverFields(partial = {}, base = EMPTY_COVER_FIELDS) {
     }
     return { x, y };
   };
+  /**
+   * 归一化封面文字偏移（百分比相对封面尺寸，[-85, 85]，保留 1 位小数）。
+   * 未变化时复用 base 引用，确保会话层严格相等判定不误触发重排。
+   * @param {'titleOffset' | 'excerptOffset'} key
+   * @returns {CoverPercentPoint}
+   */
+  const resolveTextOffset = (key) => {
+    const fallback = base[key] || { x: 0, y: 0 };
+    if (!src[key] || typeof src[key] !== 'object') {
+      return fallback;
+    }
+    const offset = /** @type {Record<string, unknown>} */ (src[key]);
+    const rawX = typeof offset.x === 'number' ? offset.x : fallback.x;
+    const rawY = typeof offset.y === 'number' ? offset.y : fallback.y;
+    const x = Number.isFinite(rawX) ? Math.min(85, Math.max(-85, Math.round(rawX * 10) / 10)) : 0;
+    const y = Number.isFinite(rawY) ? Math.min(85, Math.max(-85, Math.round(rawY * 10) / 10)) : 0;
+    if (fallback.x === x && fallback.y === y) {
+      return fallback;
+    }
+    return { x, y };
+  };
   return {
     title: pick("title"),
     author: pick("author"),
@@ -458,7 +488,20 @@ export function normalizeCoverFields(partial = {}, base = EMPTY_COVER_FIELDS) {
     coverImageSource: typeof src.coverImageSource === 'string' ? src.coverImageSource.trim() : (base.coverImageSource || ''),
     coverImageScale: resolveScale(),
     coverImagePosition: resolvePosition(),
+    titleOffset: resolveTextOffset('titleOffset'),
+    excerptOffset: resolveTextOffset('excerptOffset'),
   };
+}
+
+/**
+ * 判断封面文字偏移是否为非零自定义值。
+ * @param {unknown} offset
+ * @returns {boolean}
+ */
+export function hasCustomCoverTextOffset(offset) {
+  if (!offset || typeof offset !== 'object') return false;
+  const pt = /** @type {Record<string, unknown>} */ (offset);
+  return (Number(pt.x) || 0) !== 0 || (Number(pt.y) || 0) !== 0;
 }
 
 /**

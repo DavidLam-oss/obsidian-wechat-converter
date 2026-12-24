@@ -650,7 +650,7 @@ export function buildCardPageCss(theme, typography = {}) {
   height: 3px;
   border-radius: 999px;
   background: #2563eb;
-  margin: 10px 0 0;
+  margin: 10px auto 0;
 }
 
 /* 2. 森林绿（forest-green）：森系自然通透大画幅（零描边、纯净摄影焦点） */
@@ -836,7 +836,7 @@ export function buildCardPageCss(theme, typography = {}) {
   font-weight: ${t.headingWeight};
   color: ${t.textColor};
   line-height: 1.3;
-  overflow-wrap: anywhere;
+  white-space: pre-line; overflow-wrap: anywhere;
 }
 /* 无摘要时，标题分配 margin-bottom: auto，与自身 margin-top: auto 配合实现上下垂直居中，避免掉落到底部 */
 .icard-cover--no-excerpt .icard-cover-title,
@@ -848,7 +848,7 @@ export function buildCardPageCss(theme, typography = {}) {
   font-size: 13.5px;
   line-height: 1.7;
   color: ${t.textColorSecondary};
-  overflow-wrap: anywhere;
+  white-space: pre-line; overflow-wrap: anywhere;
 }
 .icard-cover-meta {
   font-size: 12px;

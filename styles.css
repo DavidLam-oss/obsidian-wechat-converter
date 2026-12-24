@@ -4190,6 +4190,38 @@ progress.icard-loading-spinner:indeterminate {
   text-align: left;
   padding: 24px 12px 8px;
 }
+
+/* 封面标题与摘要自由拖拽 + 双击原地编辑（仅预览 DOM 挂载此 class，导出不受影响） */
+.icard-cover-text-editable {
+  cursor: grab;
+  user-select: none;
+  border-radius: 4px;
+  transition: outline-color 0.15s ease, background-color 0.15s ease;
+  outline: 1px dashed transparent;
+  outline-offset: 4px;
+}
+
+.icard-cover-text-editable:hover {
+  outline-color: color-mix(in srgb, var(--interactive-accent, #0071e3) 70%, transparent);
+  background-color: rgba(0, 113, 227, 0.05);
+}
+
+.icard-cover-text-editable.is-dragging {
+  cursor: grabbing;
+  outline: 1.5px solid var(--interactive-accent, #0071e3);
+  background-color: rgba(0, 113, 227, 0.08);
+}
+
+.icard-cover-text-editable.is-editing {
+  cursor: text;
+  user-select: text;
+  outline: 1.5px solid var(--interactive-accent, #0071e3);
+  background-color: rgba(0, 113, 227, 0.08);
+}
+
+.icard-cover-interactive-image-wrap.is-text-interacting::after {
+  opacity: 0;
+}
 /*
 ## 核心功能
 
@@ -4352,6 +4384,11 @@ apple-btn-row/apple-btn-size；分节间距由本文件的
    （2026-09-21 评审图实测：143px 的列里塞进 187px 的输入框）。
    `.icard-settings-cover-duo`（作者/日期并排两列）已于同日真机回归后删除，规则一并清掉。 */
 .icard-settings-cover-row .icard-settings-text { margin-top: 0; flex: 1 1 auto; min-width: 0; }
+.icard-settings-cover-row.is-multiline { align-items: flex-start; }
+.icard-settings-cover-row.is-multiline .icard-settings-cover-label { padding-top: 6px; }
+.icard-settings-cover-textarea { font-family: inherit; line-height: 1.45; min-height: 44px; resize: vertical; }
+.icard-settings-cover-links { display: flex; align-items: center; justify-content: flex-end; gap: 12px; margin-top: 8px; }
+.apple-settings-card-wrapper .icard-settings-cover-links .icard-settings-cover-link { margin: 0; }
 /* 标签列 42px：原来 34px 时中文双字标签刚好占满，标签与输入框之间没有留白 */
 .icard-settings-cover-label {
   flex: 0 0 42px;

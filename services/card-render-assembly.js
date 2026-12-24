@@ -482,6 +482,32 @@ function createSafeCoverImage(doc, src, alt, className, fields) {
 }
 
 /**
+ * 应用封面文字（标题/摘要）的相对百分比偏移（参考 WeChat Tool Cover.tsx）。
+ * - 偏移量以封面逻辑宽高百分比存储，装配时转为 px，确保预览缩放与 2x/3x 导出完全一致；
+ * - 使用 CSS transform 避免干扰 Flex 流、主题居中与封面溢出核验；
+ * - 为 (0, 0) 时不写内联 transform，保证既有主题零像素变化。
+ * @param {HTMLElement} el
+ * @param {{ x?: number, y?: number } | null | undefined} offset
+ * @param {{ width?: number, height?: number }} size
+ */
+function applyCoverTextOffset(el, offset, size) {
+  const rawX = typeof offset?.x === 'number' && Number.isFinite(offset.x)
+    ? Math.min(85, Math.max(-85, Math.round(offset.x * 10) / 10))
+    : 0;
+  const rawY = typeof offset?.y === 'number' && Number.isFinite(offset.y)
+    ? Math.min(85, Math.max(-85, Math.round(offset.y * 10) / 10))
+    : 0;
+  el.dataset.offsetX = String(rawX);
+  el.dataset.offsetY = String(rawY);
+  if (rawX === 0 && rawY === 0) return;
+  const width = Number(size?.width) > 0 ? Number(size.width) : CARD_PAGE_WIDTH;
+  const height = Number(size?.height) > 0 ? Number(size.height) : CARD_PAGE_HEIGHT_3_4;
+  const pxX = Math.round(((rawX / 100) * width) * 10) / 10;
+  const pxY = Math.round(((rawY / 100) * height) * 10) / 10;
+  el.style.setProperty('transform', `translate(${pxX}px, ${pxY}px)`);
+}
+
+/**
  * 装配文字封面页（C01③）：独立 `.icard-cover` 容器，单列布局，kicker（日期）+ 标题 + 摘要 + 署名。
  * 2026-09-22 升级：
  * - coverMode === 'none' 时 100% 原生纯文字版面，无图且不放占位；
@@ -610,6 +636,7 @@ export function assembleCardCoverPage(args) {
   const title = ownerDoc.createElement('div');
   title.className = 'icard-cover-title';
   title.textContent = fields.title;
+  applyCoverTextOffset(title, fields.titleOffset, size);
   body.append(title);
 
   const trimmedExcerpt = (fields.excerpt || '').trim();
@@ -617,6 +644,7 @@ export function assembleCardCoverPage(args) {
     const excerpt = ownerDoc.createElement('div');
     excerpt.className = 'icard-cover-excerpt';
     excerpt.textContent = trimmedExcerpt;
+    applyCoverTextOffset(excerpt, fields.excerptOffset, size);
     body.append(excerpt);
   } else {
     page.classList.add('icard-cover--no-excerpt');
