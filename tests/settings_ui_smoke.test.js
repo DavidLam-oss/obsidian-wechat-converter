@@ -755,6 +755,30 @@ describe('AppleStyleSettingTab settings rendering - smoke test', () => {
     expect(badge?.textContent).toBe('Pro');
   });
 
+  it('formats failed connection status in settings without duplicate punctuation or repeated port/token hints', () => {
+    const tab = renderTab(makePlugin({ multiPlatformSync: {
+      enabled: true,
+      port: 9527,
+      token: 'token',
+      supportedPlatforms: [],
+      selectedPlatforms: [],
+      connectedClients: [],
+      connection: {
+        status: 'failed',
+        checkedAt: 123,
+        platforms: [],
+        capabilities: {},
+        message: '尚未连接到浏览器插件。请确认已在正在运行的 Chromium 浏览器中安装插件，并检查地址、端口和连接令牌。',
+      },
+      recentTasks: [],
+    } }));
+
+    const statusBar = tab.containerEl.querySelector('.wechat-multiplatform-token-status');
+    expect(statusBar?.textContent).not.toContain('。。');
+    expect(statusBar?.textContent).not.toContain('请检查端口和令牌');
+    expect(statusBar?.textContent).toContain('点击「测试连接」重试');
+  });
+
   it('does not expose hidden fallback-only platforms in the settings picker', () => {
     const tab = renderTab(makePlugin({ multiPlatformSync: {
       enabled: true,

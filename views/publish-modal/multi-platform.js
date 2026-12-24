@@ -38,7 +38,7 @@
 // follow-up modals (showWechatsyncEnqueueAcceptedModal, showMultiPlatformSyncResultModal),
 // so the view stays the orchestrator — this module only owns the UI shell.
 
-/* eslint-disable @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-argument, @typescript-eslint/no-unsafe-return -- reason: JS module crosses dynamic Obsidian/Bridge response boundaries without strict TypeScript declarations */
+/* eslint-disable @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-argument -- reason: JS module crosses dynamic Obsidian/Bridge response boundaries without strict TypeScript declarations */
 
 import {
   isWechatSyncConnectionFailure,
@@ -51,6 +51,7 @@ import {
   normalizeMultiPlatformConnection,
   normalizeMultiPlatformSyncSettings,
   normalizeWechatSyncRecentTasks,
+  resolveWechatSyncProLicense,
 } from '../../services/wechatsync-settings.js';
 import { dispatchArticle } from '../../services/multi-platform-dispatch.js';
 import { getActiveWindowValue } from '../../services/dom-utils.js';
@@ -64,6 +65,7 @@ import { renderMultiPlatformModalUI } from './multi-platform-modal-ui.js';
 import {
   toRecord,
   toRecordList,
+  toText,
   toReadableError,
   toTaskResults,
   getRecentTaskPlatforms,
@@ -142,11 +144,48 @@ function openPublisherGuidePage(view, section = 'install-extension') {
 
 
 /**
+ * Merge runtime bridge client records on top of persisted settings records
+ * keyed by `extensionInstanceId`, so fresher runtime license state wins
+ * while offline persisted Pro snapshots survive when the bridge has no record.
+ * @param {Array<Record<string, unknown>>} [bridgeClients]
+ * @param {Array<Record<string, unknown>>} [settingsClients]
+ * @returns {Array<Record<string, unknown>>}
+ */
+function mergeClientRegistries(bridgeClients = [], settingsClients = []) {
+  if (!bridgeClients.length) return settingsClients;
+  if (!settingsClients.length) return bridgeClients;
+  /** @type {Map<string, Record<string, unknown>>} */
+  const byId = new Map();
+  for (const client of settingsClients) {
+    const id = toText(client.extensionInstanceId).trim();
+    if (id) byId.set(id, client);
+  }
+  for (const client of bridgeClients) {
+    const id = toText(client.extensionInstanceId).trim();
+    if (id) byId.set(id, client);
+  }
+  return Array.from(byId.values());
+}
+
+/**
+ * @param {Record<string, unknown>} clientRecord
+ * @returns {number | null}
+ */
+function getPositiveObservedAt(clientRecord) {
+  const observedAt = Number(toRecord(clientRecord.license).observedAt);
+  return Number.isFinite(observedAt) && observedAt > 0 ? observedAt : null;
+}
+
+/**
+ * Resolve modal capabilities and Pro license state using the same
+ * `resolveWechatSyncProLicense` offline cache rule as the settings tab.
+ * Live client license state always overrides cached snapshots.
  * @param {PublishViewLike} view
  * @param {ConnectionLike} [cachedConnection]
- * @returns {Record<string, unknown>}
+ * @param {Record<string, unknown>} [bridgeSettings]
+ * @returns {Promise<{ capabilities: Record<string, unknown>, proLicense: { pro: boolean, source: 'live' | 'cached' | 'none', observedAt: number | null, staleAfter: number | null } }>}
  */
-function resolvePublishModalCapabilities(view, cachedConnection = {}) {
+async function resolvePublishModalCapabilities(view, cachedConnection = {}, bridgeSettings = {}) {
   const cachedCapabilities = normalizeWechatSyncCapabilities(toRecord(cachedConnection.capabilities));
   delete cachedCapabilities.proLicensed;
   delete cachedCapabilities.xPublishMode;
@@ -156,20 +195,71 @@ function resolvePublishModalCapabilities(view, cachedConnection = {}) {
     : null;
   const activeClientRecord = toRecord(activeClient);
   if (activeClientRecord.capabilities) {
-    return mergePolicyCapabilityDetails(
+    const capabilities = mergePolicyCapabilityDetails(
       mergePolicyCapabilityDetails(cachedCapabilities, activeClientRecord.capabilities),
       activeClientRecord
     );
+    if (capabilities.proLicensed === true) {
+      return {
+        capabilities,
+        proLicense: {
+          pro: true,
+          source: 'live',
+          observedAt: getPositiveObservedAt(activeClientRecord),
+          staleAfter: null,
+        },
+      };
+    }
+    if (capabilities.proLicensed === false) {
+      return {
+        capabilities,
+        proLicense: { pro: false, source: 'none', observedAt: null, staleAfter: null },
+      };
+    }
+    const activeId = toText(activeClientRecord.extensionInstanceId).trim();
+    const otherClients = toRecordList(bridgeSettings.connectedClients)
+      .filter((client) => !activeId || toText(client.extensionInstanceId).trim() !== activeId);
+    const proLicense = resolveWechatSyncProLicense({ ...bridgeSettings, connectedClients: otherClients });
+    if (proLicense.pro) capabilities.proLicensed = true;
+    return { capabilities, proLicense };
   }
 
-  const status = typeof bridge.getStatus === 'function' ? toRecord(bridge.getStatus()) : {};
-  const connectedClients = toRecordList(status.connectedClients);
-  const liveClient = connectedClients.find((client) => client.status === 'connected' && client.capabilities);
+  let status = {};
+  if (typeof bridge.getStatus === 'function') {
+    try {
+      status = toRecord(await bridge.getStatus());
+    } catch {
+      status = {};
+    }
+  }
+  const bridgeClients = toRecordList(status.connectedClients);
+  const liveClient = bridgeClients.find((client) => client.status === 'connected' && client.capabilities);
   const liveClientRecord = toRecord(liveClient);
-  return mergePolicyCapabilityDetails(
+  const capabilities = mergePolicyCapabilityDetails(
     mergePolicyCapabilityDetails(cachedCapabilities, liveClientRecord.capabilities),
     liveClientRecord
   );
+  if (capabilities.proLicensed === true) {
+    return {
+      capabilities,
+      proLicense: {
+        pro: true,
+        source: 'live',
+        observedAt: getPositiveObservedAt(liveClientRecord),
+        staleAfter: null,
+      },
+    };
+  }
+  if (capabilities.proLicensed === false) {
+    return {
+      capabilities,
+      proLicense: { pro: false, source: 'none', observedAt: null, staleAfter: null },
+    };
+  }
+  const mergedClients = mergeClientRegistries(bridgeClients, toRecordList(bridgeSettings.connectedClients));
+  const proLicense = resolveWechatSyncProLicense({ ...bridgeSettings, connectedClients: mergedClients });
+  if (proLicense.pro) capabilities.proLicensed = true;
+  return { capabilities, proLicense };
 }
 
 /**
@@ -203,6 +293,12 @@ async function showMultiPlatformPublishModal(view, options = {}) {
   const bridgeSettings = normalizeMultiPlatformSyncSettings(toRecord(view.plugin.settings.multiPlatformSync));
   const cachedConnection = bridgeSettings.connection || normalizeMultiPlatformConnection();
   const cachedConnectionRecord = toRecord(cachedConnection);
+  const resolvedModalState = bridgeSettings.enabled
+    ? await resolvePublishModalCapabilities(view, cachedConnection, bridgeSettings)
+    : {
+      capabilities: {},
+      proLicense: { pro: false, source: 'none', observedAt: null, staleAfter: null },
+    };
   view.preparePublishModalShell(modal, { mode: 'multi', mobileSync });
 
   const { wechatTab, feishuTab } = view.createPublishModeTabs(modal, 'multi');
@@ -215,7 +311,7 @@ async function showMultiPlatformPublishModal(view, options = {}) {
     };
   }
 
-  const renderModalUi = (publishModalCapabilities, initialFreeQuotaLimit) => renderMultiPlatformModalUI({
+  const renderModalUi = (publishModalCapabilities, proLicense, initialFreeQuotaLimit) => renderMultiPlatformModalUI({
     view,
     modal,
     obsidian,
@@ -223,6 +319,7 @@ async function showMultiPlatformPublishModal(view, options = {}) {
     bridgeSettings,
     cachedConnectionRecord,
     publishModalCapabilities,
+    proLicense,
     initialFreeQuotaLimit,
     getQuotaHintText,
     openPublisherProPage: () => openPublisherProPage(view),
@@ -230,12 +327,12 @@ async function showMultiPlatformPublishModal(view, options = {}) {
     isMobile: mobileSync,
   });
   if (!bridgeSettings.enabled) {
-    const disabledModalUi = renderModalUi({}, 1);
+    const disabledModalUi = renderModalUi({}, resolvedModalState.proLicense, 1);
     if (disabledModalUi.disabled) return;
   }
-  const publishModalCapabilities = resolvePublishModalCapabilities(view, cachedConnection);
+  const { capabilities: publishModalCapabilities, proLicense } = resolvedModalState;
   const initialFreeQuotaLimit = resolveInitialFreeQuotaLimit(bridgeSettings, publishModalCapabilities);
-  const modalUi = renderModalUi(publishModalCapabilities, initialFreeQuotaLimit);
+  const modalUi = renderModalUi(publishModalCapabilities, proLicense, initialFreeQuotaLimit);
   if (modalUi.disabled) return;
 
   const {
@@ -394,4 +491,4 @@ async function showMultiPlatformPublishModal(view, options = {}) {
 
 export { showMultiPlatformPublishModal };
 
-/* eslint-enable @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-argument, @typescript-eslint/no-unsafe-return -- reason: restore unsafe-rule checking after the dynamic publish modal adapter */
+/* eslint-enable @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-argument -- reason: restore unsafe-rule checking after the dynamic publish modal adapter */

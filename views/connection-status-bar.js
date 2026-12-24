@@ -9,7 +9,7 @@
 
 ## 输出
 
-输出 `formatWechatsyncCheckedAt`、`describeWechatsyncConnectionState`、`renderWechatsyncConnectionStatusBar`，用于组装主视图、状态栏或共享视图方法。
+输出 `formatWechatsyncCheckedAt`、`formatWechatsyncFailureMessage`、`describeWechatsyncConnectionState`、`renderWechatsyncConnectionStatusBar`，用于组装主视图、状态栏或共享视图方法。
 
 ## 定位
 
@@ -73,6 +73,39 @@ export function formatWechatsyncCheckedAt(timestamp) {
   }
 }
 
+/**
+ * @param {unknown} text
+ * @returns {string}
+ */
+function stripTrailingSentencePunctuation(text) {
+  return String(text || '').trim().replace(/[。．.!！]+$/, '');
+}
+
+/**
+ * Format a failed bridge connection message without duplicate trailing
+ * punctuation or redundant follow-up guidance.
+ * @param {unknown} message
+ * @param {{ variant?: 'modal' | 'settings', includePrefix?: boolean }} [options={}]
+ * @returns {string}
+ */
+export function formatWechatsyncFailureMessage(message, options = {}) {
+  const { variant = 'modal', includePrefix = true } = options;
+  const cleanMessage = stripTrailingSentencePunctuation(message);
+  const head = cleanMessage
+    ? `${includePrefix ? '上次连接失败：' : ''}${cleanMessage}`
+    : (includePrefix ? '上次连接失败' : '');
+  if (variant === 'settings') {
+    const suffix = /端口|令牌/.test(cleanMessage)
+      ? '请点击「测试连接」重试。'
+      : '请检查端口、令牌后点击「测试连接」。';
+    return head ? `${head}。${suffix}` : suffix;
+  }
+  const suffix = /请确认|请检查|请先|请到/.test(cleanMessage)
+    ? ''
+    : '请先连接浏览器插件后再发布。';
+  return `${head}。${suffix}`;
+}
+
 // Resolve `{ dotLabel, dotClass, text }` for a given bridge connection
 // state. Centralized so both surfaces render identical wording for
 // identical states. The two variants only differ in user-facing wording —
@@ -105,9 +138,7 @@ export function describeWechatsyncConnectionState(connection = {}, context = {})
     return {
       dotLabel: '未连接',
       dotClass: 'is-error',
-      text: variant === 'settings'
-        ? `上次连接失败${connection.message ? `：${connection.message}` : ''}。请检查端口、令牌后点击「测试连接」。`
-        : `上次连接失败${connection.message ? `：${connection.message}` : ''}。请先连接浏览器插件后再发布。`,
+      text: formatWechatsyncFailureMessage(connection.message, { variant }),
     };
   }
   return {

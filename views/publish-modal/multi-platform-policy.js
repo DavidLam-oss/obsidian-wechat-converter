@@ -61,12 +61,17 @@ function toFiniteNumber(value) {
   return Number.isFinite(number) ? number : undefined;
 }
 
-function getQuotaHintText(selectedCount = 0, { proLicensed = false, freeLimit = FREE_DAILY_PLATFORM_QUOTA } = {}) {
+function getQuotaHintText(selectedCount = 0, {
+  proLicensed = false,
+  proLicenseSource = 'none',
+  freeLimit = FREE_DAILY_PLATFORM_QUOTA,
+} = {}) {
   const limit = Number.isFinite(Number(freeLimit))
     ? Math.max(0, Math.floor(Number(freeLimit)))
     : FREE_DAILY_PLATFORM_QUOTA;
   if (proLicensed) {
-    return selectedCount > 0 ? `已选 ${selectedCount} 个 · 不限平台数` : '不限平台数';
+    const suffix = proLicenseSource === 'cached' ? ' · 身份已保留' : '';
+    return selectedCount > 0 ? `已选 ${selectedCount} 个 · 不限平台数${suffix}` : `不限平台数${suffix}`;
   }
   if (selectedCount > limit) {
     return `已选 ${selectedCount} 个 · 今日免费额度 ${limit} 个，超出部分将跳过`;

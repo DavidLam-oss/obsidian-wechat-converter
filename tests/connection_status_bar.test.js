@@ -36,6 +36,7 @@
 // MUST render identical wording for identical states.
 
 import { describe, it, expect, vi } from 'vitest';
+import { formatWechatsyncFailureMessage } from '../views/connection-status-bar.js';
 
 const { createObsidianLikeElement } = require('./helpers/obsidian-dom.js');
 const { loadInputModule } = require('./helpers/input-module.cjs');
@@ -86,6 +87,49 @@ describe('describeWechatsyncConnectionState - text contract', () => {
     expect(description.dotClass).toBe('is-error');
     expect(description.text).toContain('连接令牌校验失败');
     expect(description.text).toContain('点击「测试连接」');
+  });
+
+  it('deduplicates trailing punctuation and follow-up text for detailed failed messages', () => {
+    const detailed = '尚未连接到浏览器插件。请确认已在正在运行的 Chromium 浏览器中安装插件，并检查地址、端口和连接令牌。';
+
+    const modalDesc = describeWechatsyncConnectionState(
+      { status: 'failed', checkedAt: 0, message: detailed },
+      { variant: 'modal' }
+    );
+    expect(modalDesc.dotLabel).toBe('未连接');
+    expect(modalDesc.dotClass).toBe('is-error');
+    expect(modalDesc.text).not.toContain('。。');
+    expect(modalDesc.text).not.toContain('请先连接浏览器插件后再发布');
+    expect(modalDesc.text).toBe(`上次连接失败：${detailed}`);
+
+    const settingsDesc = describeWechatsyncConnectionState(
+      { status: 'failed', checkedAt: 0, message: detailed },
+      { variant: 'settings' }
+    );
+    expect(settingsDesc.text).not.toContain('。。');
+    expect(settingsDesc.text).not.toContain('请检查端口、令牌');
+    expect(settingsDesc.text).toContain('点击「测试连接」重试');
+
+    const inlineSettings = formatWechatsyncFailureMessage(detailed, {
+      variant: 'settings',
+      includePrefix: false,
+    });
+    expect(inlineSettings).not.toContain('上次连接失败');
+    expect(inlineSettings).not.toContain('。。');
+    expect(inlineSettings).not.toContain('请检查端口');
+    expect(inlineSettings).toContain('点击「测试连接」重试');
+  });
+
+  it('falls back to clear follow-up wording when failed message is empty', () => {
+    expect(describeWechatsyncConnectionState(
+      { status: 'failed', checkedAt: 0, message: '' },
+      { variant: 'modal' }
+    ).text).toBe('上次连接失败。请先连接浏览器插件后再发布。');
+
+    expect(describeWechatsyncConnectionState(
+      { status: 'failed', checkedAt: 0, message: '' },
+      { variant: 'settings' }
+    ).text).toBe('上次连接失败。请检查端口、令牌后点击「测试连接」。');
   });
 
   it('returns untested variant when status is empty/unknown', () => {

@@ -400,6 +400,126 @@ describe('AppleStyleView - showMultiPlatformSyncModal platform rows', () => {
     expect(hint.querySelector('button')).toBeNull();
   });
 
+  it('preserves cached Pro identity in the publish modal when the browser is disconnected', async () => {
+    const bridge = {
+      getActiveClientDescriptor: vi.fn(() => null),
+      getStatus: vi.fn(async () => ({
+        connected: false,
+        connectedClients: [
+          {
+            extensionInstanceId: 'pro-cached',
+            status: 'disconnected',
+            capabilities: { proLicensed: true },
+            license: { state: 'pro', observedAt: Date.now() },
+          },
+        ],
+      })),
+    };
+    const view = makeView({ selectedPlatforms: ['zhihu'], bridge });
+    view.plugin.settings.multiPlatformSync.connection = {
+      status: 'failed',
+      checkedAt: Date.now(),
+      platforms: [],
+      capabilities: {},
+      message: '尚未连接到浏览器插件。请确认已在正在运行的 Chromium 浏览器中安装插件，并检查地址、端口和连接令牌。',
+    };
+    view.plugin.settings.multiPlatformSync.connectedClients = [
+      {
+        extensionInstanceId: 'pro-cached',
+        status: 'disconnected',
+        capabilities: { proLicensed: true },
+        license: { state: 'pro', observedAt: Date.now() },
+      },
+    ];
+    await view.showMultiPlatformSyncModal();
+    const modal = modalCapture.getLastModal();
+
+    const statusBar = modal.contentEl.querySelector('.wechat-multiplatform-status');
+    expect(statusBar?.textContent).not.toContain('。。');
+    expect(statusBar?.textContent).not.toContain('请先连接浏览器插件后再发布');
+
+    const hint = modal.contentEl.querySelector('.wechat-multiplatform-quota-hint');
+    expect(hint).not.toBeNull();
+    expect(hint.classList.contains('is-pro')).toBe(true);
+    expect(hint.querySelector('.wechat-pro-identity-badge')?.textContent).toBe('Pro');
+    expect(hint.textContent).toContain('不限平台数');
+    expect(hint.textContent).toContain('身份已保留');
+    expect(hint.textContent).not.toContain('免费版');
+    expect(hint.querySelector('button')).toBeNull();
+  });
+
+  it('reads persisted cached Pro identity when bridge.getStatus returns no client records', async () => {
+    const bridge = {
+      getActiveClientDescriptor: vi.fn(() => null),
+      getStatus: vi.fn(async () => ({ connected: false, connectedClients: [] })),
+    };
+    const view = makeView({ selectedPlatforms: ['zhihu'], bridge });
+    view.plugin.settings.multiPlatformSync.connection.status = 'failed';
+    view.plugin.settings.multiPlatformSync.connectedClients = [
+      {
+        extensionInstanceId: 'pro-persisted',
+        status: 'disconnected',
+        license: { state: 'pro', observedAt: Date.now() },
+      },
+    ];
+    await view.showMultiPlatformSyncModal();
+    const modal = modalCapture.getLastModal();
+
+    const hint = modal.contentEl.querySelector('.wechat-multiplatform-quota-hint');
+    expect(hint.classList.contains('is-pro')).toBe(true);
+    expect(hint.textContent).toContain('身份已保留');
+    expect(hint.querySelector('button')).toBeNull();
+  });
+
+  it('lets a live Free license override a stale cached Pro snapshot', async () => {
+    const bridge = {
+      getActiveClientDescriptor: vi.fn(() => ({
+        extensionInstanceId: 'downgraded-client',
+        capabilities: { proLicensed: false },
+        license: { state: 'free', observedAt: Date.now() },
+      })),
+    };
+    const view = makeView({ selectedPlatforms: ['zhihu'], bridge });
+    view.plugin.settings.multiPlatformSync.connectedClients = [
+      {
+        extensionInstanceId: 'downgraded-client',
+        status: 'disconnected',
+        capabilities: { proLicensed: true },
+        license: { state: 'pro', observedAt: Date.now() },
+      },
+    ];
+    await view.showMultiPlatformSyncModal();
+    const modal = modalCapture.getLastModal();
+
+    const hint = modal.contentEl.querySelector('.wechat-multiplatform-quota-hint');
+    expect(hint.classList.contains('is-free')).toBe(true);
+    expect(hint.querySelector('.wechat-multiplatform-quota-pill')?.textContent).toBe('免费版');
+    expect(hint.querySelector('button')?.textContent).toBe('升级 Pro');
+  });
+
+  it('falls back to Free when persisted Pro snapshot has expired past the staleness window', async () => {
+    const bridge = {
+      getActiveClientDescriptor: vi.fn(() => null),
+      getStatus: vi.fn(async () => ({ connected: false, connectedClients: [] })),
+    };
+    const view = makeView({ selectedPlatforms: ['zhihu'], bridge });
+    view.plugin.settings.multiPlatformSync.connection.status = 'failed';
+    view.plugin.settings.multiPlatformSync.connectedClients = [
+      {
+        extensionInstanceId: 'pro-expired',
+        status: 'disconnected',
+        license: { state: 'pro', observedAt: Date.now() - 11 * 24 * 60 * 60 * 1000 },
+      },
+    ];
+    await view.showMultiPlatformSyncModal();
+    const modal = modalCapture.getLastModal();
+
+    const hint = modal.contentEl.querySelector('.wechat-multiplatform-quota-hint');
+    expect(hint.classList.contains('is-free')).toBe(true);
+    expect(hint.querySelector('.wechat-multiplatform-quota-pill')?.textContent).toBe('免费版');
+    expect(hint.querySelector('button')?.textContent).toBe('升级 Pro');
+  });
+
   it('updates quota hint when the selected platforms exactly match the free quota', async () => {
     const cachedPlatforms = [
       { id: 'zhihu', name: '知乎', authKnown: true, authenticated: true },

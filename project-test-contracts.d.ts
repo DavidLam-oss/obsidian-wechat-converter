@@ -17,6 +17,7 @@ type TestPlatform = { id: string; name: string; authKnown?: boolean; authenticat
 type TestSyncSettings = {
     enabled?: boolean; port?: number; token?: string; supportedPlatforms?: TestPlatform[];
     selectedPlatforms?: string[]; recentTasks?: WechatsyncTaskSnapshotLike[];
+    connectedClients?: Array<Record<string, unknown>>;
     connection?: { status?: string; checkedAt?: number; platforms?: TestPlatform[]; capabilities?: Record<string, boolean>; message?: string };
 };
 type TestPlugin = Omit<Partial<AppleStylePluginLike>, 'settings' | 'app' | 'getWechatSyncBridgeService'> & {

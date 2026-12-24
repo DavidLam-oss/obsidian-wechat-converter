@@ -65,7 +65,10 @@ import {
   parseWechatsyncPlatformIds,
 } from '../../services/wechatsync-settings.js';
 
-import { formatWechatsyncCheckedAt } from '../connection-status-bar.js';
+import {
+  formatWechatsyncCheckedAt,
+  formatWechatsyncFailureMessage,
+} from '../connection-status-bar.js';
 import { getActiveWindowValue } from '../../services/dom-utils.js';
 import { renderPlatformWall, renderSectionHeader } from './platform-wall.js';
 import { renderMultiPlatformOnboardingGuide } from './multi-platform-onboarding.js';
@@ -593,8 +596,12 @@ function renderMultiPlatformSettingsTab(tab, containerEl, options = {}) {
       } else if (multiPlatformSettings.connection?.status === 'failed') {
         dot.classList?.add?.('is-error');
         dot.textContent = '连接失败';
-        const msg = multiPlatformSettings.connection.message;
-        body.createEl('span', { text: msg ? `${msg}。请检查端口和令牌后点击「测试连接」。` : '请检查端口和令牌后点击「测试连接」。' });
+        body.createEl('span', {
+          text: formatWechatsyncFailureMessage(multiPlatformSettings.connection.message, {
+            variant: 'settings',
+            includePrefix: false,
+          }),
+        });
       } else {
         dot.classList?.add?.('is-unknown');
         dot.textContent = '等待连接';

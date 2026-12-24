@@ -143,6 +143,7 @@ function renderMultiPlatformModalUI({
   bridgeSettings,
   cachedConnectionRecord,
   publishModalCapabilities,
+  proLicense = null,
   initialFreeQuotaLimit,
   getQuotaHintText,
   openPublisherProPage,
@@ -201,6 +202,9 @@ function renderMultiPlatformModalUI({
   manageSlot.hidden = true;
 
   const isProLicensed = publishModalCapabilities.proLicensed === true;
+  const proLicenseSource = isRecord(proLicense) && typeof proLicense.source === 'string'
+    ? proLicense.source
+    : (isProLicensed ? 'live' : 'none');
   const quotaHint = asElement(modal.contentEl.createDiv({
     cls: `wechat-multiplatform-quota-hint ${isProLicensed ? 'is-pro' : 'is-free'}`,
   }));
@@ -217,7 +221,11 @@ function renderMultiPlatformModalUI({
   }
   const quotaText = quotaHint.createEl('span', {
     cls: 'wechat-multiplatform-quota-copy',
-    text: getQuotaHintText(0, { proLicensed: isProLicensed, freeLimit: initialFreeQuotaLimit }),
+    text: getQuotaHintText(0, {
+      proLicensed: isProLicensed,
+      proLicenseSource,
+      freeLimit: initialFreeQuotaLimit,
+    }),
   });
   if (!isProLicensed) {
     const quotaUpgradeBtn = asElement(quotaHint.createEl('button', {
@@ -273,6 +281,7 @@ function renderMultiPlatformModalUI({
   const updateQuotaHintText = () => {
     quotaText.textContent = getQuotaHintText(selectedPlatforms.size, {
       proLicensed: isProLicensed,
+      proLicenseSource,
       freeLimit: initialFreeQuotaLimit,
     });
     quotaHint.classList.toggle(
