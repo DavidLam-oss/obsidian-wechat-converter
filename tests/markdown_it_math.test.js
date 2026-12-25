@@ -131,5 +131,16 @@ describe('markdown-it host math', () => {
     expect(html).toContain('&lt;tag&gt;');
     const metadata = html.match(/data-owc-math-tex="([^"]*)"/)?.[1] || '';
     expect(Array.from(metadata.replace(/&lt;/g, '<').replace(/&gt;/g, '>')).length).toBe(200);
+    const rawMetadata = html.match(/data-owc-math-tex-raw="([^"]*)"/)?.[1] || '';
+    expect(rawMetadata.replace(/&lt;/g, '<').replace(/&gt;/g, '>')).toBe(longFormula);
+  });
+
+  it('preserves newlines and percent comments in data-owc-math-tex-raw only when needed', () => {
+    const md = createMarkdown();
+    const simpleHtml = md.render('$a+b$');
+    expect(simpleHtml).not.toContain('data-owc-math-tex-raw');
+
+    const percentBlockHtml = md.render('$$\na + b % note\n+ c\n$$');
+    expect(percentBlockHtml).toContain('data-owc-math-tex-raw="a + b % note&#10;+ c"');
   });
 });

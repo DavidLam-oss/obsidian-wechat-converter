@@ -447,6 +447,29 @@ describe('math export service', () => {
     }
   });
 
+  it('passes untruncated and multiline percent TeX from data-owc-math-tex-raw while keeping PNG fallback', async () => {
+    const longTex = 'x'.repeat(240);
+    const multilinePercentTex = 'a + b % comment\n+ c';
+    const root = makeRoot([
+      `<mjx-container jax="CHTML" display="true" data-owc-math-tex="${'x'.repeat(200)}" data-owc-math-tex-raw="${longTex}"><mjx-math></mjx-math></mjx-container>`,
+      `<mjx-container jax="CHTML" display="true" data-owc-math-tex="a + b % comment + c" data-owc-math-tex-raw="a + b % comment&#10;+ c"><mjx-math></mjx-math></mjx-container>`,
+    ].join(''));
+    root.querySelectorAll('mjx-container').forEach((element) => setRect(element, { width: 40, height: 20 }));
+    const { mathAssets } = await convertMathContainersToBridgeAssets(root, {
+      captureMath: async () => pngBlob([1, 2, 3]),
+      blobToBase64: async () => 'AQID',
+    });
+    expect(mathAssets).toHaveLength(2);
+    expect(mathAssets[0]).toMatchObject({
+      base64: 'AQID',
+      source: { kind: 'math-formula', mathTex: longTex, mathDisplay: 'block' },
+    });
+    expect(mathAssets[1]).toMatchObject({
+      base64: 'AQID',
+      source: { kind: 'math-formula', mathTex: multilinePercentTex, mathDisplay: 'block' },
+    });
+  });
+
   it('fails Bridge conversion before adding over-budget assets', async () => {
     const root = makeRoot(`<p>${chtml('x')}</p>`);
     setRect(root.querySelector('mjx-container'));

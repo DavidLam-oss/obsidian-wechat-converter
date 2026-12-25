@@ -24,7 +24,7 @@
 - 本轮只支持 `$...$` 与 `$$...$$`，不扩展 bracket 定界符。
 - 保留 `\$` 转义、代码块和行内代码中的 `$` 不解析。
 - 未闭合的 `$$` 必须回退为普通文本，不能吞掉后续段落。
-- CHTML 容器必须写 `data-owc-math-tex`，供后续导出生成 alt。
+- CHTML 容器必须写 `data-owc-math-tex`（截断 200 字符，供 alt / 诊断）；当公式达到上限、含换行或含 `%` 时，同时写 `data-owc-math-tex-raw` 保留完整换行源码，供多平台 Bridge `mathTex` 使用。
 */
 
 /* eslint-disable @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-argument -- reason: markdown-it 的 StateInline/StateBlock 在 JS 类型环境中无法解析，插件规则沿用项目既有边界 */
@@ -65,6 +65,14 @@ function toMathTexAttribute(tex) {
 }
 
 /**
+ * @param {string} tex
+ * @returns {string}
+ */
+function toRawMathTexAttribute(tex) {
+  return escapeHtmlAttribute(tex).replace(/\n/g, '&#10;');
+}
+
+/**
  * @param {string} html
  * @param {string} tex
  * @param {boolean} display
@@ -72,7 +80,13 @@ function toMathTexAttribute(tex) {
  */
 function decorateMathContainer(html, tex, display) {
   const source = String(html || '');
-  const attr = ` data-owc-math-tex="${toMathTexAttribute(tex)}" data-owc-math-display="${display ? 'block' : 'inline'}"`;
+  const raw = String(tex || '').replace(/\r\n?/g, '\n').trim();
+  const normalized = raw.replace(/\s+/g, ' ').trim();
+  const needsRaw = Array.from(normalized).length >= MAX_MATH_TEX_ATTRIBUTE_LENGTH
+    || raw !== normalized
+    || raw.includes('%');
+  const rawAttr = needsRaw ? ` data-owc-math-tex-raw="${toRawMathTexAttribute(raw)}"` : '';
+  const attr = ` data-owc-math-tex="${toMathTexAttribute(tex)}"${rawAttr} data-owc-math-display="${display ? 'block' : 'inline'}"`;
   if (!/<mjx-container\b/i.test(source)) return source;
   return source.replace(/<mjx-container\b/i, (match) => `${match}${attr}`);
 }

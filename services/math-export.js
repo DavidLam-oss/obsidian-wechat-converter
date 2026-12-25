@@ -521,7 +521,10 @@ export async function convertMathContainersToBridgeAssets(root, options = {}) {
         nextId += 1;
       } while (usedIds.has(id));
       usedIds.add(id);
-      const tex = toText(info.element.getAttribute('data-owc-math-tex')).trim();
+      const rawTex = toText(info.element.getAttribute('data-owc-math-tex-raw')).replace(/\r\n?/g, '\n').trim();
+      const fallbackTex = toText(info.element.getAttribute('data-owc-math-tex')).trim();
+      const tex = rawTex
+        || (fallbackTex && Array.from(fallbackTex).length < 200 && !fallbackTex.includes('%') ? fallbackTex : '');
       const asset = {
         id,
         filename: `${id}.png`,
@@ -530,7 +533,7 @@ export async function convertMathContainersToBridgeAssets(root, options = {}) {
         base64: result.base64,
         source: {
           kind: 'math-formula',
-          ...(tex && Array.from(tex).length < 200 && !tex.includes('%') ? {
+          ...(tex ? {
             mathTex: tex,
             mathDisplay: info.isBlock ? 'block' : 'inline',
           } : {}),
