@@ -658,4 +658,32 @@ describe('Wechatsync bridge queue operations and recovery', () => {
     expect(isRecoverableBridgeConnectionError(createReadableBridgeError(new Error('Invalid or missing token')))).toBe(false);
     expect(isRecoverableBridgeConnectionError(new Error('unknown method: health'))).toBe(false);
   });
+
+  it('rejects in-flight enqueueSyncArticle with localized uncertain error on disconnect', async () => {
+    const port = await getFreePort();
+    const service = createWechatSyncBridgeService({ port, token: 'secret-token', logger: { debug() {}, warn() {} } });
+    let ws;
+    try {
+      await service.start();
+      ws = await connectExtension(port, async () => new Promise(() => {}));
+      const pending = service.enqueueSyncArticle({
+        platforms: ['zhihu'],
+        title: 't',
+        markdown: 'm',
+        content: '<p>c</p>',
+        cover: '',
+        assets: [],
+      });
+      await new Promise((resolve) => setTimeout(resolve, 25));
+      ws.close();
+      await expect(pending).rejects.toMatchObject({
+        code: 'EXTENSION_NOT_CONNECTED',
+        state: 'uncertain',
+        message: expect.stringContaining('尚未连接到浏览器插件'),
+      });
+    } finally {
+      ws?.close();
+      await service.stop();
+    }
+  });
 });

@@ -174,6 +174,8 @@ export function rememberNoteCoverState(view, noteKey, coverFields) {
       : { x: 50, y: 50 },
     titleOffset: normalizeOffset(coverFields.titleOffset),
     excerptOffset: normalizeOffset(coverFields.excerptOffset),
+    ...(typeof coverFields.title === 'string' ? { title: coverFields.title } : {}),
+    ...(typeof coverFields.excerpt === 'string' ? { excerpt: coverFields.excerpt } : {}),
   };
   scheduleDiskCacheSave(view);
 }
@@ -191,6 +193,58 @@ export function getRememberedNoteCoverState(view, noteKey) {
   const cache = host._cardCoverStateCache;
   if (!cache || typeof cache !== 'object') return null;
   return cache[key] || null;
+}
+
+/**
+ * 判断封面偏移是否为非零自定义值。
+ * @param {unknown} offset
+ * @returns {boolean}
+ */
+function hasTextOffset(offset) {
+  if (!offset || typeof offset !== 'object') return false;
+  const pt = /** @type {Record<string, unknown>} */ (offset);
+  return (Number(pt.x) || 0) !== 0 || (Number(pt.y) || 0) !== 0;
+}
+
+/**
+ * 根据已缓存快照生成可安全恢复到会话的字段补丁（不无端冻结未编辑过的正文标题/摘要）。
+ * @param {Record<string, any> | null} cachedCover
+ * @returns {Record<string, unknown> | null}
+ */
+export function buildRestoredCoverPatch(cachedCover) {
+  if (!cachedCover || typeof cachedCover !== 'object') return null;
+  /** @type {Record<string, unknown>} */
+  const patch = cachedCover.coverImage
+    ? { ...cachedCover }
+    : (hasTextOffset(cachedCover.titleOffset) || hasTextOffset(cachedCover.excerptOffset))
+      ? { titleOffset: cachedCover.titleOffset, excerptOffset: cachedCover.excerptOffset }
+      : {};
+  if (typeof cachedCover.title === 'string') patch.title = cachedCover.title;
+  if (typeof cachedCover.excerpt === 'string') patch.excerpt = cachedCover.excerpt;
+  return Object.keys(patch).length > 0 ? patch : null;
+}
+
+/**
+ * 统一持久化笔记封面状态：仅在用户实际编辑过标题或摘要时才写入对应文案，否则保留 frontmatter 动态跟随。
+ * @param {any} view
+ * @param {string} noteKey
+ * @param {Record<string, any>} nextFields
+ * @param {{ editedTitle?: boolean, editedExcerpt?: boolean }} [options]
+ */
+export function persistNoteCoverState(view, noteKey, nextFields, options = {}) {
+  const cachedBefore = getRememberedNoteCoverState(view, noteKey);
+  const editedTitle = Boolean(options.editedTitle) || typeof cachedBefore?.title === 'string';
+  const editedExcerpt = Boolean(options.editedExcerpt) || typeof cachedBefore?.excerpt === 'string';
+  /** @type {Record<string, unknown>} */
+  const coverPatch = { ...nextFields };
+  if (!editedTitle) delete coverPatch.title;
+  if (!editedExcerpt) delete coverPatch.excerpt;
+  const shouldCache = Boolean(nextFields?.coverImage)
+    || hasTextOffset(nextFields?.titleOffset)
+    || hasTextOffset(nextFields?.excerptOffset)
+    || editedTitle
+    || editedExcerpt;
+  rememberNoteCoverState(view, noteKey, shouldCache ? coverPatch : null);
 }
 
 /**

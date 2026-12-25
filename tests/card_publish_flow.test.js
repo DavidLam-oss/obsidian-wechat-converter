@@ -224,7 +224,7 @@ describe('AppleStyleView - Card Publish Flow', () => {
     expect(titleInput.value).toBe(longTitle);
     expect(titleInput.value.endsWith('…')).toBe(false);
     expect(titleError.textContent).toContain('20');
-    expect(titleError.classList.contains('is-a11y-only')).toBe(true);
+    expect(titleError.classList.contains('is-a11y-only')).toBe(false);
     expect(createBtn.disabled).toBe(true);
 
     titleInput.value = '字'.repeat(20);
@@ -249,7 +249,7 @@ describe('AppleStyleView - Card Publish Flow', () => {
     expect(pageCount.textContent).toBe('已选 21/20');
     expect(pageCount.classList.contains('is-error')).toBe(true);
     expect(pageError.textContent).toContain('20');
-    expect(pageError.classList.contains('is-a11y-only')).toBe(true);
+    expect(pageError.classList.contains('is-a11y-only')).toBe(false);
     expect(createBtn.disabled).toBe(true);
     expect(modal.contentEl.querySelector('.icard-publish-select-all').hidden).toBe(true);
     expect(modal.contentEl.querySelector('.icard-publish-first-20').hidden).toBe(false);
@@ -526,5 +526,87 @@ describe('AppleStyleView - Card Publish Flow', () => {
     xhsTab.click();
     expect(modal.contentEl.querySelector('.icard-publish-account').hidden).toBe(true);
     expect(modal.contentEl.querySelector('.icard-publish-create').disabled).toBe(false);
+  });
+
+  it('isolates WeChat uncertain state from Xiaohongshu and populates uncertain copy on reopen', () => {
+    const { view } = createReadyView(AppleStyleView, {
+      settings: {
+        multiPlatformSync: {
+          enabled: true,
+          connection: { status: 'connected', capabilities: { xiaohongshuImageNote: true } },
+        },
+      },
+    });
+    view.plugin.getWechatSyncBridgeService = () => ({
+      getActiveClientDescriptor: () => ({ status: 'connected', capabilities: { xiaohongshuImageNote: true } }),
+    });
+    view.showCardPublishModal();
+    const firstAttempt = view.cardPublishAttempt;
+    firstAttempt.status = 'creatingDraft';
+    view.handleCardPublishModalClose(firstAttempt);
+
+    view.showCardPublishModal();
+    const modal = modalMock.getLast();
+    const uncertainBox = modal.contentEl.querySelector('.icard-publish-uncertain');
+    const uncertainTitle = modal.contentEl.querySelector('.icard-publish-uncertain-title');
+    const uncertainDesc = modal.contentEl.querySelector('.icard-publish-uncertain-desc');
+    const createBtn = modal.contentEl.querySelector('.icard-publish-create');
+
+    expect(uncertainBox.classList.contains('is-visible')).toBe(true);
+    expect(uncertainTitle.textContent).toBe('草稿创建结果不确定');
+    expect(uncertainDesc.textContent).toContain('公众号草稿箱');
+    expect(createBtn.disabled).toBe(true);
+
+    modal.contentEl.querySelector('.icard-publish-target-tab[data-target="xiaohongshu"]').click();
+    expect(uncertainBox.classList.contains('is-visible')).toBe(false);
+    expect(createBtn.disabled).toBe(false);
+
+    view.cardPublishController.setFailed('小红书校验失败');
+    modal.contentEl.querySelector('.icard-publish-target-tab[data-target="wechat"]').click();
+    expect(uncertainBox.classList.contains('is-visible')).toBe(true);
+    expect(uncertainTitle.textContent).toBe('草稿创建结果不确定');
+    expect(createBtn.disabled).toBe(true);
+  });
+
+  it('keeps enqueuing Xiaohongshu close non-aborting and uses target-specific cancel copy', () => {
+    const { view } = createReadyView(AppleStyleView);
+    view.showCardPublishModal({ target: 'xiaohongshu' });
+    const attempt = view.cardPublishAttempt;
+    const abort = vi.fn();
+    attempt.abortController = { abort };
+    attempt.target = 'xiaohongshu';
+    attempt.status = 'enqueuing';
+    const before = globalThis.__obsidianNoticeRegistry.length;
+
+    view.handleCardPublishModalClose(attempt);
+    expect(abort).not.toHaveBeenCalled();
+    expect(attempt.status).toBe('enqueuing');
+    expect(globalThis.__obsidianNoticeRegistry.slice(before).at(-1)?.message).toContain('小红书图文任务正在发送');
+
+    const { view: cancelView } = createReadyView(AppleStyleView);
+    cancelView.showCardPublishModal({ target: 'xiaohongshu' });
+    const cancelAttempt = cancelView.cardPublishAttempt;
+    const cancelAbort = vi.fn();
+    cancelAttempt.abortController = { abort: cancelAbort };
+    cancelAttempt.target = 'xiaohongshu';
+    cancelAttempt.status = 'capturing';
+    const beforeCancel = globalThis.__obsidianNoticeRegistry.length;
+
+    cancelView.handleCardPublishModalClose(cancelAttempt);
+    expect(cancelAbort).toHaveBeenCalledTimes(1);
+    expect(cancelAttempt.status).toBe('canceled');
+    expect(globalThis.__obsidianNoticeRegistry.slice(beforeCancel).at(-1)?.message).toContain('小红书图文投递');
+  });
+
+  it('updates toggled card publish page rows in place to preserve button identity', () => {
+    const { view } = createReadyView(AppleStyleView);
+    view.showCardPublishModal();
+    const modal = modalMock.getLast();
+    const pageOne = modal.contentEl.querySelector('[data-page="page-1"]');
+    expect(pageOne.classList.contains('is-on')).toBe(true);
+    pageOne.click();
+    expect(modal.contentEl.querySelector('[data-page="page-1"]')).toBe(pageOne);
+    expect(pageOne.classList.contains('is-on')).toBe(false);
+    expect(pageOne.getAttribute('aria-pressed')).toBe('false');
   });
 });

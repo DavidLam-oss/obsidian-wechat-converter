@@ -242,13 +242,13 @@ describe("卡片侧边栏设置面板（card-settings.js）", () => {
       expect(toggleInput).toBeTruthy();
 
       // 字段输入框：四字段（标题 / 作者 / 日期 / 摘要，均为上下单列）
-      const inputs = coverSection.querySelectorAll("input[data-cover-key]");
+      const inputs = coverSection.querySelectorAll("input[data-cover-key], textarea[data-cover-key]");
       const keys = Array.from(inputs).map((i) => i.getAttribute("data-cover-key"));
       expect(keys.sort()).toEqual(["author", "date", "excerpt", "title"].sort());
 
       // 重新填入：低权重文字按钮（不再与主操作同款）
-      const refillBtn = coverSection.querySelector(".icard-settings-cover-link");
-      expect(refillBtn?.textContent).toBe("按当前笔记重新填入");
+      const linkTexts = Array.from(coverSection.querySelectorAll(".icard-settings-cover-link")).map((el) => el.textContent);
+      expect(linkTexts).toContain("按当前笔记重新填入");
     });
 
     it("封面下拉自带箭头：background-image 不被 background 简写清空（2026-09-21 真机回归）", () => {
@@ -600,7 +600,7 @@ describe("卡片侧边栏设置面板（card-settings.js）", () => {
       // 作者 + 日期 上下两行（2026-09-21 真机回归：320px 下并排两列摆不下，已撤回）
       const copySection = Array.from(coverPanel.querySelectorAll(".apple-setting-section"))
         .find((s) => s.querySelector(".apple-setting-label")?.textContent === "封面文案");
-      expect(Array.from(copySection.querySelectorAll("input[data-cover-key]"))
+      expect(Array.from(copySection.querySelectorAll("input[data-cover-key], textarea[data-cover-key]"))
         .map((i) => i.getAttribute("data-cover-key")))
         .toEqual(["title", "author", "date", "excerpt"]);
       expect(coverPanel.querySelector(".icard-settings-cover-duo")).toBeNull();

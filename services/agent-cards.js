@@ -89,8 +89,13 @@ const captureCards = async (view, sourcePath, markdown, options, xhs) => {
     const { context } = result;
     const pageIds = selectPages(context.allPageIds, options.pages);
     if (new Set(pageIds).size !== pageIds.length) throw new Error('INVALID_PAGES');
-    if (xhs) validateCardImageNoteInput({ ...options, images: pageIds });
-    else if (!validateCardPublishInput({ title: options.title, content: options.desc, selectedPageIds: pageIds, allPageIds: context.allPageIds }).ok) {
+    if (xhs) {
+      try {
+        validateCardImageNoteInput({ ...options, images: pageIds });
+      } catch {
+        throw new Error('INVALID_CARD_INPUT');
+      }
+    } else if (!validateCardPublishInput({ title: options.title, content: options.desc, selectedPageIds: pageIds, allPageIds: context.allPageIds }).ok) {
       throw new Error('INVALID_CARD_INPUT');
     }
     /** @type {CardPublishPage[]} */
@@ -205,7 +210,7 @@ export const prepareAgentImages = async (view, kind, options) => {
           if (typeof uploaded.media_id !== 'string' || !uploaded.media_id.trim()) throw new Error('UPLOAD_FAILED');
           imageMediaIds.push(uploaded.media_id.trim());
         }
-        const draft = await syncStickerDraft({ account, api, title, content: desc, imageMediaIds });
+        const draft = await syncStickerDraft({ account, api, title: title.trim(), content: desc.trim(), imageMediaIds });
         if (!draft.mediaId.trim()) throw new Error('NEEDS_VERIFICATION');
       }
       return { status: 'draft_saved' };

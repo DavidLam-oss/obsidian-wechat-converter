@@ -62,6 +62,9 @@ import {
 } from './multi-platform-policy.js';
 
 import { renderMultiPlatformModalUI } from './multi-platform-modal-ui.js';
+
+/** @type {WeakMap<object, { closed: boolean }>} */
+const modalCloseStateMap = new WeakMap();
 import {
   toRecord,
   toRecordList,
@@ -343,6 +346,21 @@ async function showMultiPlatformPublishModal(view, options = {}) {
     updateSyncButtonState,
   } = modalUi;
 
+  let closeState = modalCloseStateMap.get(modal);
+  if (!closeState) {
+    const nextCloseState = { closed: false };
+    closeState = nextCloseState;
+    modalCloseStateMap.set(modal, nextCloseState);
+    const previousOnClose = typeof modal.onClose === 'function'
+      ? /** @type {() => void} */ (modal.onClose.bind(modal))
+      : null;
+    modal.onClose = () => {
+      nextCloseState.closed = true;
+      previousOnClose?.();
+    };
+  }
+  closeState.closed = false;
+
   syncBtn.onclick = async () => {
     if (!isBridgeReady) {
       new Notice('请先连接浏览器插件，再发送多平台发布任务。', 8000);
@@ -371,8 +389,9 @@ async function showMultiPlatformPublishModal(view, options = {}) {
       const currentMultiPlatformSettings = normalizeMultiPlatformSyncSettings(view.plugin.settings.multiPlatformSync);
       const connectionRecord = toRecord(currentMultiPlatformSettings.connection);
       if (result?.accepted === false) {
+        const wasClosedBeforeFinish = closeState.closed;
         notice.hide();
-        modal.close();
+        if (!wasClosedBeforeFinish) modal.close();
         view.plugin.settings.multiPlatformSync = normalizeMultiPlatformSyncSettings({
           ...currentMultiPlatformSettings,
           connection: {
@@ -387,6 +406,10 @@ async function showMultiPlatformPublishModal(view, options = {}) {
           },
         });
         await view.plugin.saveSettings();
+        if (wasClosedBeforeFinish) {
+          new Notice(toText(result?.message) || '免费版今日平台额度不足，未发送本次发布任务。', 10000);
+          return;
+        }
         view.showMultiPlatformQuotaBlockedModal({
           quotaResult: result,
           requestedPlatformIds,
@@ -404,8 +427,9 @@ async function showMultiPlatformPublishModal(view, options = {}) {
         toRecordList(connectionRecord.platforms),
         immediateResults.length ? immediateResults : taskResults
       );
+      const wasClosedBeforeFinish = closeState.closed;
       notice.hide();
-      modal.close();
+      if (!wasClosedBeforeFinish) modal.close();
       const nextRecentTasks = result?.syncId
         ? normalizeWechatSyncRecentTasks([
           {
@@ -433,6 +457,12 @@ async function showMultiPlatformPublishModal(view, options = {}) {
         },
       });
       await view.plugin.saveSettings();
+      if (wasClosedBeforeFinish) {
+        new Notice(result?.syncId
+          ? `已发送到浏览器插件（任务 ${result.syncId}），请在浏览器插件任务窗口查看结果。`
+          : '已发送到浏览器插件，请在浏览器插件历史记录中查看结果。', 10000);
+        return;
+      }
       view.showWechatsyncEnqueueAcceptedModal({
         syncId: result?.syncId || '',
         title,
@@ -475,8 +505,10 @@ async function showMultiPlatformPublishModal(view, options = {}) {
         });
         await view.plugin.saveSettings();
       }
-      modal.close();
+      const wasClosedBeforeFinish = closeState.closed;
+      if (!wasClosedBeforeFinish) modal.close();
       new Notice(`发送到浏览器插件失败：${displayMessage}`, 10000);
+      if (wasClosedBeforeFinish) return;
       view.showMultiPlatformSyncResultModal({
         requestedPlatformIds,
         fatalError: error,

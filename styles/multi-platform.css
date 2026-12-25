@@ -782,3 +782,27 @@
   font-size: 12px;
   font-weight: 500;
 }
+
+.wechat-multiplatform-x-mode {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 10px;
+  padding: 8px 10px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 8px;
+  background: var(--background-secondary);
+  color: var(--text-normal);
+  font-size: 12px;
+  font-weight: 550;
+}
+
+.wechat-multiplatform-x-mode[hidden] {
+  display: none;
+}
+
+.wechat-multiplatform-x-mode .wechat-x-publish-mode {
+  min-width: 140px;
+  font-size: 12px;
+}

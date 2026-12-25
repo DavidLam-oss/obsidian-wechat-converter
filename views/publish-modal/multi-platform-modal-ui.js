@@ -253,7 +253,11 @@ function renderMultiPlatformModalUI({
 
   const platformListEl = asElement(modal.contentEl.createDiv({ cls: 'wechat-multiplatform-list' }));
   const xModeRow = isBridgeReady && publishModalCapabilities.xPublishMode === true && displayedPlatforms.some(platform => getPlatformId(platform) === 'x')
-    ? modal.contentEl.createEl('label', { text: 'X 发布方式 ' }) : null;
+    ? asElement(modal.contentEl.createEl('label', {
+      cls: 'wechat-multiplatform-x-mode',
+      text: 'X 发布方式',
+    }))
+    : null;
   const xModeSelect = xModeRow?.createEl('select', { cls: 'dropdown wechat-x-publish-mode' });
   if (xModeSelect) {
     for (const [value, text] of [['auto', '自动选择'], ['thread', '串推 Thread'], ['article', '长文 Articles']]) {

@@ -156,7 +156,7 @@ export async function encodeCardImageNoteImage(blob, options) {
 export function validateCardImageNoteInput(input = {}) {
   const source = input && typeof input === 'object' ? /** @type {Record<string, unknown>} */ (input) : {};
   const title = typeof source.title === 'string' ? source.title.trim() : '';
-  const desc = typeof source.desc === 'string' ? source.desc : '';
+  const desc = typeof source.desc === 'string' ? source.desc.trim() : '';
   const images = Array.isArray(source.images) ? /** @type {CardImageNoteImage[]} */ (source.images) : [];
   if (!title || getPointLength(title) > CARD_IMAGE_NOTE_MAX_TITLE_LENGTH) {
     throw new Error(`标题需为 1 至 ${CARD_IMAGE_NOTE_MAX_TITLE_LENGTH} 字`);

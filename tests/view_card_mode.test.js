@@ -29,6 +29,9 @@
 */
 
 import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { assembleCardCoverPage, RATIO_PRESETS } from '../services/card-render-assembly.js';
+import { normalizeCoverFields } from '../services/card-cover-model.js';
+import { getCardTheme } from '../services/card-themes.js';
 
 const { loadInputModule } = require('./helpers/input-module.cjs');
 const { createObsidianLikeElement } = require('./helpers/obsidian-dom.js');
@@ -431,5 +434,40 @@ describe('AppleStyleView - Card Page Selection (B05)', () => {
     const session = view.getCardSessions().getSession('notes/a.md');
     session.bumpContent();
     expect(view.getCardPageSelection()).toBeNull();
+  });
+
+  it('拖拽封面文字偏移后保持 layoutKey 同步，发布上下文仍可直接使用', async () => {
+    const view = twoPageView();
+    const coverPage = assembleCardCoverPage({
+      theme: getCardTheme('simple-white'),
+      fields: normalizeCoverFields({ title: '封面标题', excerpt: '封面摘要', coverMode: 'none' }),
+      size: RATIO_PRESETS['3:4'],
+      document,
+    });
+    const titleEl = /** @type {HTMLElement} */ (coverPage.querySelector('.icard-cover-title'));
+    coverPage.getBoundingClientRect = () => ({ left: 0, top: 0, width: 200, height: 250, right: 200, bottom: 250, x: 0, y: 0, toJSON() {} });
+    titleEl.getBoundingClientRect = () => ({ left: 50, top: 100, width: 100, height: 30, right: 150, bottom: 130, x: 50, y: 100, toJSON() {} });
+
+    const basePipeline = view.runCardLayoutPipeline;
+    view.runCardLayoutPipeline = vi.fn(async (ctx) => ({
+      ...(await basePipeline(ctx)),
+      coverPage,
+      hasCover: true,
+    }));
+
+    await view.renderCardPreview();
+    const session = view.getCardSessions().getSession('notes/a.md');
+    const keyBefore = session.currentLayoutKey();
+
+    titleEl.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0, clientX: 80, clientY: 110 }));
+    window.dispatchEvent(new MouseEvent('mousemove', { clientX: 100, clientY: 85 }));
+    window.dispatchEvent(new MouseEvent('mouseup'));
+
+    const keyAfter = session.currentLayoutKey();
+    expect(keyAfter).not.toBe(keyBefore);
+    expect(view.cardPreviewOutcome.layoutKey).toBe(keyAfter);
+    expect(view.cardRenderedLayoutKey).toBe(keyAfter);
+    expect(session.getPreviewState()).toMatchObject({ state: 'ready', stale: false, layoutKey: keyAfter });
+    expect(view.createCardPublishContext().ok).toBe(true);
   });
 });

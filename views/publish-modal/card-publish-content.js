@@ -24,7 +24,7 @@ AppleStyleView、Modal、账号列表、冻结上下文、初始标题/配文/�
 ## 维护规则
 
 - 页面选择是局部 Set，绝不调用 `applyCardPageSelection`。
-- 总页数 >20 时隐藏“全选”，只提供“选择前 20 页”；超限仅由 `n/20` 计数表达。
+- 总页数 >上限时隐藏“全选”，只提供“选择前 N 页”；超限同步显示计数与简短行内错误说明。
 - 弹窗不展示封面或封面选择；第一张选中页按平台规则直接作为图片消息首图。
 - uncertain 状态必须先勾选确认才能重新提交；running 状态禁用所有输入。
 - 所有图标位都配文字；颜色只表达状态，不改变信息结构。
@@ -112,7 +112,14 @@ export function renderCardPublishContent(view, options) {
   }
 
   let state = initialUncertain ? 'uncertain' : 'idle';
-  let uncertainConfirmed = false;
+  const uncertainByTarget = {
+    wechat: Boolean(initialUncertain),
+    xiaohongshu: false,
+  };
+  const uncertainConfirmedByTarget = {
+    wechat: false,
+    xiaohongshu: false,
+  };
   let publishTarget = target === 'xiaohongshu' ? 'xiaohongshu' : 'wechat';
   const mobileClient = isMobileClient(view.app);
   const maxImages = () => publishTarget === 'xiaohongshu' ? CARD_IMAGE_NOTE_MAX_IMAGES : CARD_PUBLISH_MAX_IMAGES;
@@ -186,6 +193,12 @@ export function renderCardPublishContent(view, options) {
       : '';
     targetHintText.textContent = hintText;
     targetHint.hidden = !hintText;
+    const showUncertain = uncertainByTarget[publishTarget] === true && !isBusy();
+    uncertainBox.classList.toggle('is-visible', showUncertain);
+    uncertainCheck.checked = uncertainConfirmedByTarget[publishTarget] === true;
+    if (showUncertain) {
+      applyUncertainCopy(publishTarget);
+    }
     updateValidation();
   };
 
@@ -363,8 +376,7 @@ export function renderCardPublishContent(view, options) {
     if (accountSelect) accountSelect.disabled = disabled;
   }
 
-  function renderPages() {
-    pageList.empty?.();
+  function updatePageCountAndActions() {
     const maximum = maxImages();
     const hasMorePagesThanLimit = allPageIds.length > maximum;
     selectAllBtn.classList.toggle('is-hidden', hasMorePagesThanLimit);
@@ -382,6 +394,11 @@ export function renderCardPublishContent(view, options) {
         : `已选 ${selected.size} 张`,
     );
     selectAllBtn.disabled = isBusy();
+  }
+
+  function renderPages() {
+    pageList.empty?.();
+    updatePageCountAndActions();
 
     for (const pageId of allPageIds) {
       const on = selected.has(pageId);
@@ -406,12 +423,26 @@ export function renderCardPublishContent(view, options) {
 
   function togglePage(pageId) {
     if (isBusy()) return;
-    if (selected.has(pageId)) {
-      selected.delete(pageId);
-    } else {
+    const nextOn = !selected.has(pageId);
+    if (nextOn) {
       selected.add(pageId);
+    } else {
+      selected.delete(pageId);
     }
-    renderPages();
+    const row = Array.from(pageList.querySelectorAll('.icard-publish-page-row'))
+      .find((el) => el.getAttribute('data-page') === pageId);
+    if (row) {
+      row.classList.toggle('is-on', nextOn);
+      row.setAttribute('aria-pressed', nextOn ? 'true' : 'false');
+      const mark = row.querySelector('.icard-publish-page-mark');
+      if (mark) {
+        mark.empty?.();
+        if (nextOn) applyIcon(mark, 'check');
+      }
+      updatePageCountAndActions();
+    } else {
+      renderPages();
+    }
     updateValidation();
   }
 
@@ -440,7 +471,7 @@ export function renderCardPublishContent(view, options) {
   first20Btn.addEventListener('click', selectFirst20);
   clearBtn.addEventListener('click', clearSelection);
   uncertainCheck.addEventListener('change', () => {
-    uncertainConfirmed = uncertainCheck.checked;
+    uncertainConfirmedByTarget[publishTarget] = uncertainCheck.checked;
     updateValidation();
   });
 
@@ -475,15 +506,16 @@ export function renderCardPublishContent(view, options) {
     pageList.setAttribute('aria-invalid', pageErrorText ? 'true' : 'false');
     titleError.textContent = titleErrorText;
     titleError.classList.toggle('is-visible', Boolean(titleErrorText));
-    titleError.classList.toggle('is-a11y-only', titleOverLimit);
+    titleError.classList.remove('is-a11y-only');
     contentError.textContent = contentErrorText;
     contentError.classList.toggle('is-visible', Boolean(contentErrorText));
-    contentError.classList.toggle('is-a11y-only', contentOverLimit);
+    contentError.classList.remove('is-a11y-only');
     pageError.textContent = pageErrorText;
     pageError.classList.toggle('is-visible', Boolean(pageErrorText));
-    pageError.classList.toggle('is-a11y-only', pagesOverLimit);
+    pageError.classList.remove('is-a11y-only');
 
-    const blockedByUncertain = state === 'uncertain' && !uncertainConfirmed;
+    const blockedByUncertain = uncertainByTarget[publishTarget] === true
+      && !uncertainConfirmedByTarget[publishTarget];
     const targetInvalid = publishTarget === 'wechat' && accounts.length === 0
       || publishTarget === 'xiaohongshu' && !isImageNoteSupported();
     createBtn.textContent = publishTarget === 'wechat' ? '创建草稿' : '投递小红书图文草稿';
@@ -563,6 +595,8 @@ export function renderCardPublishContent(view, options) {
    * @returns {string}
    */
   function setSuccess(optimizations = [], options = {}) {
+    uncertainByTarget[publishTarget] = false;
+    uncertainConfirmedByTarget[publishTarget] = false;
     errorBox.textContent = '';
     errorBox.classList.remove('is-visible');
     uncertainBox.classList.remove('is-visible');
@@ -579,10 +613,8 @@ export function renderCardPublishContent(view, options) {
     return message;
   }
 
-  function setUncertain() {
-    uncertainConfirmed = false;
-    uncertainCheck.checked = false;
-    const imageNote = publishTarget === 'xiaohongshu';
+  function applyUncertainCopy(targetKind) {
+    const imageNote = targetKind === 'xiaohongshu';
     uncertainTitle.textContent = imageNote ? '图文草稿结果待确认' : '草稿创建结果不确定';
     uncertainDescription.textContent = imageNote
       ? '任务可能已在浏览器端写入。请先在插件任务或小红书草稿箱核对，再决定是否重新投递。'
@@ -590,7 +622,17 @@ export function renderCardPublishContent(view, options) {
     uncertainLabel.querySelector('span')?.setText?.(imageNote
       ? '我已确认图文草稿尚未写入，允许重新投递'
       : '我已确认草稿箱没有该草稿，允许重新创建');
-    uncertainBox.classList.add('is-visible');
+  }
+
+  function setUncertain(targetKind = publishTarget) {
+    const targetKey = targetKind === 'xiaohongshu' ? 'xiaohongshu' : 'wechat';
+    uncertainByTarget[targetKey] = true;
+    uncertainConfirmedByTarget[targetKey] = false;
+    if (targetKey === publishTarget) {
+      uncertainCheck.checked = false;
+      applyUncertainCopy(targetKey);
+      uncertainBox.classList.add('is-visible');
+    }
     errorBox.textContent = '';
     errorBox.classList.remove('is-visible');
     progressPanel.classList.remove('is-visible');
@@ -598,6 +640,8 @@ export function renderCardPublishContent(view, options) {
   }
 
   function setFailed(message) {
+    uncertainByTarget[publishTarget] = false;
+    uncertainConfirmedByTarget[publishTarget] = false;
     uncertainBox.classList.remove('is-visible');
     errorBox.textContent = message || '创建草稿失败';
     errorBox.classList.add('is-visible');
@@ -640,14 +684,13 @@ export function renderCardPublishContent(view, options) {
   });
   createBtn.addEventListener('click', () => {
     if (createBtn.disabled) return;
-    if (state === 'uncertain' && !uncertainConfirmed) return;
+    if (uncertainByTarget[publishTarget] === true && !uncertainConfirmedByTarget[publishTarget]) return;
     void onSubmit(getValues(), controller);
   });
 
   renderPages();
   if (initialUncertain) {
-    uncertainBox.classList.add('is-visible');
-    progressPanel.classList.remove('is-visible');
+    setUncertain('wechat');
   }
   updateValidation();
   renderTarget();

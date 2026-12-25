@@ -210,15 +210,16 @@ interface AppleStyleViewContract {
      */
     getWechatsyncTaskSnapshot(bridge: WechatSyncBridgeServiceLike, syncId: unknown): Promise<WechatsyncTaskSnapshotLike | null>;
     /**
-     * @param {{ syncId?: string, title?: string, platforms?: unknown[], task?: WechatsyncTaskSnapshotLike | null, usedFallbackSend?: boolean, quotaResult?: WechatsyncQuotaResultLike | null }} [options]
+     * @param {{ syncId?: string, title?: string, platforms?: unknown[], task?: WechatsyncTaskSnapshotLike | null, usedFallbackSend?: boolean, quotaResult?: WechatsyncQuotaResultLike | null, publishFormat?: 'article' | 'image_note' }} [options]
      */
-    showWechatsyncEnqueueAcceptedModal({ syncId, title, platforms, task, usedFallbackSend, quotaResult, }?: {
+    showWechatsyncEnqueueAcceptedModal({ syncId, title, platforms, task, usedFallbackSend, quotaResult, publishFormat, }?: {
         syncId?: string;
         title?: string;
         platforms?: unknown[];
         task?: WechatsyncTaskSnapshotLike | null;
         usedFallbackSend?: boolean;
         quotaResult?: WechatsyncQuotaResultLike | null;
+        publishFormat?: 'article' | 'image_note';
     }): void;
     /**
      * @param {{ quotaResult?: WechatsyncQuotaResultLike, requestedPlatformIds?: unknown[] }} [options]

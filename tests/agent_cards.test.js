@@ -203,4 +203,20 @@ describe('Agent 图片草稿', () => {
     expect(bridge.enqueueSyncArticle).toHaveBeenCalledOnce();
     expect(api.createImageDraft).toHaveBeenCalledOnce();
   });
+
+  it('将小红书标题或配文校验失败归一化为公开错误码 INVALID_CARD_INPUT', async () => {
+    const { view } = setup();
+    await expect(prepareAgentImages(view, 'xiaohongshu', { title: '字'.repeat(21), desc: '配文' }))
+      .rejects.toThrow('INVALID_CARD_INPUT');
+  });
+
+  it('微信贴图提交前统一裁剪标题和配文首尾空白', async () => {
+    const { view, api, beforeWrite } = setup();
+    const prepared = await prepareAgentImages(view, 'wechat-sticker', { title: '  贴图标题  ', desc: '  配文内容  ', pages: [1] });
+    await expect(prepared.submit({ account, beforeWrite })).resolves.toEqual({ status: 'draft_saved' });
+    expect(api.createImageDraft).toHaveBeenCalledWith(expect.objectContaining({
+      title: '贴图标题',
+      content: '配文内容',
+    }));
+  });
 });

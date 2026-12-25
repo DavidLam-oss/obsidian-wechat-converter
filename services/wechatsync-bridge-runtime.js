@@ -507,7 +507,31 @@ async function loadDefaultHttpModule() {
   return /** @type {BridgeHttpModuleLike} */ (loadedHttp);
 }
 
+/**
+ * Build a readable error when an in-flight bridge request is interrupted by disconnect,
+ * reconnect takeover, or shutdown. Preserves `state: 'uncertain'` for enqueueSyncArticle.
+ * @param {{ id: string, method: string, reason: string, createReadableError: (error: Error) => Error & { code?: string } }} params
+ * @returns {Error & { code?: string, state?: string }}
+ */
+function createInterruptedRequestError({ id, method, reason, createReadableError }) {
+  const isEnqueue = method === 'enqueueSyncArticle';
+  const suffix = ' 任务可能已发送到浏览器插件，请先核对插件任务或目标平台草稿箱，避免重复投递。';
+  /** @type {Error & { code?: string, state?: string }} */
+  let error;
+  if (reason === 'Extension disconnected.') {
+    error = createReadableError(new Error('Extension not connected.'));
+    if (isEnqueue) error.message += suffix;
+  } else if (reason === 'Session replaced by reconnect.') {
+    error = Object.assign(new Error(`浏览器插件连接已被重连替换。${isEnqueue ? suffix : ''}`.trim()), { code: 'EXTENSION_NOT_CONNECTED' });
+  } else {
+    error = new Error(reason || `Request cancelled: ${id}`);
+  }
+  if (isEnqueue) error.state = 'uncertain';
+  return error;
+}
+
 export {
+  createInterruptedRequestError,
   createMinimalWebSocketServer,
   createWebSocketAcceptKey,
   defaultConnectionIdFactory,

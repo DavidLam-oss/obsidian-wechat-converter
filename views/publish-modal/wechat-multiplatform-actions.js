@@ -160,7 +160,9 @@ showWechatsyncEnqueueAcceptedModal({
   task = null,
   usedFallbackSend = false,
   quotaResult = null,
+  publishFormat = 'article',
 } = {}) {
+  const isImageNote = publishFormat === 'image_note';
   const taskId = String(syncId || '').trim();
   const quotaRecord = quotaResult || {};
   const requestedPlatforms = Array.isArray(platforms) ? platforms : [];
@@ -232,8 +234,12 @@ showWechatsyncEnqueueAcceptedModal({
     text: skippedPlatformIds.length
       ? `已投递到：${formatPlatformNames(publishedPlatformIds)}。跳过 ${skippedPlatformIds.length} 个超出今日额度的平台：${formatPlatformNames(skippedPlatformIds)}。升级 Pro 可发布到全部平台。`
       : (taskId
-        ? 'Obsidian 已完成投递，不会长时间等待所有平台完成。后续草稿链接、失败原因和重试请在浏览器插件任务窗口里查看。'
-        : '当前插件版本没有返回任务 ID。文章已发送，请在浏览器插件历史记录中查看最近任务。'),
+        ? (isImageNote
+          ? 'Obsidian 已完成图文任务投递。后续草稿状态、失败原因和重试请在浏览器插件任务窗口里查看。'
+          : 'Obsidian 已完成投递，不会长时间等待所有平台完成。后续草稿链接、失败原因和重试请在浏览器插件任务窗口里查看。')
+        : (isImageNote
+          ? '当前插件版本没有返回任务 ID。图文任务已发送，请在浏览器插件历史记录中查看最近任务。'
+          : '当前插件版本没有返回任务 ID。文章已发送，请在浏览器插件历史记录中查看最近任务。')),
   });
 
   const list = modal.contentEl.createDiv({ cls: 'wechat-multiplatform-result-list' });

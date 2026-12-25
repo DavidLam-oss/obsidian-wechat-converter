@@ -67,6 +67,9 @@ describe('card image-note request', () => {
   it('preserves literal emoji, newlines, hashtags and punctuation', () => {
     const desc = '#话题 a-b_c\n\n🌿 <笔记> & 图片';
     expect(validateCardImageNoteInput({ title: '卡片', desc, images: [{ blob: png(red) }] }).desc).toBe(desc);
+    const nearLimitDesc = `${'字'.repeat(998)}   \n`;
+    expect(validateCardImageNoteInput({ title: '卡片', desc: nearLimitDesc, images: [{ blob: png(red) }] }).desc)
+      .toBe('字'.repeat(998));
   });
 
   it('rejects missing pages, over-limit pages, unsupported images and oversized payloads', async () => {

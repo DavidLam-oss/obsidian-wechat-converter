@@ -47,6 +47,7 @@ import {
 import { sha256 } from '@noble/hashes/sha256';
 import { bytesToHex, utf8ToBytes } from '@noble/hashes/utils';
 import {
+  createInterruptedRequestError,
   createMinimalWebSocketServer,
   createWebSocketAcceptKey,
   defaultConnectionIdFactory,
@@ -642,9 +643,7 @@ function createWechatSyncBridgeService(options = {}) {
   function interruptRequests(session, reason = '') {
     for (const [id, pending] of session.pendingRequests) {
       clearBridgeTimeout(pending.timeout);
-      const error = new Error(reason || `Request cancelled: ${id}`);
-      if (pending.method === 'enqueueSyncArticle') Object.assign(error, { state: 'uncertain' });
-      pending.reject(error);
+      pending.reject(createInterruptedRequestError({ id, method: pending.method, reason, createReadableError: createReadableBridgeError }));
     }
     session.pendingRequests.clear();
   }

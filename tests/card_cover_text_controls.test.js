@@ -249,5 +249,19 @@ describe('card-ai-image-storage：持久化文字偏移', () => {
     const cached = getRememberedNoteCoverState(view, 'note.md');
     expect(cached?.titleOffset).toEqual({ x: 12.5, y: -8 });
     expect(cached?.excerptOffset).toEqual({ x: 0, y: 6.5 });
+    expect(cached).not.toHaveProperty('title');
+    expect(cached).not.toHaveProperty('excerpt');
+
+    rememberNoteCoverState(view, 'copy.md', {
+      coverImage: '',
+      coverMode: 'none',
+      title: '手动\n换行标题',
+      excerpt: '自定义\n摘要',
+      titleOffset: { x: 0, y: 0 },
+      excerptOffset: { x: 0, y: 0 },
+    });
+    const copyCached = getRememberedNoteCoverState(view, 'copy.md');
+    expect(copyCached?.title).toBe('手动\n换行标题');
+    expect(copyCached?.excerpt).toBe('自定义\n摘要');
   });
 });

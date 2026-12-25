@@ -16,7 +16,10 @@
 
 import { Notice } from '../apple-style-view-shared.js';
 import { AI_CARD_COVER_STYLES } from '../../services/card-ai-image.js';
-import { rememberNoteCoverState } from '../../services/card-ai-image-storage.js';
+import {
+  persistNoteCoverState,
+  rememberNoteCoverState,
+} from '../../services/card-ai-image-storage.js';
 import { COVER_MODE_LABELS, hasCustomCoverTextOffset } from '../../services/card-cover-model.js';
 import { resolveVaultResourceSrc } from '../../services/image-source-utils.js';
 import { showCardMediaPickerModal } from './card-media-picker-modal.js';
@@ -232,9 +235,34 @@ export function buildCardCoverSettingsSubpanel(view, coverSection, refs) {
             attr: { placeholder, 'data-cover-key': key, title: hint || placeholder },
           }))
       );
-      input.addEventListener('change', () => {
+      let inputDebounceTimer = null;
+      let inputDebounceSourceKey = '';
+      const clearDebounce = () => {
+        if (inputDebounceTimer !== null) {
+          window.clearTimeout(inputDebounceTimer);
+          inputDebounceTimer = null;
+        }
+        inputDebounceSourceKey = '';
+      };
+      const flushChange = () => {
+        const pendingSourceKey = inputDebounceSourceKey;
+        clearDebounce();
+        if (pendingSourceKey && resolveActiveCardSourceKey(view) !== pendingSourceKey) return;
         view.applyCardCoverField(key, input.value);
-      });
+      };
+      if (multiline) {
+        input.addEventListener('input', () => {
+          if (inputDebounceTimer !== null) window.clearTimeout(inputDebounceTimer);
+          const sourceKey = resolveActiveCardSourceKey(view);
+          inputDebounceSourceKey = sourceKey;
+          inputDebounceTimer = window.setTimeout(() => {
+            clearDebounce();
+            if (sourceKey && resolveActiveCardSourceKey(view) !== sourceKey) return;
+            view.applyCardCoverField(key, input.value);
+          }, 180);
+        });
+      }
+      input.addEventListener('change', flushChange);
       refs.coverInputs[key] = input;
     };
 
@@ -256,8 +284,7 @@ export function buildCardCoverSettingsSubpanel(view, coverSection, refs) {
         session.applyCoverFields({ titleOffset: { x: 0, y: 0 }, excerptOffset: { x: 0, y: 0 } });
         const sourceKey = resolveActiveCardSourceKey(view);
         if (sourceKey && typeof session.getCoverFields === 'function') {
-          const nextFields = session.getCoverFields();
-          rememberNoteCoverState(view, sourceKey, nextFields?.coverImage ? nextFields : null);
+          persistNoteCoverState(view, sourceKey, session.getCoverFields());
         }
         if (typeof view.renderCardSettingsValues === 'function') {
           view.renderCardSettingsValues();

@@ -299,6 +299,18 @@ describe('AppleStyleSettingTab settings rendering - smoke test', () => {
     expect(plugin.saveSettings).toHaveBeenLastCalledWith(expect.objectContaining(off));
   });
 
+  it('notes prerequisite WeChat draft auth on images toggle and offers explicit recovery for pending WeChat draft', async () => {
+    const pending = { path: '笔记.md', accountId: 'first' };
+    const plugin = makePlugin({ ...accountSettings, agentDraftPending: pending });
+    plugin.saveSettings.mockResolvedValue({ success: true });
+    const { description } = renderCliToggle(plugin, '允许本机 CLI 新建微信图片草稿');
+    expect(description).toContain('当前未生效');
+    const recoveryButton = globalThis.__obsidianButtonRegistry.find(item => item.text === '我已核对，解除阻止');
+    expect(recoveryButton).toBeDefined();
+    await recoveryButton.clickHandler();
+    expect(plugin.saveSettings).toHaveBeenCalledWith(expect.objectContaining({ agentDraftPending: null }));
+  });
+
   it('uses the imperative full-page fallback on Obsidian 1.13+', () => {
     const plugin = makePlugin();
     const tab = new AppleStyleSettingTab(plugin.app, plugin);

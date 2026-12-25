@@ -150,6 +150,7 @@ async sendCardImageNote(values = {}, context, pageIds, controller, attempt) {
   const startingConnectionId = String(startingClient?.connectionId || startingClient?.extensionInstanceId || '');
   attempt.settling = true;
   attempt.modalClosed = false;
+  attempt.target = 'xiaohongshu';
   attempt.status = 'preparing';
   const abortController = new AbortController();
   attempt.abortController = abortController;
@@ -167,15 +168,18 @@ async sendCardImageNote(values = {}, context, pageIds, controller, attempt) {
       pageIds: input.images.map(String),
       signal: abortController.signal,
       onProgress: (event) => {
+        if (event?.stage === 'capturing') {
+          controller?.setProgress?.({
+            stage: 'capturing',
+            current: event.current,
+            total: event.total,
+          });
+          return;
+        }
         controller?.setProgress?.(event);
       },
       onPage: async item => {
         if (abortController.signal.aborted) throw Object.assign(new Error('已取消图文投递'), { name: 'AbortError' });
-        controller?.setProgress?.({
-          stage: 'optimizing',
-          current: item.ordinal,
-          total: input.images.length,
-        });
         const encoded = await this.encodeCardImageNotePage(item.blob, {
           imageCount: input.images.length,
           ordinal: item.ordinal,
@@ -203,11 +207,6 @@ async sendCardImageNote(values = {}, context, pageIds, controller, attempt) {
           throw new Error('本次卡片图片请求超过本地安全上限 36 MiB，请减少页面后重试');
         }
         assets.push(currentAsset);
-        controller?.setProgress?.({
-          stage: 'capturing',
-          current: assets.length,
-          total: input.images.length,
-        });
       },
     });
     if (abortController.signal.aborted) throw Object.assign(new Error('已取消图文投递'), { name: 'AbortError' });
@@ -268,15 +267,16 @@ async sendCardImageNote(values = {}, context, pageIds, controller, attempt) {
   }
 
   if (!outcome) return;
+  const staleOrClosed = attempt.modalClosed === true || state.cardPublishAttempt !== attempt;
   if (outcome.kind === 'canceled') {
     attempt.status = 'canceled';
-    if (!attempt.modalClosed) controller?.setCanceled?.('已取消图文投递，未提交到浏览器插件。');
+    if (!staleOrClosed) controller?.setCanceled?.('已取消图文投递，未提交到浏览器插件。');
     return;
   }
   if (outcome.kind === 'local-failed') {
     attempt.status = 'failed';
     const message = readableMessage(outcome.error);
-    if (attempt.modalClosed) new Notice(`小红书图文任务：${message}`, 10000);
+    if (staleOrClosed) new Notice(`小红书图文任务：${message}`, 10000);
     else controller?.setFailed?.(message);
     return;
   }
@@ -300,18 +300,30 @@ async sendCardImageNote(values = {}, context, pageIds, controller, attempt) {
       ? await this.getWechatsyncTaskSnapshot(bridge, outcome.syncId)
       : null;
     if (state.cardPublishAttempt === attempt) this.closeCardPublishModal();
+    if (staleOrClosed) {
+      new Notice('小红书图文任务已交给浏览器插件，请在浏览器插件任务窗口查看结果。', 10000);
+      return;
+    }
     this.showWechatsyncEnqueueAcceptedModal({
       syncId: outcome.syncId,
       title: outcome.title,
       platforms: ['xiaohongshu'],
       task: taskSnapshot,
       quotaResult: outcome.result,
+      publishFormat: 'image_note',
     });
     return;
   }
   if (outcome.kind === 'rejected') {
     attempt.status = 'rejected';
     if (state.cardPublishAttempt === attempt) this.closeCardPublishModal();
+    if (staleOrClosed) {
+      const reason = typeof outcome.result?.message === 'string' && outcome.result.message.trim()
+        ? outcome.result.message.trim()
+        : '免费版今日平台额度不足，未投递小红书图文任务。';
+      new Notice(reason, 10000);
+      return;
+    }
     this.showMultiPlatformQuotaBlockedModal({
       quotaResult: outcome.result,
       requestedPlatformIds: ['xiaohongshu'],
@@ -323,6 +335,7 @@ async sendCardImageNote(values = {}, context, pageIds, controller, attempt) {
   const message = readableMessage(error);
   if (state.cardPublishAttempt === attempt) this.closeCardPublishModal();
   new Notice(`发送到浏览器插件失败：${message}`, 10000);
+  if (staleOrClosed) return;
   this.showMultiPlatformSyncResultModal({
     requestedPlatformIds: ['xiaohongshu'],
     fatalError: error,
@@ -558,6 +571,7 @@ async startCardPublish(values = {}, controller = null, frozenContext = null) {
   activeAttempt.layoutKey = context.layoutKey;
   activeAttempt.uncertainKey = getUncertainKey(context);
   activeAttempt.modalClosed = false;
+  activeAttempt.target = 'wechat';
   activeAttempt.settling = true;
 
   const abortController = new AbortController();
@@ -717,10 +731,16 @@ handleCardPublishModalClose(attempt) {
     new Notice('草稿创建请求已发出，关闭弹窗不代表取消。请先到公众号草稿箱确认，避免重复创建。', 12000);
     return;
   }
+  if (attempt.status === 'enqueuing') {
+    new Notice('小红书图文任务正在发送，关闭弹窗不代表取消。请稍后在浏览器插件任务或小红书草稿箱查看结果。', 12000);
+    return;
+  }
   if (RUNNING_STATES.has(attempt.status)) {
     attempt.abortController?.abort?.();
     attempt.status = 'canceled';
-    new Notice('已取消本次卡片发布，不会创建草稿');
+    new Notice(attempt.target === 'xiaohongshu'
+      ? '已取消本次小红书图文投递，未发送到浏览器插件'
+      : '已取消本次卡片发布，不会创建草稿');
   }
 }
 ,

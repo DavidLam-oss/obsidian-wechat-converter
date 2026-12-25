@@ -9090,6 +9090,30 @@ div.modal.wechat-sync-shell-mobile div.modal-content.wechat-sync-modal-mobile {
   font-size: 12px;
   font-weight: 500;
 }
+
+.wechat-multiplatform-x-mode {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 10px;
+  padding: 8px 10px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 8px;
+  background: var(--background-secondary);
+  color: var(--text-normal);
+  font-size: 12px;
+  font-weight: 550;
+}
+
+.wechat-multiplatform-x-mode[hidden] {
+  display: none;
+}
+
+.wechat-multiplatform-x-mode .wechat-x-publish-mode {
+  min-width: 140px;
+  font-size: 12px;
+}
 /*
  * 多平台发布顶部栏、移动端提示、空状态与管理平台入口。
  * 独立 fragment，避免继续扩大已冻结的 multi-platform.css。

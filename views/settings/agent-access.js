@@ -48,23 +48,52 @@ const renderWechatDraftAccess = (tab, containerEl) => {
 /** @param {AppleStyleSettingTabContract} tab @param {HTMLElement} containerEl */
 export const renderAgentAccess = (tab, containerEl) => {
   renderWechatDraftAccess(tab, containerEl);
-  for (const [key, label, description] of [
+  const { wechatAccounts: accounts = [], defaultAccountId: defaultId, agentDraftAccountId, agentDraftAppId, agentDraftPending } = tab.plugin.settings;
+  const defaultAccount = accounts.find(item => item.id && item.id === defaultId && item.appId?.trim());
+  const wechatDraftAuthorized = Boolean(defaultAccount && agentDraftAccountId === defaultId && agentDraftAppId === defaultAccount.appId);
+  for (const [key, label, baseDescription] of [
     ['agentBrowserEnabled', '允许本机 CLI 使用浏览器插件', '查询平台和任务，投递文章或小红书卡片。X 长文仅存草稿，Thread 需手动发送。'],
     ['agentImagesEnabled', '允许本机 CLI 新建微信图片草稿', '允许生成卡片或使用笔记贴图，需同时授权默认公众号。'],
     ['agentFeishuEnabled', '允许本机 CLI 新建飞书文档', '使用当前飞书应用和文件夹，仅新建，不覆盖已有文档。'],
   ]) {
     const enabled = tab.plugin.settings[key] === true;
+    const description = key === 'agentImagesEnabled' && !wechatDraftAuthorized
+      ? `${baseDescription}（当前未生效：请先开启上方「允许本机 CLI 新建微信草稿」）`
+      : baseDescription;
     new Setting(containerEl).setName(label).setDesc(description).addToggle(toggle =>
       toggle.setValue(enabled).onChange(async value => {
         toggle.setDisabled(true);
         try {
           const saved = await tab.plugin.saveSettings({ ...tab.plugin.settings, [key]: value });
           if (!saved?.success) toggle.setValue(enabled);
+          else if (key === 'agentImagesEnabled' && value && !wechatDraftAuthorized) {
+            new Notice('已保存开关；需同时开启上方微信草稿授权并选择默认公众号后才会生效。', 6000);
+          }
         } catch {
           toggle.setValue(enabled);
           new Notice('保存本机命令授权失败');
         } finally {
           toggle.setDisabled(false);
+        }
+      }));
+  }
+  if (agentDraftPending) {
+    new Setting(containerEl).setName('上次微信草稿结果待核对')
+      .setDesc('请先检查微信公众号草稿箱，确认是否已创建草稿。解除阻止不会重新提交。')
+      .addButton(button => button.setButtonText('我已核对，解除阻止').onClick(async () => {
+        if (agentDraftPending !== tab.plugin.settings.agentDraftPending) {
+          tab.renderSettingsContent();
+          return;
+        }
+        button.setDisabled(true);
+        try {
+          const saved = await tab.plugin.saveSettings({ ...tab.plugin.settings, agentDraftPending: null });
+          if (saved?.success) tab.renderSettingsContent();
+          else new Notice('解除阻止失败');
+        } catch {
+          new Notice('解除阻止失败');
+        } finally {
+          button.setDisabled(false);
         }
       }));
   }

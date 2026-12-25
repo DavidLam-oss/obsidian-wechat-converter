@@ -70,7 +70,6 @@ import {
   getCardThemeDefaultTypography,
   normalizeCardLayoutSettings,
 } from '../../services/card-settings-model.js';
-import { hasCustomCoverTextOffset } from '../../services/card-cover-model.js';
 import {
   CLASSIC_CARD_THEME_IDS,
   MOOD_PALETTE_THEME_IDS,
@@ -81,7 +80,10 @@ import {
   renderCardCoverValues,
   renderCardCoverGroupEcho,
 } from './card-cover-settings.js';
-import { rememberNoteCoverState } from '../../services/card-ai-image-storage.js';
+import {
+  persistNoteCoverState,
+  rememberNoteCoverState,
+} from '../../services/card-ai-image-storage.js';
 import { writeClipboardText } from '../shared/clipboard.js';
 
 /**
@@ -602,11 +604,10 @@ applyCardCoverField(key, value) {
     session.getSourcePath?.() || (/** @type {any} */ (this)).cardPreviewPendingInput?.sourcePathKey || '',
   );
   if (sourceKey && typeof session.getCoverFields === 'function') {
-    const fields = session.getCoverFields();
-    const shouldCache = Boolean(fields?.coverImage)
-      || hasCustomCoverTextOffset(fields?.titleOffset)
-      || hasCustomCoverTextOffset(fields?.excerptOffset);
-    rememberNoteCoverState(this, sourceKey, shouldCache ? fields : null);
+    persistNoteCoverState(this, sourceKey, session.getCoverFields(), {
+      editedTitle: key === 'title',
+      editedExcerpt: key === 'excerpt',
+    });
   }
   this.renderCardSettingsValues();
   if (result.changed) void this.renderCardPreview();
