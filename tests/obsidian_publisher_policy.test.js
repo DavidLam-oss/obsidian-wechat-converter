@@ -31,7 +31,9 @@ import {
   checkExtensionPolicyGate,
   checkObsidianPluginPolicyGate,
   getEffectiveObsidianPublisherPolicy,
+  isEdgeReviewPending,
   isVersionLessThan,
+  readCachedObsidianPublisherPolicy,
   verifyPolicyPayload,
 } from '../services/obsidian-publisher-policy.js';
 import { generateKeyPairSync, sign } from 'crypto';
@@ -141,5 +143,47 @@ describe('obsidian publisher remote policy', () => {
       allowed: false,
       reason: 'EXTENSION_REMOTE_POLICY_UNSUPPORTED',
     }));
+  });
+
+  it('reads only validly signed cached policy payloads', () => {
+    const signed = createSignedPolicy({ edgePendingExtensionVersion: '0.4.1' });
+    const plugin = {
+      settings: {
+        multiPlatformSync: {
+          policyCache: {
+            payload: signed.payload,
+            signature: signed.signature,
+            cachedAt: Math.floor(Date.now() / 1000),
+          },
+        },
+      },
+    };
+
+    expect(readCachedObsidianPublisherPolicy(plugin, signed.publicKeyB64Url)).toEqual(
+      expect.objectContaining({ edgePendingExtensionVersion: '0.4.1' }),
+    );
+    expect(readCachedObsidianPublisherPolicy({
+      settings: {
+        multiPlatformSync: {
+          policyCache: {
+            payload: { ...signed.payload, edgePendingExtensionVersion: '9.9.9' },
+            signature: signed.signature,
+            cachedAt: Math.floor(Date.now() / 1000),
+          },
+        },
+      },
+    }, signed.publicKeyB64Url)).toBeNull();
+    expect(readCachedObsidianPublisherPolicy({ settings: {} }, signed.publicKeyB64Url)).toBeNull();
+  });
+
+  it('detects Edge review pending only for Edge extensions older than edgePendingExtensionVersion', () => {
+    const policy = { edgePendingExtensionVersion: '0.4.1' };
+
+    expect(isEdgeReviewPending(policy, { browserName: 'edge', version: '0.4.0' })).toBe(true);
+    expect(isEdgeReviewPending(policy, { browserName: 'Edge', version: '0.3.9' })).toBe(true);
+    expect(isEdgeReviewPending(policy, { browserName: 'edge', version: '0.4.1' })).toBe(false);
+    expect(isEdgeReviewPending(policy, { browserName: 'edge', version: '0.4.2' })).toBe(false);
+    expect(isEdgeReviewPending(policy, { browserName: 'chrome', version: '0.4.0' })).toBe(false);
+    expect(isEdgeReviewPending({}, { browserName: 'edge', version: '0.4.0' })).toBe(false);
   });
 });

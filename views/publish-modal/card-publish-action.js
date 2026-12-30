@@ -39,9 +39,15 @@ import {
   Notice,
   WechatAPI,
   createObsidianModal,
+  getObsidianRequestUrl,
   isMobileClient,
   toReadableError,
 } from '../apple-style-view-shared.js';
+import {
+  getEffectiveObsidianPublisherPolicy,
+  isEdgeReviewPending,
+  readCachedObsidianPublisherPolicy,
+} from '../../services/obsidian-publisher-policy.js';
 import {
   buildCardPublishDefaults,
   validateCardPublishInput,
@@ -56,6 +62,7 @@ import {
   CARD_IMAGE_NOTE_MAX_TRANSPORT_BYTES,
   createCardImageNoteAssets,
   encodeCardImageNoteImage,
+  formatCardImageNoteHint,
   getCardImageNoteTransportBytes,
   getCardImageNoteThemeId,
   validateCardImageNoteInput,
@@ -128,6 +135,22 @@ isCardImageNoteSupported() {
     && client?.capabilities?.xiaohongshuImageNote === true;
 },
 
+/** @param {{ forRetry?: boolean }} [options] @returns {string} */
+getCardImageNoteHint(options = {}) {
+  const forRetry = options?.forRetry === true;
+  if (isMobileClient(this.app)) return formatCardImageNoteHint({ mobile: true, forRetry });
+  const settings = normalizeMultiPlatformSyncSettings(this.plugin?.settings?.multiPlatformSync);
+  const client = this.plugin?.getWechatSyncBridgeService?.()?.getActiveClientDescriptor?.();
+  const policy = readCachedObsidianPublisherPolicy(this.plugin);
+  return formatCardImageNoteHint({
+    forRetry,
+    enabled: settings.enabled === true,
+    client,
+    edgeReviewPending: isEdgeReviewPending(policy, client),
+    edgePendingVersion: typeof policy?.edgePendingExtensionVersion === 'string' ? policy.edgePendingExtensionVersion : '',
+  });
+},
+
 async sendCardImageNote(values = {}, context, pageIds, controller, attempt) {
   if (isMobileClient(this.app)) {
     const message = '移动端无法连接配套浏览器插件。请在电脑端 Obsidian 和浏览器中使用小红书图文发布。';
@@ -143,7 +166,7 @@ async sendCardImageNote(values = {}, context, pageIds, controller, attempt) {
     return;
   }
   if (!this.isCardImageNoteSupported()) {
-    controller?.setFailed?.('当前配套浏览器插件版本不支持小红书图文消息，请升级到最新版本后重试。');
+    controller?.setFailed?.(this.getCardImageNoteHint({ forRetry: true }) || '当前配套浏览器插件版本不支持小红书图文消息，请升级到最新版本后重试。');
     return;
   }
   const startingClient = bridge.getActiveClientDescriptor?.();
@@ -424,6 +447,23 @@ showCardPublishModal(options = {}) {
     this.handleCardPublishModalClose(attempt);
   };
   if (!options.modal) modal.open();
+  if (!isMobileClient(this.app) && !this.isCardImageNoteSupported()) {
+    const activeClient = this.plugin?.getWechatSyncBridgeService?.()?.getActiveClientDescriptor?.();
+    const requestUrl = this.plugin?.obsidianApi?.requestUrl || getObsidianRequestUrl();
+    if (String(activeClient?.browserName || '').trim().toLowerCase() === 'edge'
+      && typeof requestUrl === 'function') {
+      const requestUrlCompat = /** @type {(options: Record<string, unknown>) => Promise<unknown>} */ (/** @type {unknown} */ (requestUrl));
+      void getEffectiveObsidianPublisherPolicy(this.plugin, { requestUrl: requestUrlCompat })
+        .then((result) => {
+          if (result.source === 'network' && state.cardPublishAttempt === attempt && !attempt.modalClosed) {
+            controller.refreshTargetHint?.();
+          }
+        })
+        .catch(() => {
+          // 策略刷新失败时保留已有提示文案。
+        });
+    }
+  }
   return controller;
 }
 ,
@@ -493,7 +533,7 @@ async startCardPublish(values = {}, controller = null, frozenContext = null) {
       return;
     }
     if (!this.isCardImageNoteSupported()) {
-      controller?.setFailed?.('当前配套浏览器插件版本不支持小红书图文消息，请升级到最新版本后重试。');
+      controller?.setFailed?.(this.getCardImageNoteHint({ forRetry: true }) || '当前配套浏览器插件版本不支持小红书图文消息，请升级到最新版本后重试。');
       return;
     }
     const allPageIds = Array.isArray(context.allPageIds) ? context.allPageIds.map(String) : [];

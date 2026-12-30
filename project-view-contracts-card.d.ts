@@ -31,7 +31,10 @@
 
 type CardViewSession = import('./services/card-session.js').CardNoteSessionLike;
 type CardExporterFactory = typeof import('./services/card-exporter.js').createCardExporter;
-type CardPublishController = ReturnType<typeof import('./views/publish-modal/card-publish-content.js').renderCardPublishContent>;
+type CardPublishController = Omit<
+    ReturnType<typeof import('./views/publish-modal/card-publish-content.js').renderCardPublishContent>,
+    'refreshTargetHint'
+> & { refreshTargetHint?: () => void };
 type CardPublishContext = Record<string, unknown> & {
     markdown: string; sourcePath: string; sourcePathKey: string; layoutKey: string;
     allPageIds: string[]; pageCount: number; hasCover: boolean;
@@ -290,6 +293,8 @@ interface AppleStyleViewContract {
     sendCardImageNote(values: Record<string, unknown>, context: Record<string, unknown>, pageIds: string[], controller: CardPublishController | null, attempt: Record<string, unknown> & {abortController?: AbortController | null}): Promise<void>;
     /** 当前 WebSocket 主连接是否声明支持图文草稿 */
     isCardImageNoteSupported(): boolean;
+    /** 当前小红书图文不可用时的提示文案；支持时返回空字符串 */
+    getCardImageNoteHint(options?: { forRetry?: boolean }): string;
     /** 卡片发布：关闭专用弹窗（关闭语义由 handleCardPublishModalClose 判断） */
     closeCardPublishModal(): void;
     /** 卡片发布：关闭时的取消/uncertain 分流 */

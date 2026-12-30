@@ -396,6 +396,7 @@ type CardPublishActionMethodsContract = Pick<
     | 'encodeCardImageNotePage'
     | 'sendCardImageNote'
     | 'isCardImageNoteSupported'
+    | 'getCardImageNoteHint'
     | 'closeCardPublishModal'
     | 'handleCardPublishModalClose'
     | 'assertCardPublishLayoutCurrent'

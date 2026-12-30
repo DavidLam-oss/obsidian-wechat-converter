@@ -9,7 +9,7 @@
 
 ## 输出
 
-输出 `canonicalizePolicyPayload`、`verifyPolicyPayload`、`normalizePolicyQuota`、`isPolicyPayload`、`getObsidianPluginVersion`、`getDailyPlatformQuotaLimit`、`compareSemverLike`、`isVersionLessThan`、`checkObsidianPluginPolicyGate`、`checkExtensionPolicyGate`，供项目内其他模块复用。
+输出 `canonicalizePolicyPayload`、`verifyPolicyPayload`、`normalizePolicyQuota`、`isPolicyPayload`、`getObsidianPluginVersion`、`readCachedObsidianPublisherPolicy`、`getEffectiveObsidianPublisherPolicy`、`getDailyPlatformQuotaLimit`、`compareSemverLike`、`isVersionLessThan`、`isEdgeReviewPending`、`checkObsidianPluginPolicyGate`、`checkExtensionPolicyGate`，供项目内其他模块复用。
 
 ## 定位
 
@@ -246,6 +246,16 @@ function readPolicyCache(plugin, publicKey = FALLBACK_LICENSE_PUBLIC_KEY) {
   return cache;
 }
 
+/**
+ * 同步读取已通过签名校验的本地缓存策略 payload；缺失或验签失败时返回 null。
+ * @param {unknown} plugin
+ * @param {string} [publicKey]
+ * @returns {Record<string, unknown> | null}
+ */
+export function readCachedObsidianPublisherPolicy(plugin, publicKey = FALLBACK_LICENSE_PUBLIC_KEY) {
+  return readPolicyCache(plugin, publicKey)?.payload ?? null;
+}
+
 /** @param {unknown} plugin @param {unknown} payload @param {string} signature @returns {Promise<PolicyCacheLike>} */
 async function writePolicyCache(plugin, payload, signature) {
   const pluginRecord = toRecord(plugin);
@@ -471,6 +481,20 @@ export function isVersionLessThan(current, minimum) {
   if (!minimum) return false;
   const compared = compareSemverLike(current, minimum);
   return compared === null ? null : compared < 0;
+}
+
+/**
+ * 判断当前连接的浏览器扩展是否正处于远端声明的 Edge 商店审核等待窗口。
+ * @param {unknown} policy
+ * @param {unknown} client
+ * @returns {boolean}
+ */
+export function isEdgeReviewPending(policy, client) {
+  const pendingVersion = toText(toRecord(policy).edgePendingExtensionVersion).trim();
+  if (!pendingVersion) return false;
+  const clientRecord = toRecord(client);
+  if (toText(clientRecord.browserName).trim().toLowerCase() !== 'edge') return false;
+  return isVersionLessThan(toText(clientRecord.version), pendingVersion) === true;
 }
 
 /**

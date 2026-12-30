@@ -241,3 +241,40 @@ export function getCardImageNoteTransportBytes(assets, metadata = {}) {
   if (typeof TextEncoder === 'function') return new TextEncoder().encode(text).length;
   return unescape(encodeURIComponent(text)).length;
 }
+
+/**
+ * 格式化小红书图文不可用时的面向用户提示文案；支持时返回空字符串。
+ * @param {{
+ *   mobile?: boolean,
+ *   forRetry?: boolean,
+ *   enabled?: boolean,
+ *   client?: Record<string, unknown> | null,
+ *   edgeReviewPending?: boolean,
+ *   edgePendingVersion?: string,
+ * }} [options]
+ * @returns {string}
+ */
+export function formatCardImageNoteHint(options = {}) {
+  const forRetry = options.forRetry === true;
+  if (options.mobile === true) {
+    return forRetry
+      ? '移动端无法连接配套浏览器插件。请在电脑端 Obsidian 和浏览器中使用小红书图文发布。'
+      : '移动端无法连接配套浏览器插件。请在电脑端 Obsidian 与浏览器中使用小红书图文发布。微信公众号图片草稿和本地导出仍可使用。';
+  }
+  const client = options.client;
+  if (options.enabled !== true || !client || client.status === 'disconnected') {
+    return '尚未连接配套浏览器插件。请先在设置中开启“多平台同步”并确认浏览器扩展已连接。';
+  }
+  const capabilities = client.capabilities && typeof client.capabilities === 'object'
+    ? /** @type {Record<string, unknown>} */ (client.capabilities)
+    : null;
+  if (capabilities?.xiaohongshuImageNote === true) return '';
+  if (options.edgeReviewPending === true) {
+    const rawVersion = typeof options.edgePendingVersion === 'string' ? options.edgePendingVersion.trim() : '';
+    const versionLabel = rawVersion ? ` v${rawVersion.replace(/^v/i, '')}` : '';
+    return `当前 Edge 浏览器扩展版本不支持小红书图文消息。新版本${versionLabel}正在 Edge 商店审核中，通过后会自动更新；请等待更新，暂勿切换其他渠道以免丢失本地记录。`;
+  }
+  return forRetry
+    ? '当前配套浏览器插件版本不支持小红书图文消息，请升级到最新版本后重试。'
+    : '当前配套浏览器插件版本不支持小红书图文消息，请升级到最新版本。';
+}

@@ -1,4 +1,5 @@
 import { EventEmitter } from 'node:events';
+import { createRequire } from 'node:module';
 import { getTestHost } from './helpers/obsidian-host.js';
 import { describe, expect, it, vi } from 'vitest';
 import { loadInputModule } from './helpers/input-module.cjs';
@@ -198,6 +199,126 @@ describe('card image-note request', () => {
     expect(modal.contentEl.querySelector('.icard-publish-target-hint-icon')).toBeTruthy();
     expect(control(modal.contentEl, '.icard-publish-target-hint', HTMLDivElement).hidden).toBe(false);
     expect(control(modal.contentEl, '.icard-publish-create', HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it('distinguishes disconnected bridge, Edge store review pending, and normal upgrade hints', async () => {
+    const obsidian = installCardModal();
+    const { AppleStyleView } = loadInputModule();
+    const cjsCrypto = createRequire(import.meta.url)('crypto');
+    const verifySpy = vi.spyOn(cjsCrypto, 'verify').mockReturnValue(true);
+    try {
+      const pendingPayload = {
+        productId: 'obsidian-publisher',
+        policyVersion: 2,
+        issuedAt: new Date(Date.now() - 1000).toISOString(),
+        expiresAt: new Date(Date.now() - 500).toISOString(),
+        quota: { mode: 'daily_platform_count', freeLimit: 3 },
+        forceUpgradeExtension: false,
+        forceUpgradeObsidianPlugin: false,
+        proUpgradeUrl: 'https://xiaoweibox.top/obsidian-publisher/pro',
+        edgePendingExtensionVersion: '0.4.1',
+      };
+      const refreshedPayload = {
+        ...pendingPayload,
+        policyVersion: 3,
+        expiresAt: new Date(Date.now() + 60_000).toISOString(),
+      };
+      const validLengthSig = Buffer.alloc(64, 1).toString('base64url');
+      const requestUrl = vi.fn(async () => ({
+        status: 200,
+        json: { payload: refreshedPayload, signature: validLengthSig },
+        text: JSON.stringify({ payload: refreshedPayload, signature: validLengthSig }),
+        headers: {},
+      }));
+      const view = new AppleStyleView({ view: null }, {
+        obsidianApi: /** @type {any} */ ({ requestUrl }),
+        settings: {
+          wechatAccounts: [], defaultAccountId: '', multiPlatformSync: {
+            enabled: false,
+            connection: { status: 'disconnected', capabilities: {} },
+          },
+        },
+        saveSettings: vi.fn(async () => ({ success: true })),
+      });
+      view.app = { isMobile: false };
+      obsidian.Platform = { isMobile: false };
+      view.containerEl = createObsidianLikeElement();
+      view.previewMode = 'card';
+      view.cardPreviewPendingInput = { markdown: '# Title\n\nDescription', sourcePath: 'a.md', sourcePathKey: 'a.md' };
+      const session = view.getCardSessions().getSession('a.md');
+      view.cardPreviewOutcome = { ok: true, layoutKey: session.currentLayoutKey(), pages: [createObsidianLikeElement()], coverPage: null };
+
+      // 1. Disconnected / disabled multi-platform sync
+      view.plugin.getWechatSyncBridgeService = () => ({ getActiveClientDescriptor: () => null });
+      expect(view.getCardImageNoteHint()).toContain('尚未连接配套浏览器插件');
+
+      // 2. Edge client older than edgePendingExtensionVersion (stale cache triggers refresh)
+      view.plugin.settings.multiPlatformSync = {
+        enabled: true,
+        policyCache: {
+          payload: pendingPayload,
+          signature: validLengthSig,
+          cachedAt: Math.floor(Date.now() / 1000) - 90_000,
+        },
+      };
+      view.plugin.getWechatSyncBridgeService = () => ({
+        getActiveClientDescriptor: () => ({
+          status: 'connected',
+          browserName: 'edge',
+          version: '0.4.0',
+          capabilities: { xiaohongshuImageNote: false },
+        }),
+      });
+      const controller = view.showCardPublishModal({ target: 'xiaohongshu' });
+      expect(controller).toBeTruthy();
+      expect(view.cardPublishModal.contentEl.querySelector('.icard-publish-target-hint-text').textContent)
+        .toContain('v0.4.1正在 Edge 商店审核中');
+
+      // Async refresh fires because cache expired; wait a microtask turn
+      await vi.waitFor(() => {
+        expect(requestUrl).toHaveBeenCalledTimes(1);
+        expect(view.plugin.saveSettings).toHaveBeenCalled();
+      });
+
+      // 3. Once Edge version catches up, fallback to normal upgrade message (not review pending)
+      view.plugin.getWechatSyncBridgeService = () => ({
+        getActiveClientDescriptor: () => ({
+          status: 'connected',
+          browserName: 'edge',
+          version: '0.4.1',
+          capabilities: { xiaohongshuImageNote: false },
+        }),
+      });
+      /** @type {any} */ (controller)?.refreshTargetHint?.();
+      expect(view.cardPublishModal.contentEl.querySelector('.icard-publish-target-hint-text').textContent)
+        .toBe('当前配套浏览器插件版本不支持小红书图文消息，请升级到最新版本。');
+      expect(view.getCardImageNoteHint({ forRetry: true }))
+        .toBe('当前配套浏览器插件版本不支持小红书图文消息，请升级到最新版本后重试。');
+
+      // 4. Refreshing from network updates an initially non-pending Edge modal hint immediately
+      view.plugin.settings.multiPlatformSync = {
+        enabled: true,
+        policyCache: null,
+      };
+      view.plugin.getWechatSyncBridgeService = () => ({
+        getActiveClientDescriptor: () => ({
+          status: 'connected',
+          browserName: 'edge',
+          version: '0.4.0',
+          capabilities: { xiaohongshuImageNote: false },
+        }),
+      });
+      const controller2 = view.showCardPublishModal({ target: 'xiaohongshu' });
+      expect(controller2).toBeTruthy();
+      expect(view.cardPublishModal.contentEl.querySelector('.icard-publish-target-hint-text').textContent)
+        .toBe('当前配套浏览器插件版本不支持小红书图文消息，请升级到最新版本。');
+      await vi.waitFor(() => {
+        expect(view.cardPublishModal.contentEl.querySelector('.icard-publish-target-hint-text').textContent)
+          .toContain('Edge 商店审核中');
+      });
+    } finally {
+      verifySpy.mockRestore();
+    }
   });
 
   it('keeps the WeChat account selector under its tab and preserves the selected account after switching', () => {

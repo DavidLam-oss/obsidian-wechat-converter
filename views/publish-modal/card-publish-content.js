@@ -173,6 +173,20 @@ export function renderCardPublishContent(view, options) {
   applyIcon(targetHintIcon, 'alert-triangle');
   const targetHintText = targetHint.createSpan({ cls: 'icard-publish-target-hint-text' });
   const accountSection = body.createDiv({ cls: 'icard-publish-section icard-publish-account' });
+  const updateTargetHint = () => {
+    const imageNoteSupported = isImageNoteSupported();
+    const hintText = publishTarget === 'xiaohongshu'
+      ? imageNoteSupported
+        ? ''
+        : typeof view.getCardImageNoteHint === 'function'
+          ? view.getCardImageNoteHint()
+          : mobileClient
+            ? '移动端无法连接配套浏览器插件。请在电脑端 Obsidian 与浏览器中使用小红书图文发布。微信公众号图片草稿和本地导出仍可使用。'
+            : '当前配套浏览器插件版本不支持小红书图文消息，请升级到最新版本。'
+      : '';
+    targetHintText.textContent = hintText;
+    targetHint.hidden = !hintText;
+  };
   const renderTarget = () => {
     accountSection.hidden = publishTarget !== 'wechat';
     for (const tab of [wechatTab, xhsTab]) {
@@ -183,16 +197,7 @@ export function renderCardPublishContent(view, options) {
     titleLimit.textContent = `/${maxTitle()}`;
     descLimit.textContent = `/${maxDesc()}`;
     renderPages();
-    const imageNoteSupported = isImageNoteSupported();
-    const hintText = publishTarget === 'xiaohongshu'
-      ? mobileClient
-        ? '移动端无法连接配套浏览器插件。请在电脑端 Obsidian 与浏览器中使用小红书图文发布。微信公众号图片草稿和本地导出仍可使用。'
-        : imageNoteSupported
-          ? ''
-          : '当前配套浏览器插件版本不支持小红书图文消息，请升级到最新版本。'
-      : '';
-    targetHintText.textContent = hintText;
-    targetHint.hidden = !hintText;
+    updateTargetHint();
     const showUncertain = uncertainByTarget[publishTarget] === true && !isBusy();
     uncertainBox.classList.toggle('is-visible', showUncertain);
     uncertainCheck.checked = uncertainConfirmedByTarget[publishTarget] === true;
@@ -677,6 +682,7 @@ export function renderCardPublishContent(view, options) {
     setCanceled,
     isBusy,
     getState: () => state,
+    refreshTargetHint: updateTargetHint,
   };
 
   cancelBtn.addEventListener('click', () => {
