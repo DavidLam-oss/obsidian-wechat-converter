@@ -4,7 +4,7 @@
 
 **让技术写作回归优雅与纯粹。长文排版 · 知识卡片 · 多平台同步，为创作者打造的全能发布助手。**
 
-一款专为 Obsidian 打造的多合一排版与全平台发布增强插件。不仅解决了 Obsidian 到微信公众号文章与飞书云文档排版的“最后一公里”，更重磅推出了**多页图文卡片导出（Card Mode）**，支持卡片一键进微信公众号图片消息草稿箱，并支持通过浏览器插件一键分发到知乎、掘金、小红书、CSDN 等平台。让您专注于内容创作，告别繁琐的格式调试与多端搬运。
+一款专为 Obsidian 打造的多合一排版与全平台发布增强插件。不仅解决了 Obsidian 到微信公众号文章与飞书云文档排版的“最后一公里”，更推出了**多页图文卡片导出（Card Mode）**，支持卡片一键投递至**微信公众号图片消息草稿箱**与**小红书图文草稿**，并通过浏览器插件一键分发到知乎、掘金、X、CSDN 等平台。让您专注于内容创作，告别繁琐的格式调试与多端搬运。
 
 ![Version](https://img.shields.io/badge/version-2.14.0-blue)
 ![Obsidian](https://img.shields.io/badge/Obsidian-1.4.0+-purple)
@@ -33,7 +33,7 @@ Obsidian 笔记 ──────┼─ 🎴 知识卡片模式 ──► 多�
 | 模式 | 适用场景 | 核心亮点 |
 | :--- | :--- | :--- |
 | **📱 长文排版模式** | 微信公众号技术长文、深度报道、教程指南 | 毫秒级双模仿真预览、宿主 MathJax CHTML 公式预览与 PNG 抗清洗、Mermaid 原生转图、Mac 风格代码块、一键直连微信草稿箱 |
-| **🎴 知识卡片模式** *(✨重磅)* | 公众号图片消息、小红书图文笔记、朋友圈九宫格、即刻动态、知识卡片 | 6 套高颜值预设主题、3 种社交比例（3:4 / 3:5 / 9:16）、封面独立选图（AI 生图 / Unsplash / 本地配图）、离屏高清无损批量切图导出、一键创建公众号图片消息草稿 |
+| **🎴 知识卡片模式** *(✨重磅)* | 公众号图片消息、小红书图文笔记、朋友圈九宫格、即刻动态、知识卡片 | 6 套预设主题、3 种社交比例（3:4 / 3:5 / 9:16）、封面自由拖拽排版与独立选图、离屏高清导出、一键投递公众号图片消息与小红书图文草稿 |
 | **🚀 多平台分发** | 团队知识库沉淀、全网内容矩阵分发 | 飞书云文档 OpenAPI 深度同步（覆盖更新不改链接）；结合「Obsidian 发布助手」浏览器插件，免输密码一键推送到全网草稿箱 |
 
 ---
@@ -62,13 +62,14 @@ Obsidian 笔记 ──────┼─ 🎴 知识卡片模式 ──► 多�
 
 #### 🛠️ 灵活的卡片工作台 & 独立选图
 - **排版 Token 定制**：自由调整比例（3:4 小红书首选 / 3:5 舒展版 / 9:16 全屏）、字号、行高、内边距、页码开关与水印文本。
-- **4 式封面预设**：纯文字排版、主题自适应版式、全屏意境大图、纯海报整页铺满。
+- **4 式封面预设与自由排版**：纯文字排版、主题自适应版式、全屏意境大图、纯海报整页铺满；支持封面标题与副标题**拖拽定位、手动换行与居中强调条**，导出与发布所见即所得。
 - **独立选图工作台**：
   - **正文插图自动采纳**：自动提取正文首图，智能避开二维码、赞赏码等功能图片。
   - **Unsplash 图库直搜**：中英文海量高清大图随选随换。
   - **AI 智能生图工作台**：提炼文章核心观点，注入 3D 粘土、未来科技、温暖手绘等多种视觉风格，模拟生成并支持画廊多图对比。
 - **高清离屏切图导出**：基于现代化离屏快照引擎，单张卡片一键复制到系统剪贴板（零磁盘写入），或多页逐页批量导出 PNG，严格安全无外链泄漏。
 - **发到公众号草稿**：把当前卡片排版按页序上传为微信图片消息（`newspic`）草稿，自动带入标题、配文和首图封面；只创建草稿，不执行最终发布。原有「导出卡片」下载入口始终保留。
+- **一键投递小红书图文草稿**：在发布弹窗中切换「小红书」（最多 18 张，自动按预算压成 JPEG），一次性投递至配套浏览器扩展（需电脑端与扩展 `v0.4.0+`；Edge 商店审核中会自动提示等待更新）。
 - **标题与配文自动填充**：卡片标题优先读取 `title`，配文优先 `description`，其次 `excerpt`；发布前均可手动修改。
 
 <table>
@@ -81,6 +82,19 @@ Obsidian 笔记 ──────┼─ 🎴 知识卡片模式 ──► 多�
     <td align="center"><img src="images/card-mode/card_settings_style.webp" height="420" /></td>
     <td align="center"><img src="images/card-mode/card_ai_cover.webp" height="420" /></td>
     <td align="center"><img src="images/card-mode/card_export_dialog.webp" height="420" /></td>
+  </tr>
+</table>
+
+<table>
+  <tr>
+    <th align="center">切换小红书图文发布</th>
+    <th align="center">浏览器扩展任务回执</th>
+    <th align="center">小红书草稿箱实收效果</th>
+  </tr>
+  <tr>
+    <td align="center"><img src="images/card-mode/card_xhs_publish_modal.webp" height="320" /></td>
+    <td align="center"><img src="images/card-mode/card_xhs_extension_tasks.webp" height="320" /></td>
+    <td align="center"><img src="images/card-mode/card_xhs_draft_box.webp" height="320" /></td>
   </tr>
 </table>
 
@@ -100,7 +114,7 @@ Obsidian 笔记 ──────┼─ 🎴 知识卡片模式 ──► 多�
   - **Mermaid 智能栅格化**：导出时自动将图表转为高清 PNG，保留原图配色，避开微信大尺寸 SVG 拦截。
   - **Mac 风格代码块**：精致的三色控制按钮与行号展示，复制到公众号后 1:1 分毫不差。
   - **横向滑动容器**：宽表格自动包裹横向滚动容器；支持 `> [!image-swipe]` 多图横向左右滑动展示。
-- **更轻的安装包**：公式预览不再随插件打包第二套 MathJax 运行时；`main.js` 由约 3.90 MB 降至约 2.20 MB，嵌入依赖快照由约 2.15 MB 降至约 0.43 MB，同时保留公式栅格化与草稿门禁。
+- **更轻的安装包**：公式预览不再随插件打包第二套 MathJax 运行时；`main.js` 由约 3.90 MB 降至约 1.86 MB，嵌入依赖快照由约 2.15 MB 降至约 0.43 MB，同时保留公式栅格化与草稿门禁。
 - **Frontmatter 元数据自动填充**：文章模式打开公众号同步弹窗时，自动读取笔记属性中的 `title`、`excerpt` 与 `cover`，预填文章标题、摘要和封面；同步前仍可手动修改。
   - `cover` 需填写 Vault 内本地图片路径（如 `assets/cover.png`）；缺失或无法解析时回退到正文第一张图。
 - **一键直连微信草稿箱**：
@@ -122,46 +136,6 @@ Obsidian 笔记 ──────┼─ 🎴 知识卡片模式 ──► 多�
 </table>
 
 ---
-
-#### 从本机 Agent 安全投递（实验性）
-
-通过 [Obsidian 官方 CLI](https://help.obsidian.md/cli)，可从指定笔记新建微信公众号草稿或飞书文档，也可交给已配对的浏览器插件准备多平台文章、小红书图文和 X 内容。**命令不会公开发帖、群发、覆盖已有文档或清理笔记资源。** 它不启动 MCP 服务器。各项授权默认关闭，打开后本机能调用 CLI 的程序都可使用，不限某个 Agent。尚未完成真实账号端到端验收。
-
-1. 使用支持 CLI 的新版桌面安装包（官方建议 1.12.7+），在 Obsidian「设置 → 通用」启用命令行界面，完成注册，打开目标仓库并启用此插件。
-2. 在插件「AI/第三方服务 → 本机 CLI 授权」按需开启权限。微信公众号仍在「微信」页配置，授权绑定当前默认公众号，切换后需重新授权；微信卡片/贴图需另开图片授权。浏览器投递需连接浏览器插件并开启浏览器授权；飞书需配置自建应用和目标文件夹后另行授权。全部默认关闭，只在可信本机环境启用。
-3. 替换库名和路径，`vault=` 放在命令前。路径从库根目录开始，包含 `.md`。先用 `status` 查看授权和待核对状态。若有 `pendingTaskId`，请先查询原任务。以下示例每次只选一条预检命令；新的预检会替换上一张票据。
-
-```sh
-obsidian vault="写作库" wechat-converter:status
-obsidian vault="写作库" wechat-converter:platforms
-obsidian vault="写作库" wechat-converter:task id="浏览器任务编号"
-```
-
-**微信文章**：使用 `prepare` 预检，建议在笔记属性 `cover` 填写库内封面图路径，未填写时尝试正文首图。核对公众号和路径，明确同意后再用 `draft` 写入一次。
-
-```sh
-obsidian vault="写作库" wechat-converter:prepare path="文章/示例.md"
-obsidian vault="写作库" wechat-converter:draft path="文章/示例.md" ticket="prepare 返回的编号" confirm
-```
-
-**其他渠道**：使用 `plan` 预检，核对账号、平台、页数和 X 方式，明确同意后用 `sync` 写入一次。两种票据都只在本次会话有效，5 分钟过期。预检不会上传，但可能读取远程图片或刷新平台登录状态。
-
-```sh
-obsidian vault="写作库" wechat-converter:plan path="文章/示例.md" kind=article platforms=zhihu,x xMode=auto
-obsidian vault="写作库" wechat-converter:plan path="文章/示例.md" kind=xiaohongshu pages=1,2,3
-obsidian vault="写作库" wechat-converter:plan path="文章/示例.md" kind=wechat-cards
-obsidian vault="写作库" wechat-converter:plan path="文章/示例.md" kind=wechat-sticker pages=2,1
-obsidian vault="写作库" wechat-converter:plan path="文章/示例.md" kind=feishu
-obsidian vault="写作库" wechat-converter:sync path="文章/示例.md" ticket="plan 返回的编号" confirm
-```
-
-- 浏览器文章仅选择 `platforms` 列出的目标，配额不足整单拒绝。X 默认 `auto`：浏览器插件判断权限，有权限准备长文草稿，否则准备 Thread；无法判断时停止。也可选 `article` 或 `thread`。Thread 必须本人在 X 界面发送。
-- 卡片和贴图使用笔记标题及 `excerpt` 配文。`pages` 从 1 开始，按参数顺序选取，省略则全选。小红书第一张为封面，画面相同的不同页会保留。飞书仅新建，不按标题接管旧文档。
-- 微信返回 `draft_saved`，飞书返回 `document_created`。若 `needsReview: true` 请复核素材；`associationSaved: false` 表示本地关联未确认保存。沿用已配置的微信代理，勿向 Agent 提供密钥。
-
-浏览器返回 `accepted` 只表示已接单。用 `task id="syncId 的值"` 查询；核实所有目标成功后自动解除阻止。`human_loop` 表示等待人工操作。**超时、断线、部分完成或结果不明时，请先核对任务和对应草稿箱或文件夹，禁止重发。** 核实后，可在「AI/第三方服务 → 本机 CLI 授权」解除阻止。
-
-需要 Agent 帮忙时，可将 [wechat-converter 技能目录](skills/wechat-converter/) 安装到所用 Agent 的技能目录，或直接参考 [操作与错误处理](skills/wechat-converter/SKILL.md) 和 [接口选型说明](skills/wechat-converter/references/agent-design.md)。
 
 ### 3. 📄 飞书云文档原生发布
 
@@ -192,6 +166,7 @@ obsidian vault="写作库" wechat-converter:sync path="文章/示例.md" ticket=
 
 - **无感接管平台登录态**：知乎、掘金、CSDN、小红书等平台直接利用浏览器既有会话保存草稿，**Obsidian 不托管 Cookie，不内嵌第三方登录**，安全无忧。
 - **统一发布中心**：在发布弹窗中勾选目标平台后直接投递，任务进度与重试在浏览器助手侧清晰掌控。
+- **X 模式与公式保真**：配合扩展 `v0.4.0+`，支持 X 长文（Articles）/ Thread 模式选择（默认 `auto` 自动识别），以及知乎分发保留 LaTeX 公式源码。
 
 <table>
   <tr>
@@ -213,7 +188,7 @@ obsidian vault="写作库" wechat-converter:sync path="文章/示例.md" ticket=
 1. **唤起插件**：点击 Obsidian 左侧 Ribbon 工具栏的 🪄 图标，或按下 `Cmd/Ctrl + P` 运行 `Open Wechat Converter`。
 2. **选择模式**：
    - 需要发公众号长文：保持在 **「长文排版模式」**，右侧实时预览效果，满意后点击底部的 **[📋 复制到公众号]** 或 **[🚀 一键同步草稿箱]**。
-   - 需要发社交图文：切换到 **「图片卡片模式」**，在右侧面板定制比例、主题与封面，点击 **[导出卡片]** 批量下载，或点击 **[发到公众号草稿]** 创建微信图片消息草稿。两个入口互相独立。
+   - 需要发社交图文：切换到 **「图片卡片模式」**，定制比例、主题与封面，点击 **[导出卡片]** 批量下载，或点击发布在弹窗内切换 **微信公众号 / 小红书** 一键创建草稿。
    - 需要分发多平台：点击 **[发布与分发]**，选择飞书云文档或勾选其他社交平台发送。
 
 ---
@@ -265,8 +240,25 @@ cover: assets/cover.png
 
 - 公式预览改用 Obsidian 宿主 MathJax CHTML，不再随插件打包第二套 MathJax 运行时。
 - 复制、多平台导出与微信草稿同步仍会把公式栅格化为 PNG，保留抗清洗能力和草稿残留门禁。
-- `main.js` 约 3.90 MB → 2.20 MB；`services/generated-embedded-deps.js` 约 2.15 MB → 0.43 MB。
+- `main.js` 约 3.90 MB → 1.86 MB；`services/generated-embedded-deps.js` 约 2.15 MB → 0.43 MB。
 - 代码块、Mermaid、图片、表格等非公式能力不受影响。
+</details>
+
+<details>
+<summary><b>🤖 本机 CLI 与 Agent Skill（实验性）</b></summary>
+
+- 通过 [Obsidian 官方 CLI](https://help.obsidian.md/cli) 触发新建微信公众号草稿、飞书文档、小红书/微信卡片与多平台同步任务；**仅创建草稿，不公开发帖、群发或覆盖已有文档**。
+- 在插件「设置 → AI/第三方服务 → 本机 CLI 授权」按需开启（默认全部关闭），并采用「预检票据 + `confirm`」两步确认：
+
+```sh
+obsidian vault="写作库" wechat-converter:status
+obsidian vault="写作库" wechat-converter:prepare path="文章/示例.md"
+obsidian vault="写作库" wechat-converter:draft path="文章/示例.md" ticket="票据编号" confirm
+obsidian vault="写作库" wechat-converter:plan path="文章/示例.md" kind=xiaohongshu pages=1,2,3
+obsidian vault="写作库" wechat-converter:sync path="文章/示例.md" ticket="票据编号" confirm
+```
+
+- 完整参数、任务查询/恢复与 Agent Skill 安装说明见 [skills/wechat-converter/SKILL.md](skills/wechat-converter/SKILL.md)。
 </details>
 
 <details>
