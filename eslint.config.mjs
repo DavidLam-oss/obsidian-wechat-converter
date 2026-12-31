@@ -477,7 +477,6 @@ export default [
       "tests/**",
       "__mocks__/**",
       "scripts/**",
-      "ai-layout-skill/scripts/**",
       "**/*.mjs",
       "**/*.cjs",
       "**/*.d.ts",
