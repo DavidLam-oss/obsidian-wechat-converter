@@ -146,10 +146,8 @@ const settingsTabShellMethods = {
     const iconWrap = banner.createDiv({ cls: 'apple-settings-github-icon' });
     attachIcon(iconWrap, 'star', 'Star');
 
-    const copy = banner.createDiv({ cls: 'apple-settings-github-copy' });
-    copy.createEl('div', { text: '喜欢这个插件？', cls: 'apple-settings-github-kicker' });
-    copy.createEl('p', {
-      text: '在 GitHub 上点个 Star，可以帮更多 Obsidian 创作者发现它。',
+    banner.createEl('p', {
+      text: '觉得好用？在 GitHub 点个 Star，帮更多创作者发现它。',
       cls: 'apple-settings-github-desc',
     });
 
@@ -179,13 +177,15 @@ const settingsTabShellMethods = {
     const previousScrollTop = Number(containerEl.scrollTop) || 0;
     containerEl.empty();
 
-    // Sticky shell: keep the GitHub banner + tab bar pinned while the
-    // settings body scrolls underneath (containerEl is the scroll container).
+    // Quiet non-sticky Star strip scrolls away with the pane so only the tab
+    // bar remains pinned while users work inside settings.
+    this.renderGitHubStarBanner(containerEl);
+
+    // Sticky shell: keep the tab bar (and safe-mode banner if active) pinned
+    // while the settings body scrolls underneath.
     const stickyHeader = containerEl.createDiv({ cls: 'apple-settings-sticky-header' });
     applyStickyHeaderChrome(containerEl, stickyHeader);
     scheduleStickyHeaderChromeSync(containerEl, stickyHeader);
-
-    this.renderGitHubStarBanner(stickyHeader);
 
     if (this.plugin?._settingsSafeMode) {
       const safeBanner = stickyHeader.createDiv({ cls: 'owc-settings-safe-mode-banner' });

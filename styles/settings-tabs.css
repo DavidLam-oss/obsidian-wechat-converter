@@ -61,71 +61,58 @@
 }
 
 .apple-settings-github-banner {
+  position: relative;
+  z-index: 11;
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
-  gap: 12px;
+  gap: 8px;
   align-items: center;
   width: 100%;
-  padding: 12px 14px;
-  margin: 2px 0 16px;
-  border: none;
-  border-radius: 18px;
-  background:
-    radial-gradient(circle at top left, color-mix(in srgb, #f6c343 18%, transparent), transparent 40%),
-    linear-gradient(135deg, color-mix(in srgb, var(--background-primary) 92%, var(--background-secondary)), var(--background-secondary));
-  box-shadow: 0 8px 22px color-mix(in srgb, var(--background-modifier-box-shadow) 14%, transparent);
+  padding: 7px 12px;
+  margin: -22px 0 12px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 8px;
+  background: var(--background-secondary);
 }
 
 .apple-settings-github-icon {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 34px;
-  height: 34px;
-  border-radius: 12px;
-  background: color-mix(in srgb, #f6c343 18%, var(--background-primary));
-  color: #b77900;
+  width: 16px;
+  height: 16px;
+  color: var(--text-muted);
 }
 
 .apple-settings-github-icon svg {
-  width: 18px;
-  height: 18px;
-}
-
-.apple-settings-github-copy {
-  min-width: 0;
-}
-
-.apple-settings-github-kicker {
-  color: var(--text-normal);
-  font-size: 13px;
-  font-weight: 720;
-  line-height: 1.25;
+  width: 14px;
+  height: 14px;
 }
 
 .apple-settings-github-desc {
-  margin: 3px 0 0;
+  min-width: 0;
+  margin: 0;
   color: var(--text-muted);
   font-size: 12px;
-  line-height: 1.45;
+  line-height: 1.4;
 }
 
 .apple-settings-github-button {
-  padding: 7px 13px;
-  border: 1px solid color-mix(in srgb, var(--text-normal) 14%, transparent);
-  border-radius: 999px;
-  background: var(--text-normal);
-  color: var(--background-primary);
+  padding: 4px 10px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 6px;
+  background: var(--background-primary);
+  color: var(--text-normal);
   font-size: 12px;
-  font-weight: 720;
+  font-weight: 500;
   white-space: nowrap;
   cursor: pointer;
-  transition: transform 0.16s ease, box-shadow 0.16s ease, opacity 0.16s ease;
+  transition: border-color 150ms ease, color 150ms ease, background-color 150ms ease;
 }
 
 .apple-settings-github-button:hover {
-  transform: translateY(-1px);
-  box-shadow: 0 8px 18px color-mix(in srgb, var(--text-normal) 18%, transparent);
+  border-color: var(--interactive-accent);
+  color: var(--text-accent);
 }
 
 .apple-settings-guide-link {
