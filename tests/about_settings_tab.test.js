@@ -122,13 +122,13 @@ describe('Settings - About Tab & Sponsor Hall of Fame', () => {
     const docsLink = findAction('使用文档');
     docsLink.click();
     expect(mockTabInstance.plugin.openExternalUrl)
-      .toHaveBeenCalledWith('https://xiaoweibox.top/obsidian-publisher/guide');
+      .toHaveBeenCalledWith('https://xiaoweibox.top/obsidian-publisher/guide?utm_source=obsidian-plugin&utm_medium=settings&utm_campaign=about-guide');
 
     const extensionLink = findAction('配套浏览器插件');
     expect(extensionLink.getAttribute('title')).toBe('多平台发布配套浏览器插件');
     extensionLink.click();
     expect(mockTabInstance.plugin.openExternalUrl)
-      .toHaveBeenCalledWith('https://xiaoweibox.top/obsidian-publisher/guide#install-extension');
+      .toHaveBeenCalledWith('https://xiaoweibox.top/obsidian-publisher/guide?utm_source=obsidian-plugin&utm_medium=settings&utm_campaign=about-extension-guide#install-extension');
 
     // 检查赞助二维码卡片仅保留微信赞赏
     const sponsorCards = containerEl.querySelectorAll('.apple-settings-sponsor-card');

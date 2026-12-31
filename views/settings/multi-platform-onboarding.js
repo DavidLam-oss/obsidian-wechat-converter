@@ -29,12 +29,13 @@ import { getActiveWindowValue } from '../../services/dom-utils.js';
 import {
   fetchActiveAnnouncement,
   isAnnouncementEligible,
+  appendXiaoweiboxUtm,
 } from '../../services/announcement-service.js';
 
-const OBSIDIAN_PUBLISHER_PRO_URL = 'https://xiaoweibox.top/obsidian-publisher/pro/?from=obsidian-plugin';
-const OBSIDIAN_PUBLISHER_EXTENSION_GUIDE_URL = 'https://xiaoweibox.top/obsidian-publisher/guide/?from=obsidian-plugin#install-extension';
-const OBSIDIAN_PUBLISHER_BRIDGE_GUIDE_URL = 'https://xiaoweibox.top/obsidian-publisher/guide/?from=obsidian-plugin#bridge';
-const OBSIDIAN_PUBLISHER_PRO_D11_URL = 'https://xiaoweibox.top/obsidian-publisher/pro/?from=obsidian-plugin&promo=double11';
+const OBSIDIAN_PUBLISHER_PRO_URL = 'https://xiaoweibox.top/obsidian-publisher/pro/?from=obsidian-plugin&utm_source=obsidian-plugin&utm_medium=settings&utm_campaign=pro-upgrade';
+const OBSIDIAN_PUBLISHER_EXTENSION_GUIDE_URL = 'https://xiaoweibox.top/obsidian-publisher/guide/?from=obsidian-plugin&utm_source=obsidian-plugin&utm_medium=settings&utm_campaign=extension-guide#install-extension';
+const OBSIDIAN_PUBLISHER_BRIDGE_GUIDE_URL = 'https://xiaoweibox.top/obsidian-publisher/guide/?from=obsidian-plugin&utm_source=obsidian-plugin&utm_medium=settings&utm_campaign=bridge-guide#bridge';
+const OBSIDIAN_PUBLISHER_PRO_D11_URL = 'https://xiaoweibox.top/obsidian-publisher/pro/?from=obsidian-plugin&promo=double11&utm_source=obsidian-plugin&utm_medium=settings&utm_campaign=pro-promo';
 
 /**
  * @typedef {{ observedAt?: number | null }} ProLicenseLike
@@ -149,7 +150,14 @@ export function mountPromoCard(slot, announcement, ctx) {
     cls: 'wechat-multiplatform-pro-cta mod-cta',
     text: announcement.actionText ? `🚀 ${announcement.actionText} →` : '🚀 立即特惠开通 (¥99) →',
   });
-  const targetUrl = announcement.actionUrl || OBSIDIAN_PUBLISHER_PRO_D11_URL;
+  const rawActionUrl = typeof announcement.actionUrl === 'string' ? announcement.actionUrl.trim() : '';
+  const targetUrl = rawActionUrl
+    ? appendXiaoweiboxUtm(rawActionUrl, {
+      utm_source: 'obsidian-plugin',
+      utm_medium: 'settings',
+      utm_campaign: 'announcement',
+    })
+    : OBSIDIAN_PUBLISHER_PRO_D11_URL;
   promoCtaBtn.onclick = () => openExternalUrl(tab, targetUrl);
 }
 

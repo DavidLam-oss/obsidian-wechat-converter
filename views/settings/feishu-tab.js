@@ -42,7 +42,7 @@ import {
   resetFeishuApiUsage,
 } from '../../services/feishu-settings.js';
 
-const FEISHU_SETUP_GUIDE_URL = 'https://xiaoweibox.top/chats/feishu-sync';
+const FEISHU_SETUP_GUIDE_URL = 'https://xiaoweibox.top/chats/feishu-sync?utm_source=obsidian-plugin&utm_medium=settings&utm_campaign=feishu-guide';
 
 /**
  * @param {any} tab

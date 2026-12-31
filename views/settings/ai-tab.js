@@ -52,7 +52,7 @@ import { renderAgentAccess } from "./agent-access.js";
 import { renderSectionHeader } from "./platform-wall.js";
 import { AI_CARD_COVER_STYLES } from "../../services/card-ai-image.js";
 
-export const UNSPLASH_API_KEY_GUIDE_URL = "https://xiaoweibox.top/chats/unsplash-api-key";
+export const UNSPLASH_API_KEY_GUIDE_URL = "https://xiaoweibox.top/chats/unsplash-api-key?utm_source=obsidian-plugin&utm_medium=settings&utm_campaign=unsplash-guide";
 
 /**
  * 安全打开外部链接

@@ -30,6 +30,7 @@ import {
   fetchActiveAnnouncement,
   isAnnouncementEligible,
   dismissAnnouncement,
+  appendXiaoweiboxUtm,
 } from '../../services/announcement-service.js';
 
 /**
@@ -86,7 +87,14 @@ export async function mountPromoBanner(container, plugin, beforeEl) {
     });
     actionBtn.onclick = (e) => {
       e.stopPropagation();
-      const url = announcement.actionUrl || 'https://xiaoweibox.top/obsidian-publisher/pro?from=obsidian-plugin&promo=double11';
+      const rawActionUrl = typeof announcement.actionUrl === 'string' ? announcement.actionUrl.trim() : '';
+      const url = rawActionUrl
+        ? appendXiaoweiboxUtm(rawActionUrl, {
+          utm_source: 'obsidian-plugin',
+          utm_medium: 'banner',
+          utm_campaign: 'announcement',
+        })
+        : 'https://xiaoweibox.top/obsidian-publisher/pro?from=obsidian-plugin&promo=double11&utm_source=obsidian-plugin&utm_medium=banner&utm_campaign=pro-promo';
       const openFn = plugin.openExternalUrl;
       if (typeof openFn === 'function') {
         /** @type {(u: string) => void} */ (openFn).call(plugin, url);

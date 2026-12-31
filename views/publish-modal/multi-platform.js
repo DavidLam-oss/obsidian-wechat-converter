@@ -125,7 +125,9 @@ function isMobileClient(app, platformApi = null) {
 function openPublisherProPage(view) {
   const openedProPage = callBooleanMethod(view, 'openPublisherProPage');
   if (openedProPage !== null) return openedProPage;
-  const openedExternalUrl = callBooleanMethod(view, 'openExternalUrl', ['https://xiaoweibox.top/obsidian-publisher/pro/']);
+  const openedExternalUrl = callBooleanMethod(view, 'openExternalUrl', [
+    'https://xiaoweibox.top/obsidian-publisher/pro/?utm_source=obsidian-plugin&utm_medium=modal&utm_campaign=pro-upgrade',
+  ]);
   if (openedExternalUrl !== null) return openedExternalUrl;
   return false;
 }
@@ -139,7 +141,10 @@ function openPublisherGuidePage(view, section = 'install-extension') {
   const openedGuidePage = callBooleanMethod(view, 'openPublisherGuidePage', [section]);
   if (openedGuidePage !== null) return openedGuidePage;
   const hash = section === 'bridge' ? 'bridge' : 'install-extension';
-  const openedExternalUrl = callBooleanMethod(view, 'openExternalUrl', [`https://xiaoweibox.top/obsidian-publisher/guide/?from=obsidian-plugin#${hash}`]);
+  const campaign = hash === 'bridge' ? 'bridge-guide' : 'extension-guide';
+  const openedExternalUrl = callBooleanMethod(view, 'openExternalUrl', [
+    `https://xiaoweibox.top/obsidian-publisher/guide/?from=obsidian-plugin&utm_source=obsidian-plugin&utm_medium=modal&utm_campaign=${campaign}#${hash}`,
+  ]);
   if (openedExternalUrl !== null) return openedExternalUrl;
   return false;
 }

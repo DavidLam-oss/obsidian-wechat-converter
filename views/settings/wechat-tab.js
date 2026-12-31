@@ -44,9 +44,9 @@ import { resolveCustomCssSource } from '../../services/custom-css-source.js';
 import { compileCustomCss } from '../../services/custom-css-compiler.js';
 
 const WECHAT_ACCOUNT_SETUP_GUIDE_URL =
-  'https://xiaoweibox.top/obsidian-publisher/guide#wechat-api';
+  'https://xiaoweibox.top/obsidian-publisher/guide?utm_source=obsidian-plugin&utm_medium=settings&utm_campaign=wechat-api-guide#wechat-api';
 const CUSTOM_CSS_GUIDE_URL =
-  'https://xiaoweibox.top/obsidian-publisher/guide/custom-css';
+  'https://xiaoweibox.top/obsidian-publisher/guide/custom-css?utm_source=obsidian-plugin&utm_medium=settings&utm_campaign=custom-css-guide';
 
 /**
  * Obsidian 1.13.4 may stringify a DocumentFragment passed to Setting.setDesc()
@@ -461,7 +461,7 @@ const wechatSettingsMethods = {
     });
     officialText.createEl('a', {
       text: '获取官方中转 Token ➔',
-      href: 'https://xiaoweibox.top/chats/wechat-proxy-service',
+      href: 'https://xiaoweibox.top/chats/wechat-proxy-service?utm_source=obsidian-plugin&utm_medium=settings&utm_campaign=wechat-proxy',
       cls: 'wechat-proxy-link',
     });
 
@@ -480,7 +480,7 @@ const wechatSettingsMethods = {
     });
     selfHostedText.createEl('a', {
       text: '查看自建部署指南 ➔',
-      href: 'https://xiaoweibox.top/chats/wechat-proxy',
+      href: 'https://xiaoweibox.top/chats/wechat-proxy?utm_source=obsidian-plugin&utm_medium=settings&utm_campaign=wechat-proxy-selfhost',
       cls: 'wechat-proxy-link',
     });
 

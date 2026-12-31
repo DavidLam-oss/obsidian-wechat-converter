@@ -357,13 +357,13 @@ describe('AppleStyleSettingTab settings rendering - smoke test', () => {
     expect(accountGuideLink).not.toBeNull();
     expect(accountGuideLink?.textContent).toContain('查看图文指南 →');
     expect(accountGuideLink?.href).toBe(
-      'https://xiaoweibox.top/obsidian-publisher/guide#wechat-api'
+      'https://xiaoweibox.top/obsidian-publisher/guide?utm_source=obsidian-plugin&utm_medium=settings&utm_campaign=wechat-api-guide#wechat-api'
     );
 
     accountGuideLink?.click();
 
     expect(plugin.openExternalUrl).toHaveBeenCalledWith(
-      'https://xiaoweibox.top/obsidian-publisher/guide#wechat-api'
+      'https://xiaoweibox.top/obsidian-publisher/guide?utm_source=obsidian-plugin&utm_medium=settings&utm_campaign=wechat-api-guide#wechat-api'
     );
 
     const customCssGuideDescription = globalThis.__obsidianSettingInstancesRegistry.find(
@@ -376,13 +376,13 @@ describe('AppleStyleSettingTab settings rendering - smoke test', () => {
     const customCssGuideLink = customCssGuideDescription?.querySelector('a');
     expect(customCssGuideLink?.classList.contains('apple-settings-guide-link')).toBe(true);
     expect(customCssGuideLink?.href).toBe(
-      'https://xiaoweibox.top/obsidian-publisher/guide/custom-css'
+      'https://xiaoweibox.top/obsidian-publisher/guide/custom-css?utm_source=obsidian-plugin&utm_medium=settings&utm_campaign=custom-css-guide'
     );
 
     customCssGuideLink.click();
 
     expect(plugin.openExternalUrl).toHaveBeenCalledWith(
-      'https://xiaoweibox.top/obsidian-publisher/guide/custom-css'
+      'https://xiaoweibox.top/obsidian-publisher/guide/custom-css?utm_source=obsidian-plugin&utm_medium=settings&utm_campaign=custom-css-guide'
     );
   });
 

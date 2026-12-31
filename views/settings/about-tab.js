@@ -37,8 +37,8 @@ import {
   AUTHOR_WECHAT_QR_DATA_URL,
 } from '../../services/sponsor-assets.js';
 
-const GUIDE_URL = 'https://xiaoweibox.top/obsidian-publisher/guide';
-const EXTENSION_GUIDE_URL = 'https://xiaoweibox.top/obsidian-publisher/guide#install-extension';
+const GUIDE_URL = 'https://xiaoweibox.top/obsidian-publisher/guide?utm_source=obsidian-plugin&utm_medium=settings&utm_campaign=about-guide';
+const EXTENSION_GUIDE_URL = 'https://xiaoweibox.top/obsidian-publisher/guide?utm_source=obsidian-plugin&utm_medium=settings&utm_campaign=about-extension-guide#install-extension';
 const ISSUES_URL = 'https://github.com/DavidLam-oss/obsidian-wechat-converter/issues';
 
 /**
