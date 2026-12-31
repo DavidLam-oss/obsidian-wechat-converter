@@ -367,10 +367,10 @@ describe('AppleStyleSettingTab settings rendering - smoke test', () => {
     );
 
     const customCssGuideDescription = globalThis.__obsidianSettingInstancesRegistry.find(
-      (setting) => setting.name === '使用指南'
+      (setting) => setting.name === '启用自定义 CSS'
     )?.descEl;
     expect(customCssGuideDescription?.textContent).toContain(
-      '可直接复制的示例与禁忌坑位。 查看使用指南 →'
+      '用 CSS 覆盖当前主题部分样式。 查看使用指南 →'
     );
     expect(customCssGuideDescription?.textContent).not.toContain('[object DocumentFragment]');
     const customCssGuideLink = customCssGuideDescription?.querySelector('a');
@@ -426,10 +426,10 @@ describe('AppleStyleSettingTab settings rendering - smoke test', () => {
     const banner = tab.containerEl.querySelector('.apple-settings-github-banner');
     const starButton = banner?.querySelector('.apple-settings-github-button');
     expect(banner).not.toBeNull();
-    expect(banner.textContent).toContain('喜欢这个插件？');
+    expect(banner.textContent).toContain('在 GitHub 点个 Star');
     expect(starButton).not.toBeNull();
     expect(tab.containerEl.querySelector('.apple-settings-intro')).toBeNull();
-    expect(tab.containerEl.querySelector('.apple-settings-tab-intro')?.textContent).toContain('配置公众号账号、封面摘要和微信预览相关选项');
+    expect(tab.containerEl.querySelector('.apple-settings-tab-intro')?.textContent).toContain('管理公众号账号、文章外观与同步高级选项');
     expect(tab.containerEl.querySelector('.apple-settings-tab-intro')?.textContent).not.toContain('不会改变');
 
     if (!(starButton instanceof HTMLElement)) throw new Error('Missing star button');
@@ -438,14 +438,14 @@ describe('AppleStyleSettingTab settings rendering - smoke test', () => {
     expect(plugin.openExternalUrl).toHaveBeenCalledWith('https://github.com/DavidLam-oss/obsidian-wechat-converter');
   });
 
-  it('pins the GitHub banner and tab bar inside a sticky header shell', () => {
+  it('pins only the tab bar inside the sticky header shell while letting the star strip scroll away', () => {
     const tab = renderTab(makePlugin());
 
     const sticky = tab.containerEl.querySelector('.apple-settings-sticky-header');
     expect(sticky).not.toBeNull();
-    // Both the banner and the tab bar must live inside the sticky shell so
-    // they stay pinned together while the settings body scrolls.
-    expect(sticky.querySelector('.apple-settings-github-banner')).not.toBeNull();
+    // Keep the quiet star strip outside the sticky shell so it scrolls away.
+    expect(tab.containerEl.querySelector('.apple-settings-github-banner')).not.toBeNull();
+    expect(sticky.querySelector('.apple-settings-github-banner')).toBeNull();
     expect(sticky.querySelector('.apple-settings-tabs')).not.toBeNull();
     // Tab contents must stay outside the sticky shell.
     expect(sticky.querySelector('.apple-settings-tab-content')).toBeNull();
@@ -530,23 +530,61 @@ describe('AppleStyleSettingTab settings rendering - smoke test', () => {
     expect(sticky.style.backgroundColor).toBe('rgb(24, 25, 26)');
   });
 
-  it('keeps 高级设置 fields that earlier refactors silently dropped', () => {
-    // Regression guard for commit d115abd. If you remove either of these,
-    // either restore them (recommended) or update this test deliberately.
-    renderTab(makePlugin());
-    const names = globalThis.__obsidianSettingNamesRegistry;
-    expect(names).toContain('发送成功后自动清理资源');
-    expect(names).toContain('清理目录');
-    expect(names).toContain('使用系统回收站');
-    expect(names).toContain('API 代理地址');
+  it('keeps 高级设置 fields and progressively discloses sub-options when enabled', () => {
+    // Default off: only primary toggles and proxy input are shown; disclosures stay collapsed.
+    const defaultTab = renderTab(makePlugin());
+    const defaultNames = globalThis.__obsidianSettingNamesRegistry;
+    expect(defaultNames).toContain('发送成功后自动清理资源');
+    expect(defaultNames).toContain('API 代理地址');
+    expect(defaultNames).toContain('启用自定义 CSS');
+    expect(defaultNames).not.toContain('清理目录');
+    expect(defaultNames).not.toContain('使用系统回收站');
+    expect(defaultNames).not.toContain('上传本地头像');
+    expect(defaultNames).not.toContain('头像 URL（备用）');
+    const proxyCard = defaultTab.containerEl.querySelector('.wechat-proxy-card');
+    const proxyText = proxyCard?.textContent || '';
+    expect(proxyCard).not.toBeNull();
+    expect(defaultTab.containerEl.querySelector('.wechat-proxy-disclosure')).toBeNull();
+    const secIdx = proxyText.indexOf('安全声明');
+    const officialIdx = proxyText.indexOf('官方代理');
+    const selfHostIdx = proxyText.indexOf('自己搭建');
+    expect(secIdx).toBeGreaterThan(-1);
+    expect(officialIdx).toBeGreaterThan(secIdx);
+    expect(selfHostIdx).toBeGreaterThan(officialIdx);
+    expect(proxyCard?.querySelector('.wechat-proxy-row.is-muted')).not.toBeNull();
+    expect(defaultTab.containerEl.querySelector('.owc-custom-css-warning')).toBeNull();
+
+    // Enabled cleanup & watermark & custom CSS reveal their dependent fields.
+    const expandedTab = renderTab(makePlugin({
+      cleanupAfterSync: true,
+      enableWatermark: true,
+      enableCustomCss: true,
+    }));
+    const expandedNames = globalThis.__obsidianSettingNamesRegistry;
+    expect(expandedNames).toContain('清理目录');
+    expect(expandedNames).toContain('使用系统回收站');
+    expect(expandedNames).toContain('上传本地头像');
+    expect(expandedNames).toContain('头像 URL（备用）');
+    expect(expandedNames).toContain('自定义 CSS 内容');
+    expect(expandedNames).toContain('或从笔记读取 CSS');
+    expect(expandedTab.containerEl.querySelector('.owc-custom-css-warning')?.hasAttribute('open')).toBe(false);
   });
 
-  it('renders the preview / watermark section headers and settings on the wechat tab', () => {
+  it('renders the grouped wechat tab sections in account-first order', () => {
     const tab = renderTab(makePlugin());
-    expect(tab.containerEl.textContent).toContain('界面与预览模式');
-    expect(tab.containerEl.textContent).toContain('图片水印与头像');
+    const text = tab.containerEl.textContent || '';
+    const accountIdx = text.indexOf('微信公众号账号');
+    const layoutIdx = text.indexOf('文章排版与内容');
+    const advancedIdx = text.indexOf('高级设置');
+    expect(accountIdx).toBeGreaterThan(-1);
+    expect(layoutIdx).toBeGreaterThan(accountIdx);
+    expect(advancedIdx).toBeGreaterThan(layoutIdx);
+
     const names = globalThis.__obsidianSettingNamesRegistry;
+    expect(names).toContain('标题分节风格');
     expect(names).toContain('使用手机仿真框');
+    expect(names).toContain('启用动态变量插值');
+    expect(names).toContain('启用文章末尾互动卡');
     expect(names).toContain('启用图片水印');
   });
 
@@ -664,6 +702,7 @@ describe('AppleStyleSettingTab settings rendering - smoke test', () => {
   it('falls back to setWarning when setDestructive is unavailable on older Obsidian buttons', () => {
     globalThis.__obsidianDisableSetDestructiveForButtons = true;
     renderTab(makePlugin({
+      enableWatermark: true,
       avatarBase64: 'data:image/png;base64,ZmFrZQ==',
     }));
 
