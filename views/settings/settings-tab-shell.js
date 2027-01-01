@@ -84,9 +84,12 @@ function resolveSettingsPaneTopPadding(el) {
 }
 
 /**
- * Apply the sticky shell's inline geometry and opaque background from the
- * current pane metrics. Measurements can be unavailable during the first
- * render of a new settings window, so each value is only written when valid.
+ * Apply the sticky shell's sticky `top` offset and opaque background from the
+ * current pane metrics. Only `top` is offset (never `marginTop`) because the
+ * non-sticky GitHub star banner sits immediately above the shell in normal
+ * flow; a negative `marginTop` would pull the tab bar underneath that banner.
+ * Measurements can be unavailable during the first render of a new settings
+ * window, so each value is only written when valid.
  * @param {ObsidianElementLike} containerEl
  * @param {ObsidianElementLike} stickyHeader
  */
@@ -95,10 +98,9 @@ function applyStickyHeaderChrome(containerEl, stickyHeader) {
   const paneTopPadding = resolveSettingsPaneTopPadding(containerEl);
   if (paneTopPadding) {
     const offset = `-${paneTopPadding}`;
-    if (stickyHeader.style.top !== offset || stickyHeader.style.marginTop !== offset) {
+    if (stickyHeader.style.top !== offset) {
       stickyHeader.setCssStyles({
         top: offset,
-        marginTop: offset,
       });
     }
   }

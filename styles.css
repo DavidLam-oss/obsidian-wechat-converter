@@ -9239,21 +9239,21 @@ div.modal.wechat-sync-shell-mobile div.modal-content.wechat-sync-modal-mobile {
    设置面板 Tab 导航
    ======================================== */
 /* Sticky shell: containerEl (.vertical-tab-content) is the scroll container.
+   The quiet GitHub star banner sits above this shell in normal flow, so the
+   shell MUST NOT apply a negative margin-top (otherwise it slides underneath
+   the banner and gets occluded on mobile and compact viewports).
    Runtime code reads the pane's real top padding (32px on older Obsidian,
-   48px on 1.13.4) and applies matching top/margin values inline. The visual
-   padding stays at 32px, preserving the compact 2.10.0 spacing while the
-   opaque shell still covers the full scrollport edge. To keep the pinned
-   banner + tabs fully opaque with no scrolled text peeking above or below:
-   - top and margin-top negate the pane padding so the sticky border box covers
-     from scrollTop + 0 all the way through the container's top padding.
-   - padding-bottom (instead of margin-bottom) keeps the area below the tab bar
-     inside the opaque border box so scrolling text disappears smoothly behind it. */
+   48px on 1.13.4+) and writes matching negative `top` inline so the opaque
+   shell fills the scrollport top edge once scrolled past the star banner.
+   - `top` defaults to 0 so unmeasured/zero-padding panes never clip the tabs.
+   - padding-top / padding-bottom keep the bar opaque above and below the tabs
+     so scrolling text disappears cleanly behind it. */
 .apple-settings-sticky-header {
   position: sticky;
-  top: calc(-1 * var(--size-4-8, 32px));
+  top: 0;
   z-index: 10;
-  margin-top: calc(-1 * var(--size-4-8, 32px));
-  padding-top: var(--size-4-8, 32px);
+  margin-top: 0;
+  padding-top: 12px;
   padding-bottom: 16px;
   margin-bottom: 0;
   /* Opaque fallback; render code overrides this inline with the pane's real
@@ -9264,22 +9264,21 @@ div.modal.wechat-sync-shell-mobile div.modal-content.wechat-sync-modal-mobile {
   box-shadow: 0 10px 12px -12px color-mix(in srgb, var(--background-modifier-box-shadow) 60%, transparent);
 }
 
-/* Spacing below the pinned bar lives on sticky header padding-bottom instead,
-   so the tab bar area remains opaque when content slides underneath. */
+/* Spacing around the pinned bar lives on sticky header padding instead,
+   so the tab bar area stays compact and opaque when content slides underneath. */
 .apple-settings-sticky-header .apple-settings-tabs {
+  margin-top: 0;
   margin-bottom: 0;
 }
 
 .apple-settings-github-banner {
-  position: relative;
-  z-index: 11;
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
   gap: 8px;
   align-items: center;
   width: 100%;
   padding: 7px 12px;
-  margin: -22px 0 12px;
+  margin: 0 0 8px;
   border: 1px solid var(--background-modifier-border);
   border-radius: 8px;
   background: var(--background-secondary);

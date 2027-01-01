@@ -27,12 +27,10 @@
 
 import { AppleStyleView } from './views/apple-style-view.js';
 import { registerAgentCli } from './services/agent-cli.js';
+import { registerFileMenu } from './services/file-menu.js';
 import { AppleStyleSettingTab } from './views/settings/apple-style-setting-tab.js';
 import { showCustomThemeModal } from './views/converter/custom-theme-modal.js';
-import {
-  getArticleLayoutStateFromSettings,
-  saveArticleLayoutStateToSettings,
-} from './services/ai-layout-cache.js';
+import { getArticleLayoutStateFromSettings, saveArticleLayoutStateToSettings } from './services/ai-layout-cache.js';
 import { normalizeLoadedSettings } from './services/plugin-settings.js';
 import { normalizeCustomCssNotePath } from './services/custom-css-source.js';
 import {
@@ -101,6 +99,7 @@ class AppleStylePlugin extends Plugin {
 
     this.registerView(APPLE_STYLE_VIEW, (leaf) => new AppleStyleView(leaf, this));
     registerAgentCli(this);
+    registerFileMenu(this);
     this.addRibbonIcon('wand', APPLE_STYLE_VIEW_TITLE, () => this.openConverter());
     this.addCommand({
       id: 'open-apple-converter',

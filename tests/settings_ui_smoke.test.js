@@ -451,7 +451,7 @@ describe('AppleStyleSettingTab settings rendering - smoke test', () => {
     expect(sticky.querySelector('.apple-settings-tab-content')).toBeNull();
   });
 
-  it('covers the full Obsidian settings top padding without widening the visual inset', () => {
+  it('covers the full Obsidian settings top padding when scrolled without pulling tabs under the star banner', () => {
     const plugin = makePlugin();
     const tab = new AppleStyleSettingTab(plugin.app, plugin);
     tab.containerEl = createObsidianLikeElement('div');
@@ -462,10 +462,39 @@ describe('AppleStyleSettingTab settings rendering - smoke test', () => {
     const sticky = tab.containerEl.querySelector('.apple-settings-sticky-header');
     if (!(sticky instanceof HTMLElement)) throw new Error('Missing sticky header');
     expect(sticky.style.top).toBe('-48px');
-    expect(sticky.style.marginTop).toBe('-48px');
-    // Keep the CSS-defined 32px visual inset instead of expanding it to the
-    // 48px scrollport mask used by Obsidian 1.13.4.
+    // Keep marginTop unset so the sticky tab bar never overlaps the preceding
+    // non-sticky GitHub star banner in normal flow (especially on mobile).
+    expect(sticky.style.marginTop).toBe('');
     expect(sticky.style.paddingTop).toBe('');
+  });
+
+  it('tracks legacy 32px settings padding and keeps safe-mode banner inside the sticky shell', () => {
+    const plugin = makePlugin();
+    plugin._settingsSafeMode = true;
+    const tab = new AppleStyleSettingTab(plugin.app, plugin);
+    tab.containerEl = createObsidianLikeElement('div');
+    tab.containerEl.setCssStyles({ paddingTop: '32px' });
+
+    tab.renderSettingsContent();
+
+    const sticky = tab.containerEl.querySelector('.apple-settings-sticky-header');
+    if (!(sticky instanceof HTMLElement)) throw new Error('Missing sticky header');
+    expect(sticky.style.top).toBe('-32px');
+    expect(sticky.style.marginTop).toBe('');
+    expect(sticky.querySelector('.owc-settings-safe-mode-banner')).not.toBeNull();
+    expect(sticky.querySelector('.apple-settings-github-banner')).toBeNull();
+  });
+
+  it('keeps styles/settings-tabs.css free of negative margins or z-index occlusion on the star banner', () => {
+    const fs = require('node:fs');
+    const path = require('node:path');
+    const css = fs.readFileSync(path.join(__dirname, '..', 'styles', 'settings-tabs.css'), 'utf8');
+    const stickyBlock = css.match(/\.apple-settings-sticky-header\s*\{([^}]*)\}/)?.[1] || '';
+    const bannerBlock = css.match(/\.apple-settings-github-banner\s*\{([^}]*)\}/)?.[1] || '';
+    expect(stickyBlock).toContain('margin-top: 0;');
+    expect(stickyBlock).toContain('top: 0;');
+    expect(bannerBlock).not.toMatch(/z-index\s*:/);
+    expect(bannerBlock).not.toMatch(/margin[^;]*-\d+/);
   });
 
   it('waits for the next frame before writing sticky geometry when pane styles are not ready yet', () => {
@@ -502,7 +531,7 @@ describe('AppleStyleSettingTab settings rendering - smoke test', () => {
       for (const frame of frames) frame();
 
       expect(sticky.style.top).toBe('-48px');
-      expect(sticky.style.marginTop).toBe('-48px');
+      expect(sticky.style.marginTop).toBe('');
       expect(sticky.style.backgroundColor).toBe('rgb(24, 25, 26)');
     } finally {
       if (hadRaf) {
